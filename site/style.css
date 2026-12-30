@@ -1,6 +1,8 @@
 /* The landing page. base.css comes before it. */
 /* The first screen. The fluid lies behind the whole page; until it is there, and without it, a gradient is. */
-.home { background: radial-gradient(60rem 40rem at 78% 20rem, #14602b, transparent 70%), var(--night); }
+/* Two still pictures of the light. They stand there until the graphics card draws it, and stay where it cannot: without scripts,
+   without WebGL, or on a computer that would stutter. */
+.home { background: url(assets/light.webp) 72% 0 / max(100%, 100rem) max(108vh, 46rem) no-repeat, url(assets/smoke.webp) 50% 0 / cover no-repeat fixed, var(--night); }
 #light { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
 .top { position: relative; overflow-x: clip; margin-top: -5rem; padding: 5rem 0 clamp(4rem, 7vw, 7rem); }
 .hero { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.7rem; padding: clamp(3rem, 7vw, 7rem) var(--edge) 0; pointer-events: none; }

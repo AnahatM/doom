@@ -1,6 +1,6 @@
 # Roadmap
 
-What is being built, what comes after it, and what Doom will not do. It changes with what people report:
+What is being built now, and what Doom will not do. It changes with what people report:
 [open an issue](https://github.com/AnahatM/doom/issues) if something you need is missing. What is finished is in the
 [changelog](CHANGELOG.md).
 
@@ -37,14 +37,12 @@ In work now. Nothing here is released yet.
 - JSON requests checked against a type, with a description in the OpenAPI format.
 - Calls to AI models with answers of a type, and without a way for a secret into the question.
 
-## After 0.2
+## Ideas for later
+
+These are ideas and not promises.
 
 - Downloads for macOS and for ARM.
-- Tests by GitHub Actions for every contribution.
-- A public place for libraries. Today `doom add` copies a module from a folder and pins it.
 - Graphics from data in live pages, drawn on the graphics card of the visitor: large charts, maps, scenes.
-- PostgreSQL beside SQLite, and one program on several servers.
-- A review by security experts from outside the project, before anybody uses Doom for something that matters.
 
 ## Not planned
 
