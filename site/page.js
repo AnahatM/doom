@@ -1,6 +1,7 @@
 // The live compiler of the landing page, and the copy button. The page also reads well without this file.
 
 import { carve, tide } from "./ascii.js";
+import { inscribe } from "./runes.js";
 import { colour, doom as coloured } from "./colour.js";
 import { raise } from "./blade.js";
 import { flow } from "./flow.js";
@@ -262,6 +263,7 @@ if ($("#flow")) flow($("#flow"));
 touch();
 if ($("#carved")) carve($("#carved"));
 for (const sheet of document.querySelectorAll(".tide")) tide(sheet);
+inscribe();
 
 // The spell turns a little towards the pointer.
 const spell = $(".spell");

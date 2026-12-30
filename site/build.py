@@ -238,7 +238,7 @@ def main():
         after = ARTICLES[(i + 1) % len(ARTICLES)][0]
         write(f"docs/{name}.html", fill(read("site", "article.html"), title=title, line=html.escape(line), author=byline.split(" · ")[0], site=a.address, lime=draw.LIME, repo=REPO,
             brand=brand(draw.TEXT), byline=byline, minutes=minutes, pdf=pdf, here=here, text=text, next=after, nexttitle=long[after][0], footer=footer))
-    for script in ("page.js", "light.js", "ascii.js", "blade.js", "flow.js", "touch.js", "colour.js", "relic.js"): shutil.copy(os.path.join(HERE, script), OUT)
+    for script in ("page.js", "light.js", "ascii.js", "blade.js", "flow.js", "touch.js", "colour.js", "relic.js", "runes.js"): shutil.copy(os.path.join(HERE, script), OUT)
     broken = check()
     print(f"{len(listed) + len(ARTICLES) + 2} pages in {OUT}" + ("" if a.wasm else ", without the compiler"))
     if broken: sys.exit("\n".join(broken))
