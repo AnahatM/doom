@@ -3,18 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Doom: the programming language with built-in security</title>
-<meta name="description" content="A programming language with built-in security, enforced at the machine level. Try to break it in your browser.">
+<title>Doom: a secure programming language for people and AI agents</title>
+<meta name="description" content="A secure programming language: SQL injection, leaked keys and broken access control are compile errors, and the machine checks again. Try it in your browser.">
+<link rel="canonical" href="{{site}}">
+<meta property="og:url" content="{{site}}">
+<meta property="og:site_name" content="Doom">
 <meta property="og:title" content="Doom: the programming language with built-in security">
 <meta property="og:description" content="Security enforced at the machine level. Try to break it in your browser.">
 <meta property="og:image" content="{{site}}assets/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="The logo of Doom, a programming language with built-in security">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="{{lime}}">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <script type="module" src="page.js"></script>
+{{data}}
 </head>
 <body class="home">
 <a class="skip" href="#try">Skip to the compiler</a>
@@ -24,6 +31,7 @@
   <nav aria-label="Main"><i aria-hidden="true"></i><a class="aside" href="#try">Try it</a><a class="aside" href="#machine">Machine</a><a class="aside" href="#attacks">Attacks</a><a class="aside" href="#examples">Arsenal</a><a class="aside" href="#lexicon">Lexicon</a><a href="docs/">Docs</a><a class="button" href="{{repo}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.530 15.590c.4.070.55-.170.55-.380l-.010-1.490c-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.2-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.2-.360-1.020.080-2.120 0 0 .670-.210 2.200.820a7.420 7.420 0 0 1 4 0c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480l-.010 2.200c0 .210.150.460.550.380A8 8 0 0 0 8 0"/></svg>GitHub</a></nav>
   <span class="read" aria-hidden="true"></span>
 </header>
+<main>
 <div class="top">
   <div class="spell" aria-hidden="true">{{sigil}}<img src="assets/blade.svg" alt="" width="640" height="640"></div>
   <div class="hero">
@@ -39,11 +47,10 @@
       <div class="ask pane" role="tabpanel" id="get-terminal" aria-labelledby="tab-terminal" hidden><code id="shell">curl -fsSL {{raw}}/install.sh | sh</code><button type="button" class="press" data-copy="shell">Copy</button></div>
       <div class="ask pane" role="tabpanel" id="get-windows" aria-labelledby="tab-windows" hidden><code id="power">irm {{raw}}/install.ps1 | iex</code><button type="button" class="press" data-copy="power">Copy</button></div>
     </div>
-    <p class="actions"><a class="button" href="docs/getting-started.html">Get started</a><a class="button dark" href="docs/">Read the docs</a></p>
+    <p class="actions"><a class="button" href="docs/getting-started">Get started</a><a class="button dark" href="docs/">Read the docs</a></p>
   </div>
 </div>
 
-<main>
 <ul class="band">
   <li>{{icon:terminal}}<b>Injection</b><span>doomed</span></li>
   <li>{{icon:key}}<b>Leaked keys</b><span>doomed</span></li>
@@ -133,7 +140,7 @@
 </section>
 
 <section class="row matrix" data-runes="twenty attacks came and the machine did not move" id="attacks" aria-labelledby="attacks-title">
-  <header class="rail"><h2 id="attacks-title">Twenty attacks. {{stopped}} doomed</h2><p>The same flaws in seven languages, with default settings.</p><a href="docs/compare.html">Run it yourself</a></header>
+  <header class="rail"><h2 id="attacks-title">Twenty attacks. {{stopped}} doomed</h2><p>The same flaws in seven languages, with default settings.</p><a href="docs/compare">Run it yourself</a></header>
   <div class="stage">
   {{waffle}}
   <p class="said" aria-live="polite">Point at a square to see the attack.</p>
@@ -142,7 +149,7 @@
 </section>
 
 <section class="row kit" data-runes="take what you need and ship it sealed" id="examples" aria-labelledby="examples-title">
-  <header class="rail"><h2 id="examples-title">The arsenal</h2><p>Web server, log-in, SQLite, HTTPS, JSON, passwords and signing are part of the language.</p><a href="docs/cookbook.html">More in the cookbook</a></header>
+  <header class="rail"><h2 id="examples-title">The arsenal</h2><p>Web server, log-in, SQLite, HTTPS, JSON, passwords and signing are part of the language.</p><a href="docs/cookbook">More in the cookbook</a></header>
   <div class="stage">
   <div class="tabs" role="tablist" aria-label="Examples">{{sampletabs}}</div>
   {{samples}}
@@ -169,7 +176,7 @@
 <section class="oath deep" data-runes="no appeal no override no off switch"><p>No appeal.<br>No override.<br>No off switch.</p></section>
 
 <section class="row speak" id="lexicon" aria-labelledby="lexicon-title">
-  <header class="rail"><h2 id="lexicon-title">Speak Doom</h2><p>Seven words. Then you are one of us.</p><a href="docs/lexicon.html">The whole lexicon</a></header>
+  <header class="rail"><h2 id="lexicon-title">Speak Doom</h2><p>Seven words. Then you are one of us.</p><a href="docs/lexicon">The whole lexicon</a></header>
   <div class="stage">
   <div class="tabs" role="tablist" aria-label="Words" id="words"><button type="button" role="tab" id="word-0" aria-controls="word-panel-0" aria-selected="true">doom</button><button type="button" role="tab" id="word-1" aria-controls="word-panel-1" aria-selected="false" tabindex="-1">judge</button><button type="button" role="tab" id="word-2" aria-controls="word-panel-2" aria-selected="false" tabindex="-1">verdict</button><button type="button" role="tab" id="word-3" aria-controls="word-panel-3" aria-selected="false" tabindex="-1">sealed</button><button type="button" role="tab" id="word-4" aria-controls="word-panel-4" aria-selected="false" tabindex="-1">doomed</button><button type="button" role="tab" id="word-5" aria-controls="word-panel-5" aria-selected="false" tabindex="-1">Doomfile</button><button type="button" role="tab" id="word-6" aria-controls="word-panel-6" aria-selected="false" tabindex="-1">forged</button></div>
   <div class="leaf"><div class="plate"><pre id="carved" aria-hidden="true"></pre><canvas id="relic" aria-hidden="true" hidden></canvas></div><div class="entries"><div role="tabpanel" id="word-panel-0" aria-labelledby="word-0" data-scene="-1"><p class="entry"><b>doom</b> <span>/duːm/</span> <em>noun</em></p><p class="means">A judgment. From the Old English <i lang="ang">dōm</i>: a law, a sentence, a decision.</p><p class="use">“Every program meets its doom before it meets your data.”</p></div><div role="tabpanel" id="word-panel-1" aria-labelledby="word-1" data-scene="0" hidden><p class="entry"><b>judge</b> <span>/dʒʌdʒ/</span> <em>noun, verb</em></p><p class="means">The part of Doom that checks a program nobody vouched for. Also what you do with <code>doom judge</code>.</p><p class="use">“Don’t trust the build. Judge it.”</p></div><div role="tabpanel" id="word-panel-2" aria-labelledby="word-2" data-scene="1" hidden><p class="entry"><b>verdict</b> <span>/ˈvɜːdɪkt/</span> <em>noun</em></p><p class="means">What the compiler found and repaired, line by line, kept inside the program.</p><p class="use">“What’s the verdict?” “Three repairs, no secrets out.”</p></div><div role="tabpanel" id="word-panel-3" aria-labelledby="word-3" data-scene="2" hidden><p class="entry"><b>sealed</b> <span>/siːld/</span> <em>adjective</em></p><p class="means">Judged, and closed. Change one byte and it never runs again.</p><p class="use">“Ship it sealed.”</p></div><div role="tabpanel" id="word-panel-4" aria-labelledby="word-4" data-scene="3" hidden><p class="entry"><b>doomed</b> <span>/duːmd/</span> <em>adjective</em></p><p class="means">Stopped by the machine, in the middle of the forbidden instruction.</p><p class="use">“Somebody tried an injection last night. Doomed.”</p></div><div role="tabpanel" id="word-panel-5" aria-labelledby="word-5" data-scene="4" hidden><p class="entry"><b>Doomfile</b> <span>/ˈduːmfaɪl/</span> <em>noun</em></p><p class="means">The short list of what a program may touch. Everything else is out of reach.</p><p class="use">“It’s not in the Doomfile, so it can’t.”</p></div><div role="tabpanel" id="word-panel-6" aria-labelledby="word-6" data-scene="5" hidden><p class="entry"><b>forged</b> <span>/fɔːdʒd/</span> <em>adjective</em></p><p class="means">Bytecode that no compiler made. It gets the same treatment as everybody else.</p><p class="use">“Forged? Doomed anyway.”</p></div></div></div>
@@ -188,13 +195,13 @@
 {
     return total / people
 }</code></pre>
-      <h3><a href="docs/beginners-guide.html">Your first five programs</a></h3>
+      <h3><a href="docs/beginners-guide">Your first five programs</a></h3>
       <p>{{about0}}</p>
       <p class="where"><span>{{minutes0}} minutes</span><a href="pdf/beginners-guide.pdf" aria-label="Your first five programs as a PDF">PDF</a></p>
     </li>
     <li class="pane">
       <img src="assets/paper-flaws.png" alt="" width="1344" height="678" loading="lazy">
-      <h3><a href="docs/paper.html">Flaws are syntax errors</a></h3>
+      <h3><a href="docs/paper">Flaws are syntax errors</a></h3>
       <p>{{about1}}</p>
       <p class="where"><span>{{minutes1}} minutes</span><a href="pdf/doom-paper.pdf" aria-label="Flaws are syntax errors as a PDF">PDF</a></p>
     </li>

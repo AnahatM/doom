@@ -7,6 +7,7 @@
 | [Getting started](getting-started.md) | build Doom, run the examples, write a first program |
 | [The language](language.md) | learn types, templates, capabilities, `expect` and secrets |
 | [Contracts](contracts.md) | say what a function needs and promises, and see what is proved |
+| [Questions and answers](questions.md) | get a short answer: SQL injection, Rust, AI agents, production |
 | [Security model](security.md) | see what is guaranteed, how, and what is not |
 | [Cookbook](cookbook.md) | copy a short program for a common task |
 | [Web programs](web.md) | write a server with routes, log-in and calls to other servers |

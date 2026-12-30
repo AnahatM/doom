@@ -1,7 +1,9 @@
 // The sorcery behind the page: a real fluid that the pointer stirs, rings that spread where somebody clicks, and one
 // glowing cut that leans like the edge of the logo. Everything is drawn by the graphics card at a low resolution, only
-// while the page can be seen, and stands still for people who ask for less motion. Without WebGL 2 the page keeps
-// its plain gradients.
+// while the page can be seen, and stands still for people who ask for less motion. Without WebGL 2, or where the
+// processor would have to do the work of a graphics card, the page keeps its plain gradients.
+
+import { translated } from "./shaders.js";
 
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
@@ -84,9 +86,9 @@ export function flash() {
   burst();
 }
 
-export function shine(canvas) {
+export async function shine(canvas) {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
-  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, powerPreference: "low-power" });
+  const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
   if (!gl || !gl.getExtension("EXT_color_buffer_float")) return canvas.remove();
   gl.getExtension("OES_texture_float_linear");
 
@@ -97,13 +99,17 @@ export function shine(canvas) {
     gl.compileShader(shader);
     return shader;
   }
-  const passes = {};
-  for (const [name, source] of Object.entries(PASSES)) {
+  const programs = Object.entries(PASSES).map(([name, source]) => {
     const program = gl.createProgram();
     gl.attachShader(program, vertex);
     gl.attachShader(program, compiled(gl.FRAGMENT_SHADER, HEAD + source));
     gl.bindAttribLocation(program, 0, "p");
     gl.linkProgram(program);
+    return [name, program];
+  });
+  await translated(gl, programs.map(([, program]) => program));
+  const passes = {};
+  for (const [name, program] of programs) {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       console.error(name, gl.getProgramInfoLog(program));
       return canvas.remove();

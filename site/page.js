@@ -1,27 +1,22 @@
-// The live compiler of the landing page, and the copy button. The page also reads well without this file.
+// The live compiler of the landing page, and what moves on it. The page also reads well without this file.
 
-import { carve, tide } from "./ascii.js";
-import { inscribe } from "./runes.js";
+import { wire } from "./copy.js";
 import { colour, doom as coloured } from "./colour.js";
-import { raise } from "./blade.js";
-import { flow } from "./flow.js";
-import { flash, shine } from "./light.js";
-import { relic } from "./relic.js";
 import { touch } from "./touch.js";
 
 const $ = (selector) => document.querySelector(selector);
 
-for (const button of document.querySelectorAll("[data-copy]")) {
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
-      button.textContent = "Copied";
-    } catch {
-      button.textContent = "Select the text and copy it";
-    }
-    setTimeout(() => (button.textContent = "Copy"), 2000);
-  });
+/** Does something once, when an element comes into view, or so much earlier. */
+function near(element, then, before = "400px") {
+  if (!element) return;
+  new IntersectionObserver(([entry], watcher) => {
+    if (!entry.isIntersecting) return;
+    watcher.disconnect();
+    then(element);
+  }, { rootMargin: before }).observe(element);
 }
+
+wire();
 
 // Tabs, with the arrow keys as people expect them.
 for (const list of document.querySelectorAll("[role=tablist]")) {
@@ -161,7 +156,7 @@ async function tryIt() {
       item.append(line, " ");
       if (mark.code) {
         const rule = element("a", "rule", mark.code);
-        rule.href = `docs/errors.html#${mark.code.toLowerCase()}`;
+        rule.href = `docs/errors#${mark.code.toLowerCase()}`;
         item.append(rule, " ");
       }
       item.append(mark.message);
@@ -225,22 +220,31 @@ async function tryIt() {
   }
 }
 
-for (const block of document.querySelectorAll("#text pre code, code.doom, #install, #shell, #power")) colour(block);
+for (const block of document.querySelectorAll("code.doom, #install, #shell, #power")) colour(block);
 
-const strike = $(".spell") ? raise($(".spell")) : () => {};
-if ($("#light")) shine($("#light"));
 if ($("#rig")) machine($("#rig"));
 
+// The light and the stone are drawn by the graphics card, and what they need is loaded when the page can already be read.
+let strike = () => {};
+let flash = () => {};
+const idle = window.requestIdleCallback ?? ((then) => setTimeout(then, 200));
+addEventListener("load", () => idle(async () => {
+  const [light, blade] = await Promise.all([import("./light.js"), import("./blade.js")]);
+  flash = light.flash;
+  light.shine($("#light"));
+  strike = await blade.raise($(".spell"));
+}), { once: true });
+
 // The first word is shown in letters, the others in dots.
-if ($("#relic")) {
-  const show = relic($("#relic"));
-  $("#words").addEventListener("chosen", ({ detail }) => {
-    const scene = Number(document.getElementById(detail.getAttribute("aria-controls")).dataset.scene);
-    $("#carved").hidden = scene >= 0;
-    $("#relic").hidden = scene < 0;
-    if (scene >= 0) show(scene);
-  });
-}
+let show;
+$("#words").addEventListener("chosen", async ({ detail }) => {
+  const scene = Number(document.getElementById(detail.getAttribute("aria-controls")).dataset.scene);
+  $("#carved").hidden = scene >= 0;
+  $("#relic").hidden = scene < 0;
+  if (scene < 0) return;
+  show ??= import("./relic.js").then(({ relic }) => relic($("#relic")));
+  (await show)(scene);
+});
 
 // The great lines are lit word by word as they come up the page.
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -259,11 +263,11 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
   addEventListener("scroll", light, { passive: true });
   light();
 }
-if ($("#flow")) flow($("#flow"));
+near($("#flow"), async (figure) => (await import("./flow.js")).flow(figure));
+near($("#carved"), async (sheet) => (await import("./ascii.js")).carve(sheet));
+for (const field of document.querySelectorAll(".tide")) near(field, async (sheet) => (await import("./ascii.js")).tide(sheet));
+for (const box of document.querySelectorAll("[data-runes]")) near(box, async () => (await import("./runes.js")).inscribe([box]));
 touch();
-if ($("#carved")) carve($("#carved"));
-for (const sheet of document.querySelectorAll(".tide")) tide(sheet);
-inscribe();
 
 // The spell turns a little towards the pointer.
 const spell = $(".spell");
@@ -275,4 +279,5 @@ if (spell && matchMedia("(hover: hover) and (prefers-reduced-motion: no-preferen
   }, { passive: true });
 }
 
-if ($("#code")) tryIt();
+// The compiler is half a megabyte, so it comes only when its place does.
+near($("#try"), tryIt, "0px");

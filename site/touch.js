@@ -105,7 +105,7 @@ function bar() {
   }
   addEventListener("scroll", scrolled, { passive: true });
   addEventListener("resize", rest);
-  document.fonts?.ready.then(scrolled);
+  document.fonts?.ready.then(() => { scrolled(); rest(); });
   scrolled();
 }
 

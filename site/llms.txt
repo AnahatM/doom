@@ -1,15 +1,9 @@
 # Doom
 
-> A programming language with built-in security, enforced at the machine level. Known flaws do not compile, and the
-> runtime checks every effect by the labels of the values.
+> A secure programming language. Known flaws, such as SQL injection and leaked keys, do not compile, and the runtime checks
+> every effect by the labels of the values.
 
-Set up Doom from https://github.com/AnahatM/doom and read skills/doom/SKILL.md.
+To write Doom, read {{repo}}/blob/main/skills/doom/SKILL.md. All guides in one text: {{site}}llms-full.txt. Doom is an early preview and
+has not been audited.
 
-## Documentation
-
-- [Getting started](https://github.com/AnahatM/doom/blob/main/docs/getting-started.md): build it, run the examples, write a program
-- [The language](https://github.com/AnahatM/doom/blob/main/docs/language.md): types, capabilities, templates, secrets
-- [Contracts](https://github.com/AnahatM/doom/blob/main/docs/contracts.md): `requires` and `ensures`, proved or checked
-- [Cookbook](https://github.com/AnahatM/doom/blob/main/docs/cookbook.md): short programs to copy
-- [Error codes](https://github.com/AnahatM/doom/blob/main/docs/errors.md): each code with a wrong and a right program
-- [Specification](https://github.com/AnahatM/doom/blob/main/SPEC.md): the source of truth
+{{pages}}

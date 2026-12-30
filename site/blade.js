@@ -1,6 +1,8 @@
 // The blade of the logo as a cut stone in three dimensions. It follows the pointer and can be spun by hand. Until it
 // runs, and where WebGL 2 is missing, the flat picture stays.
 
+import { translated } from "./shaders.js";
+
 const VERTEX = `#version 300 es
 in vec3 place; in vec3 face; in vec3 edge;
 uniform mat3 turn; uniform float ratio;
@@ -76,10 +78,10 @@ function stone() {
   return new Float32Array(out);
 }
 
-export function raise(holder) {
+export async function raise(holder) {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
+  const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
   if (!gl) return () => {};
   const program = gl.createProgram();
   for (const [kind, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
@@ -89,6 +91,7 @@ export function raise(holder) {
     gl.attachShader(program, shader);
   }
   gl.linkProgram(program);
+  await translated(gl, [program]);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
     console.error(gl.getProgramInfoLog(program));
     return () => {};

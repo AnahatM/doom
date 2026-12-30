@@ -9,6 +9,8 @@ const SHAPES = {
 };
 const LINES = Object.fromEntries(Object.entries(SHAPES).map(([k, s]) => [k, s.split("|").map((l) => l.split(" ").map(Number))]));
 const LETTERS = Object.keys(LINES);
+// Lower than this, there is no room for a line at the top and one at the foot.
+const STRIP = 70;
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const pointer = { x: -1e4, y: -1e4, moved: 0 };
@@ -44,12 +46,13 @@ class Frame {
     const style = getComputedStyle(this.canvas);
     this.rest = style.getPropertyValue("--rune").trim(); this.hot = style.getPropertyValue("--lit").trim(); this.under = style.getPropertyValue("--field").trim();
     // On narrow screens the text needs the sides.
-    const sides = w > 900, inset = 21, step = 27, places = [];
+    // A strip is one line of runes, without a frame.
+    const strip = h < STRIP, sides = w > 900 && !strip, inset = 21, step = 27, places = [];
     const along = (x0, y0, x1, y1, turn) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / step)); for (let i = 0; i < n; i++) places.push({ x: x0 + ((x1 - x0) * (i + 0.5)) / n, y: y0 + ((y1 - y0) * (i + 0.5)) / n, turn }); };
     const l = sides ? inset + 14 : 8, r = w - l;
     along(l, inset, r, inset, 0);
     if (sides) along(w - inset, inset + 14, w - inset, h - inset - 14, 1);
-    along(r, h - inset, l, h - inset, 0);
+    if (!strip) along(r, h - inset, l, h - inset, 0);
     if (sides) along(inset, h - inset - 14, inset, inset + 14, 1);
     this.places = places.map((p, i) => ({ ...p, letter: this.words[i % this.words.length], heat: 0 }));
     this.sides = sides;
@@ -73,7 +76,7 @@ class Frame {
     c.strokeStyle = this.rest; c.globalAlpha = 0.45; c.beginPath();
     const a = 7.5, b = 34.5;
     if (this.sides) { c.rect(a, a, w - 2 * a, h - 2 * a); c.rect(b, b, w - 2 * b, h - 2 * b); for (const [x, y] of [[a, a], [w - b, a], [a, h - b], [w - b, h - b]]) c.rect(x, y, b - a, b - a); }
-    else for (const y of [a, b, h - a, h - b]) { c.moveTo(0, y); c.lineTo(w, y); }
+    else for (const y of h < STRIP ? [a, b] : [a, b, h - a, h - b]) { c.moveTo(0, y); c.lineTo(w, y); }
     c.stroke();
     if (this.sides) { c.fillStyle = this.rest; c.globalAlpha = 0.9; c.beginPath(); for (const [x, y] of [[21, 21], [w - 21, 21], [21, h - 21], [w - 21, h - 21]]) rune(c, " ", x, y, 40); c.fill(); }
 
@@ -125,10 +128,13 @@ function tick(now) {
   if (on && !document.hidden) requestAnimationFrame(tick); else running = false;
 }
 
-export function inscribe() {
-  const boxes = document.querySelectorAll("[data-runes]");
+let watching = false;
+
+export function inscribe(boxes = document.querySelectorAll("[data-runes]")) {
   if (!boxes.length) return;
   for (const box of boxes) new Frame(box);
+  if (watching) return;
+  watching = true;
   addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; pointer.x = e.clientX; pointer.y = e.clientY; wake(); }, { passive: true });
   document.documentElement.addEventListener("pointerleave", () => { pointer.x = pointer.y = -1e4; });
   document.addEventListener("visibilitychange", wake);

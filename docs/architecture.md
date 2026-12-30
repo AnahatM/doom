@@ -30,7 +30,7 @@ operands. A panic would be caught and reported as `DOOMED[R099]`, and the fuzzer
 | `conformance/` | cases that are independent of the implementation, their runner, and the fuzzer |
 | `examples/` | programs, and `attack.py` |
 | `docs/` | these guides, the [comparison](compare/README.md), and `assets/draw.py`, which draws the pictures and holds the colours |
-| `site/` | the web site: `build.py` makes it from the guides, and `compiler/` is the compiler for the browser |
+| `site/` | the web site: `build.py` makes it from the guides, `pages.py` lists them, and `compiler/` is the compiler for the browser |
 | `editors/` | support for editors |
 
 ## Changing something

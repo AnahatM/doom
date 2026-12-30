@@ -26,6 +26,21 @@ For a change in the judge or the runtime, attack it as well. This takes one hour
 python3 conformance/fuzz.py --hours 1
 ```
 
+## The web site
+
+`site/pages.py` lists every page of the documentation. A new guide is one more `Page` there, and the menu, the search and the map
+of the site follow. A new built-in needs a line in `site/functions.json`, and a new error code a place in `SUBJECTS` of
+`site/reference.py`; the build says so if one is missing.
+
+```
+pip install markdown
+python3 site/build.py               # after cargo build --release. Checks every link inside the site
+python3 site/serve.py               # shows it on http://localhost:9100/ with the headers of the real host
+python3 site/publish.py             # the same with the compiler for the browser, which needs Docker
+```
+
+`python3 site/publish.py --push` also puts the result on the branch `site`, which the host serves.
+
 ## Rules
 
 1. The checks are the product. Do not weaken one, widen a limit, or change or delete a conformance case to get a green run. If
