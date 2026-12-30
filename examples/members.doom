@@ -1,0 +1,44 @@
+// Takes a list of members from a spreadsheet, says which lines it cannot use, and writes the rest as JSON.
+//
+//   doom build examples/members.doom
+//   doom run examples/members.doomed --root examples --input file=members.csv
+module members
+needs fs.read("data/"), db
+
+struct Member { name: Str, joined: Str, note: Str }
+struct Taken { name: Str }
+
+// 2024-03-01, and nothing that only looks like it.
+fn date(s: Str) -> Bool {
+    let parts = text.split(s, "-")
+    if len(parts) != 3 { return false }
+    if len(parts[0]) != 4 || len(parts[1]) != 2 || len(parts[2]) != 2 { return false }
+    let digits = text.join(parts, "")
+    for n in list.range(0, 10) { digits = text.replace(digits, str(n), "") }
+    return digits == ""
+}
+
+fn main() {
+    let file = input("file")
+    db.exec("CREATE TABLE members (name TEXT PRIMARY KEY, joined TEXT, note TEXT)")
+    let lines = text.split(text.trim(fs.read("data/{file}")), "\n")
+    // The first line has the names of the columns.
+    for at in list.range(1, len(lines)) {
+        let number = at + 1
+        let cells = text.split(lines[at], ";")
+        let name = text.lower(text.trim(cells[0]))
+        if len(cells) < 3 || name == "" {
+            print("line {number}: needs a name, a date and a note")
+        } else if !date(text.trim(cells[1])) {
+            print("line {number}: the date is not like 2024-03-01")
+        } else if len(db.query[Taken]("SELECT name FROM members WHERE name = {name}")) > 0 {
+            print("line {number}: this name is there already")
+        } else {
+            let joined = text.trim(cells[1])
+            // A note may have a semicolon of its own.
+            let note = text.trim(text.join(list.slice(cells, 2, len(cells)), ";"))
+            db.exec("INSERT INTO members VALUES ({name}, {joined}, {note})")
+        }
+    }
+    respond(json(db.query[Member]("SELECT name, joined, note FROM members ORDER BY joined")))
+}

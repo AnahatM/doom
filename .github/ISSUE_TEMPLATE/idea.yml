@@ -1,0 +1,11 @@
+name: Idea
+description: A flaw that Doom should refuse, or something you could not write
+body:
+  - type: textarea
+    id: program
+    attributes: { label: The program, description: "What compiles and should not, or what you would like to write", render: rust }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: Why it matters, description: "For a flaw: how it is attacked, and its CWE number if you know it" }
+    validations: { required: true }

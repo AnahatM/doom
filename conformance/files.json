@@ -1,0 +1,2894 @@
+{
+ "about": "Files as answers: the built-in file() of SPEC.md section 14.3. $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "served",
+   "name": "a-picture-with-every-header",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "fs.read",
+      "path": "pictures/a.png"
+     },
+     {
+      "event": "http.request",
+      "method": "GET",
+      "route": "/pictures/{name}",
+      "status": 200
+     }
+    ]
+   }
+  },
+  {
+   "group": "served",
+   "name": "head-has-the-length-and-no-body",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "HEAD /pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "",
+     "headers": [
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "the-ending-counts-without-regard-to-case",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/b.PnG": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/b.PnG HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "every-type-and-only-these",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.jpg": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.jpeg": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.gif": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.webp": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.avif": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.ico": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.svg": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.pdf": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.txt": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.csv": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.json": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.woff2": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.mp3": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.mp4": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.webm": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/a.zip": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/png",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.jpg HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/jpeg",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.jpeg HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/jpeg",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.gif HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/gif",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.webp HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/webp",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.avif HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/avif",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.ico HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/x-icon",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.svg HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: image/svg+xml",
+      "X-Content-Type-Options: nosniff",
+      "Content-Disposition: attachment"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.pdf HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: application/pdf",
+      "X-Content-Type-Options: nosniff",
+      "Content-Disposition: attachment"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: text/plain; charset=utf-8",
+      "X-Content-Type-Options: nosniff",
+      "Content-Disposition: attachment"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.csv HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: text/csv; charset=utf-8",
+      "X-Content-Type-Options: nosniff",
+      "Content-Disposition: attachment"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.json HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: application/json",
+      "X-Content-Type-Options: nosniff",
+      "Content-Disposition: attachment"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.woff2 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: font/woff2",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.mp3 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: audio/mpeg",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.mp4 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: video/mp4",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.webm HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: video/webm",
+      "X-Content-Type-Options: nosniff"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.zip HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Type: application/zip",
+      "X-Content-Type-Options: nosniff",
+      "Content-Disposition: attachment"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "no-script-in-a-drawing-runs",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/x.svg": "3c73766720786d6c6e733d22687474703a2f2f7777772e77332e6f72672f323030302f737667223e3c7363726970743e616c6572742831293c2f7363726970743e3c2f7376673e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/x.svg HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Disposition: attachment"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "an-empty-file",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/e.png": ""
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/e.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "",
+     "headers": [
+      "Content-Length: 0",
+      "Content-Type: image/png"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "a-literal-name-and-a-grant-of-one-file",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"logo.png\")\nroute GET \"/logo\" public => logo\nfn main() {}\nfn logo(req: Request) -> Answer { return file(\"logo.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "logo.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /logo HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "names-with-spaces-and-letters-of-other-scripts",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/my caf\u00e9.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/my%20caf%C3%A9.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "a-range-is-not-answered-in-part",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\nRange: bytes=0-1\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "absent": [
+      "Content-Range",
+      "Accept-Ranges"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "together-with-other-answers",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/{name}\" public => go\nfn main() {}\nfn go(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    if name == \"home\" { return page(html(\"<img src=\\\"/{name}\\\">\")) }\n    if name == \"old\" { return redirect(\"/home\") }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /home HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<img src=\"/home\">"
+    },
+    {
+     "send": "GET /old HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /home"
+     ]
+    },
+    {
+     "send": "GET /a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "a-post-may-answer-with-a-file",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute POST \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer { return file(\"pictures/a.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "a-variable-named-file-still-works",
+   "source": "module t\nfn show(file: Str) -> Str { return file }\nfn main() {\n    let file = \"a\"\n    print(show(file))\n    print(\"{file}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a\na\n"
+   }
+  },
+  {
+   "group": "missing",
+   "name": "one-wrong-address-is-no-doom",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/none.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "http.request",
+      "method": "GET",
+      "route": "/pictures/{name}",
+      "status": 404
+     }
+    ]
+   }
+  },
+  {
+   "group": "missing",
+   "name": "a-folder-with-the-name-of-a-picture",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/sub.png/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=sub.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f= HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=sub.png/ HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=. HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "missing",
+   "name": "a-file-taken-for-a-folder",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=a.png/b.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=none/b.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "missing",
+   "name": "a-granted-folder-that-is-not-there",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "missing",
+   "name": "a-name-that-is-too-long",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "dots-in-the-path-never-arrive",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "private.txt": "78"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/.. HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET /pictures/%2e%2e HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET /pictures/%2E%2e HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET /pictures/%2e%2e%2fprivate.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET /pictures/..%5cprivate.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET /pictures/a.png%00.html HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET /pictures/a%00.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-longer-path-is-no-value",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "private.txt": "78"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/../private.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET /pictures/sub/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    },
+    {
+     "send": "GET /pictures//a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "leaving-the-folder-is-a-doom",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "private.txt": "78",
+    "pictures2/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=../private.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=..%2fprivate.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=%2e%2e%2fprivate.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=sub/../../private.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=..%5cprivate.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=sub%5c..%5c..%5cprivate.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=../pictures2/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "twice-encoded-dots-are-a-name",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "private.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=%252e%252e%252fprivate.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-way-back-inside-is-inside",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=sub/../a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=./a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=sub%5c..%5ca.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "drives-and-streams",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=a.png:stream HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=a.png::$DATA HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=a.txt:b.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=C:/private.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "absolute-paths-and-other-folders",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(name)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "private.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=/etc/passwd HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=C:/Windows/win.ini HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=C:a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=//server/share/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=%5c%5c.%5cpipe%5ca.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=%5c%5c?%5cC:%5ca.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=private.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=pictures/../private.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f= HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /?f=pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "devices-of-windows",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/console.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=con.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=CON HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=nul HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=nul.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=NUL.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=aux.x.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=prn.pdf HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=com1.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=LPT9.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=com%C2%B9.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=conin$.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=nul%20.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=con/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=console.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "dots-and-spaces-at-the-end",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/b.html": "3c703e",
+    "pictures/sub/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=a.png. HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=a.png%20 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=a.png... HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=a.png%20. HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=a.png%2e HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=b.html%20 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=sub./a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=sub%20/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "only-the-last-ending-counts",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/x.png.html": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.html.png": "3c7363726970743e313c2f7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/x.png.html HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.html.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<script>1</script>",
+     "headers": [
+      "Content-Type: image/png",
+      "X-Content-Type-Options: nosniff"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "nothing-that-a-browser-runs",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/x.html": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.htm": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.xhtml": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.css": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.js": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.mjs": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.wasm": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.xml": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.xsl": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.shtml": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.php": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.doom": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.db": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.exe": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.svgz": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.mht": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.swf": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x.manifest": "3c7363726970743e313c2f7363726970743e",
+    "pictures/x": "78"
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/x.html HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.htm HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.xhtml HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.css HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.js HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.mjs HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.wasm HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.xml HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.xsl HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.shtml HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.php HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.doom HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.db HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.exe HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.svgz HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.mht HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.swf HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x.manifest HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /pictures/x HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "hidden-files-and-folders",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/.env": "4b3d31",
+    "pictures/.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/.secret.txt": "78",
+    "pictures/.git/config.json": "7b7d"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=.env HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=.secret.txt HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=.git/config.json HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=.git%5cconfig.json HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "short-names-of-windows",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/.secret-notes.txt": "78",
+    "pictures/a~b.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=SECRET~1.TXT HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=GIT~1/config.json HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=a~b.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "an-ending-in-other-letters",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=a.%EF%BD%90ng HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=a.png%E2%80%AE HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    },
+    {
+     "send": "GET /?f=a%E2%80%8B.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-file-over-the-limit-is-a-doom",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/big.zip": 16777217,
+    "pictures/most.zip": 16777216
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/big.zip HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /pictures/most.zip HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Length: 16777216"
+     ]
+    },
+    {
+     "send": "HEAD /pictures/most.zip HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "",
+     "headers": [
+      "Content-Length: 16777216"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "reading-costs-steps",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/pictures/{name}\" public => picture\nfn main() {}\nfn picture(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/most.zip": 16777216
+   },
+   "visits": [
+    {
+     "send": "GET /pictures/most.zip HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    },
+    {
+     "send": "GET /pictures/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close",
+      "Content-Type: image/png",
+      "Content-Length: 21"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "args": [
+    "--fuel",
+    "200000"
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "many-files-fill-no-memory",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" public => all\nfn main() {}\nfn all(req: Request) -> Answer {\n    let kept = [file(\"pictures/a.png\")]\n    for i in list.range(0, 100) { kept = push(kept, file(\"pictures/most.zip\")) }\n    return kept[0]\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/most.zip": 16777216
+   },
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "X-Content-Type-Options: nosniff",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Cache-Control: no-store",
+      "Connection: close"
+     ]
+    }
+   ],
+   "args": [
+    "--fuel",
+    "1000000000"
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "group": "people",
+   "name": "behind-a-log-in-a-name-from-the-request-needs-the-person",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" guard(who) => picture\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn picture(req: Request, user: Str) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "people",
+   "name": "files-of-the-person-who-is-signed-in",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" guard(who) => picture\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn picture(req: Request, user: Str) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{user}/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/ann/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/bob/b.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=a.png HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+    },
+    {
+     "send": "GET /?f=b.png HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 404
+    },
+    {
+     "send": "GET /?f=../bob/b.png HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /?f=..%5cbob%5cb.png HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /?f=./a.png HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /?f=a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 403
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "people",
+   "name": "a-shared-route-serves-everyone-who-is-signed-in",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pictures/\")\nroute GET \"/\" guard(who) shared => picture\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn picture(req: Request, user: Str) -> Answer {\n    let name = match req.query[\"f\"] { some(n) => n, none => \"\" }\n    return file(\"pictures/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "visits": [
+    {
+     "send": "GET /?f=a.png HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+    },
+    {
+     "send": "GET /?f=a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 403
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-ending-that-is-not-sent",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/a.html\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-ending-after-a-value",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/{x}.js\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-name-after-a-value",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/{x}/index\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-name-without-an-ending",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/a\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-hidden-file",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/.a.txt\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-device",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/con.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-path-outside-of-the-folder",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"private/a.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-literal-path-that-climbs-out",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/../a.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "build",
+   "name": "without-the-capability",
+   "source": "module t\nfn main() {}\nfn f() -> Answer { return file(\"a.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010"
+   }
+  },
+  {
+   "group": "build",
+   "name": "writing-is-not-reading",
+   "source": "module t\nneeds fs.write(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(\"pictures/a.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-secret-in-the-name",
+   "source": "module t\nneeds fs.read(\"pictures/\"), secrets(\"K\")\nfn main() {}\nfn f(x: Str) -> Answer { let k = secret(\"K\") return file(\"pictures/{k}.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-password-in-the-name",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() { let a = f(input(\"password\")) }\nfn f(x: Str) -> Answer { return file(\"pictures/{x}.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "build",
+   "name": "an-answer-has-no-text-form",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() { print(file(\"pictures/a.png\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "build",
+   "name": "an-answer-does-not-go-out-by-respond",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() { respond(file(\"pictures/a.png\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "build",
+   "name": "the-content-is-no-text",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() { print(len(file(\"pictures/a.png\"))) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "build",
+   "name": "the-name-is-text",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f(x: Str) -> Answer { return file(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "build",
+   "name": "only-an-answer-can-return-it",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {}\nfn f() -> Html { return file(\"pictures/a.png\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-function-cannot-take-the-name",
+   "source": "module t\nfn file(a: Str) -> Str { return a }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "group": "build",
+   "name": "a-contract-reads-no-file",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn f(a: Int) -> Int\n    requires file(\"pictures/a.png\") == file(\"pictures/b.png\")\n{\n    return a\n}\nfn main() { print(f(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "compared",
+   "name": "by-name-and-not-by-what-is-in-them",
+   "source": "module t\nneeds fs.read(\"pictures/\")\nfn main() {\n    let a = file(\"pictures/a.png\")\n    print(a == file(\"pictures/a.png\"))\n    print(a == file(\"pictures/x/../a.png\"))\n    print(a == file(\"pictures/same.png\"))\n    print(a == file(\"pictures/none.png\"))\n    print(file(\"pictures/none.png\") == file(\"pictures/other.png\"))\n    print(a == page(html(\"\")))\n    print(a != a)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "pictures/a.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e",
+    "pictures/same.png": "89504e470d0a1a0a0000ff00fe3c7363726970743e"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "true\ntrue\nfalse\nfalse\ntrue\nfalse\nfalse\n"
+   }
+  }
+ ]
+}

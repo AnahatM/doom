@@ -1,0 +1,8 @@
+//! Counting ids
+module invoices
+needs db
+
+fn main() {
+    db.exec("CREATE TABLE invoices (id INTEGER PRIMARY KEY, amount INTEGER)")
+    db.exec("INSERT INTO invoices (amount) VALUES (100)")
+}

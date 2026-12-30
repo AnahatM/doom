@@ -1,0 +1,1597 @@
+{
+ "about": "Records have random references instead of numbers (SPEC.md section 6.6). $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "the type Id",
+   "name": "new-is-a-random-uuid",
+   "source": "module t\nfn main() {\n    let a = id.new()\n    let b = id.new()\n    let t = str(a)\n    print(len(t))\n    print(a == b)\n    print(a == a)\n    print(len(expect(t, \"[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-4[0-9a-f][0-9a-f][0-9a-f]-[89ab][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "36\nfalse\ntrue\n36\n"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "parse-takes-random-uuids-only",
+   "source": "module t\nfn main() {\n    show(\"a1b2c3d4-0000-4000-8000-000000000001\")\n    show(\"A1B2C3D4-0000-4000-9000-000000000002\")\n    show(\"c232ab00-9414-11ec-b3c8-9f6bdeced846\")\n    show(\"017f22e2-79b0-7cc3-98c4-dc0c0c07398f\")\n    show(\"1\")\n    show(\"\")\n    show(\"00000000-0000-0000-0000-000000000000\")\n    show(\"a1b2c3d4000040008000000000000001\")\n    show(\"a1b2c3d4-0000-4000-8000-000000000001 \")\n    show(\" a1b2c3d4-0000-4000-8000-000000000001\")\n    show(\"a1b2c3d4-0000-4000-8000-00000000000\")\n    show(\"a1b2c3d4-0000-4000-8000-0000000000010\")\n    show(\"a1b2c3d4-0000-4000-c000-000000000001\")\n    show(\"ffffffff-ffff-ffff-ffff-ffffffffffff\")\n}\nfn show(t: Str) { match id.parse(t) { some(i) => { print(\"{i}\") } none => { print(\"none\") } } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a1b2c3d4-0000-4000-8000-000000000001\nA1B2C3D4-0000-4000-9000-000000000002\nnone\nnone\nnone\nnone\nnone\nnone\nnone\nnone\nnone\nnone\nnone\nnone\n"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "parse-of-input-is-trusted-text",
+   "source": "module t\nfn main() {\n    match id.parse(input(\"i\")) { some(i) => { print(i) } none => { print(\"none\") } }\n}\n",
+   "inputs": {
+    "i": "a1b2c3d4-0000-4000-8000-000000000001"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a1b2c3d4-0000-4000-8000-000000000001\n"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "typed-column",
+   "source": "module t\nneeds db\nstruct R { id: Id, next: Option[Id] }\nfn main() {\n    db.exec(\"create table t (id text primary key, next text)\")\n    let a = id.new()\n    db.exec(\"insert into t values ({a}, null)\")\n    for r in db.query[R](\"select id, next from t where id = {a}\") {\n        print(r.id == a)\n        match r.next { some(x) => { print(x) } none => { print(\"last\") } }\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nlast\n"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "column-of-type-id-holds-a-number",
+   "source": "module t\nneeds db\nstruct R { ref: Id }\nfn main() {\n    db.exec(\"create table t (ref text)\")\n    db.exec(\"insert into t values (1)\")\n    for r in db.query[R](\"select ref from t\") { print(r.ref) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "column-of-type-id-holds-a-numeric-text",
+   "source": "module t\nneeds db\nstruct R { ref: Id }\nfn main() {\n    db.exec(\"create table t (ref text)\")\n    db.exec(\"insert into t values ('1')\")\n    for r in db.query[R](\"select ref from t\") { print(r.ref) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "column-of-type-id-holds-a-time-ordered-uuid",
+   "source": "module t\nneeds db\nstruct R { ref: Id }\nfn main() {\n    db.exec(\"create table t (ref text)\")\n    db.exec(\"insert into t values ('017f22e2-79b0-7cc3-98c4-dc0c0c07398f')\")\n    for r in db.query[R](\"select ref from t\") { print(r.ref) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "column-of-type-id-holds-a-null",
+   "source": "module t\nneeds db\nstruct R { ref: Id }\nfn main() {\n    db.exec(\"create table t (ref text)\")\n    db.exec(\"insert into t values (null)\")\n    for r in db.query[R](\"select ref from t\") { print(r.ref) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "column-of-type-id-holds-a-text",
+   "source": "module t\nneeds db\nstruct R { ref: Id }\nfn main() {\n    db.exec(\"create table t (ref text)\")\n    db.exec(\"insert into t values ('abc')\")\n    for r in db.query[R](\"select ref from t\") { print(r.ref) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "column-of-type-id-holds-a-blob",
+   "source": "module t\nneeds db\nstruct R { ref: Id }\nfn main() {\n    db.exec(\"create table t (ref text)\")\n    db.exec(\"insert into t values (x'00')\")\n    for r in db.query[R](\"select ref from t\") { print(r.ref) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "json-there-and-back",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    let r = json.parse[R](input(\"j\"))\n    print(json(r))\n}\n",
+   "inputs": {
+    "j": "{\"id\": \"a1b2c3d4-0000-4000-8000-000000000001\"}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "{\"id\":\"a1b2c3d4-0000-4000-8000-000000000001\"}\n"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "json-with-number-for-an-id",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(json.parse[R](input(\"j\")).id)\n}\n",
+   "inputs": {
+    "j": "{\"id\": 1}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "json-with-text-for-an-id",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(json.parse[R](input(\"j\")).id)\n}\n",
+   "inputs": {
+    "j": "{\"id\": \"1\"}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "json-with-time-ordered-for-an-id",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(json.parse[R](input(\"j\")).id)\n}\n",
+   "inputs": {
+    "j": "{\"id\": \"017f22e2-79b0-7cc3-98c4-dc0c0c07398f\"}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "json-with-null-for-an-id",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(json.parse[R](input(\"j\")).id)\n}\n",
+   "inputs": {
+    "j": "{\"id\": null}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "id-plus-a-number",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(id.new() + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "id-as-a-number",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(int(id.new()))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "id-from-text",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    let r = R { id: \"1\" }\n    print(r.id)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "id-ordered",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(id.new() < id.new())\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "id-parse-of-a-number",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(len(id.parse(1)))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "id-new-with-an-argument",
+   "source": "module t\nstruct R { id: Id }\nfn main() {\n    print(id.new(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "a-struct-named-id",
+   "source": "module t\nstruct Id { n: Int }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "a-variable-named-id",
+   "source": "module t\nfn main() {\n    let id = id.new()\n    let other = id.new()\n    print(id == other)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "false\n"
+   }
+  },
+  {
+   "group": "the type Id",
+   "name": "in-a-shell-free-program",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    let i = id.new()\n    print(len(exec(\"echo\", [str(i)])) > 35)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\n"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-integer-primary-key",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id integer primary key, a text)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-autoincrement",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id integer primary key autoincrement)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-another-name",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (nr integer primary key)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-quoted-name",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (\\\"id\\\" integer primary key)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-int-id",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id int, a text)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-bigint-id",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (order_id bigint)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-id-without-a-type",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id, a text)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-numeric-id",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id numeric primary key)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-key-at-the-end",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (nr integer, a text, primary key (nr))\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-temporary-table",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create temp table if not exists t (id integer primary key)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-comment-in-between",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create /* x */ table t (id /* y */ integer primary key)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-upper-case",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE T (ID INTEGER PRIMARY KEY)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-foreign-key",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (a text, customer_id integer references c(id))\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-strict",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id integer primary key, a text) strict\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-added-column",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"alter table t add column user_id integer\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "numbered-brackets",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t ([id] integer primary key)\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "allowed-text-key",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id text primary key, a text)\")\n    print(\"made\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "made\n"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "allowed-text-key-without-rowid",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id text primary key, a text) without rowid\")\n    print(\"made\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "made\n"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "allowed-whole-number-that-is-no-reference",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (id text primary key, amount int, paid int)\")\n    print(\"made\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "made\n"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "allowed-composite-key",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (year int, month int, primary key (year, month))\")\n    print(\"made\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "made\n"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "allowed-no-key",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (a text)\")\n    print(\"made\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "made\n"
+   }
+  },
+  {
+   "group": "tables",
+   "name": "allowed-word-that-ends-in-id",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table t (grid int, valid int)\")\n    print(\"made\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "made\n"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-link",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<a href=\\\"/o/{n}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-query-of-a-link",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<a href=\\\"/o?id={n}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-hidden-field",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<input type=\\\"hidden\\\" name=\\\"id\\\" value=\\\"{n}\\\">\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-option",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<option value=\\\"{n}\\\">x</option>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-form-action",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<form action=\\\"/o/{n}\\\" method=\\\"post\\\"></form>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-element-id",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<p id=\\\"o{n}\\\">x</p>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-through-text",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        let t = \"order-{n}\"\n        page = html(\"<a href=\\\"/o/{t}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-through-arithmetic",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        let t = n * 10 + 3\n        page = html(\"<a href=\\\"/o/{t}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-through-hash",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        let t = hash(n)\n        page = html(\"<a href=\\\"/o/{t}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-through-a-list",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        let l = [n]\n        let t = l[0]\n        page = html(\"<a href=\\\"/o/{t}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-through-expect",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        let t = expect(str(n), \"[0-9]+\")\n        page = html(\"<a href=\\\"/o/{t}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-through-a-helper",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        let t = same(n)\n        page = html(\"<a href=\\\"/o/{t}\\\">x</a>\")\n    }\n    return page\n}\nfn same(n: Int) -> Int { return n }\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-redirect",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Answer {\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        return redirect(\"/o/{n}\")\n    }\n    return not_found(html(\"\"))\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-json-answer",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Json {\n    return json(db.query[O](\"select nr as ref_id, item from o\"))\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-a-json-list",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Json {\n    let l = []\n    for o in db.query[O](\"select nr as ref_id, item from o\") { l = push(l, o.ref_id) }\n    return json(l)\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-by-its-column",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { v: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select rowid, item from o\") {\n        let n = o.v\n        page = html(\"<a href=\\\"/o/{n}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-inside-a-calculation",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { v: Str, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select 'o' || rowid, item from o\") {\n        let n = o.v\n        page = html(\"<a href=\\\"/o/{n}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-without-a-type",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for r in db.query(\"select rowid, item from o\") {\n        let n = r[0]\n        page = html(\"<a href=\\\"/o/{n}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "record-number-in-text-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<p title=\\\"Order {n}\\\">Order {n}</p>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<p title=\"Order 7\">Order 7</p>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "amount-in-a-link-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { v: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr, item from o\") {\n        let n = o.v\n        page = html(\"<a href=\\\"/buy?amount={n}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<a href=\"/buy?amount=7\">x</a>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "count-in-a-link-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let n = len(db.query(\"select item from o\"))\n    return html(\"<a href=\\\"/?page={n}\\\">x</a>\")\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<a href=\"/?page=1\">x</a>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "random-id-in-a-link",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Id, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select id, item from o\") {\n        let n = o.ref_id\n        page = html(\"<a href=\\\"/o/{n}\\\">x</a>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<a href=\"/o/a1b2c3d4-0000-4000-8000-000000000001\">x</a>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "random-id-in-a-redirect",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Id, item: Str }\nfn home(req: Request) -> Answer {\n    for o in db.query[O](\"select id, item from o\") {\n        let n = o.ref_id\n        return redirect(\"/o/{n}\")\n    }\n    return not_found(html(\"\"))\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /o/a1b2c3d4-0000-4000-8000-000000000001"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "random-id-in-a-json-answer",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Id, item: Str }\nfn home(req: Request) -> Json {\n    return json(db.query[O](\"select id, item from o\"))\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "[{\"item\":\"tea\",\"ref_id\":\"a1b2c3d4-0000-4000-8000-000000000001\"}]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors see",
+   "name": "comparison-with-a-record-number-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { ref_id: Int, item: Str }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"select nr as ref_id, item from o\") {\n        let n = o.ref_id\n        let t = n == 7\n        page = html(\"<p class=\\\"{t}\\\">x</p>\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<p class=\"true\">x</p>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-order-id",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where order_id = {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-plain-text",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where order_id = {t}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-rowid",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where rowid = {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-other-way-round",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where {n} = rowid\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-in-a-list",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where rowid in ({n}, 9)\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-range",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where rowid >= {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-between",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where rowid between {n} and 9\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-like",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where order_id like {t}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-text-in-quotes",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where order_id = '{t}'\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-cast",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where cast(rowid as text) = {t}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-second-condition",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where item = 'tea' and rowid = {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-checked-digits",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(expect(t, \"[0-9]+\"))\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where rowid = {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-calculated",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t) + 1\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where rowid = {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-helper",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = twice(int(t))\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where rowid = {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\nfn twice(n: Int) -> Int { return n * 2 }\n\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-deletes-by-number",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute POST \"/\" public => drop\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nfn drop(req: Request) -> Html {\n    let n = match req.form[\"id\"] { some(t) => int(t), none => 0 }\n    db.exec(\"delete from o where rowid = {n}\")\n    return html(\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-random-id",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = match id.parse(t) { some(i) => i, none => id.new() }\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where id = {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /a1b2c3d4-0000-4000-8000-000000000001 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /A1B2C3D4-0000-4000-8000-000000000001 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    },
+    {
+     "send": "GET /1 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    },
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-name",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where item = {t}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /tea HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "visitor-asks-by-amount",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where nr > {n}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /6 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "checked-text-of-another-form",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let c = expect(t, \"[a-z0-9-]+\")\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where id = {c}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /a1b2c3d4-0000-4000-8000-000000000001 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "checked-text-that-is-a-number-stops",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nfn main() { db.exec(\"create table o (nr int, id2 text, id text primary key, item text)\")\n db.exec(\"insert into o values (7, 'x', 'a1b2c3d4-0000-4000-8000-000000000001', 'tea')\") }\nstruct O { item: Str }\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let c = expect(t, \"[a-z0-9-]+\")\n    let page = html(\"none\")\n    for o in db.query[O](\"select item from o where id = {c}\") {\n        let i = o.item\n        page = html(\"{i}\")\n    }\n    return page\n}\n\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /a1b2c3d4-0000-4000-8000-000000000001 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   }
+  },
+  {
+   "group": "look-ups",
+   "name": "operator-asks-by-number",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"create table o (item text)\")\n    db.exec(\"insert into o values ('tea')\")\n    let n = int(input(\"n\"))\n    print(len(db.query(\"select item from o where rowid = {n}\")))\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "group": "other databases",
+   "name": "key-with-an-unusual-name-in-a-link",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select nr from parts order by nr limit 1\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-under-another-name",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select nr as amount from parts order by nr limit 1\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-through-a-query-in-brackets",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select v from (select nr as v from parts order by nr limit 1)\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-through-a-common-table-expression",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"with x as (select nr as v from parts) select v from x\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-through-a-view",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select amount from listed\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')",
+    "create view listed as select nr as amount from parts"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-inside-a-calculation",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select nr * 10 + 3 from parts order by nr limit 1\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-inside-a-text",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Str }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select 'part-' || nr from parts order by nr limit 1\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-in-a-json-answer",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Json {\n    let page = html(\"\")\n    for p in db.query[P](\"select nr from parts order by nr limit 1\") {\n        let n = p.v\n        return json([n])\n    }\n    return json(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-in-a-redirect",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Answer {\n    let page = html(\"\")\n    for p in db.query[P](\"select nr from parts order by nr limit 1\") {\n        let n = p.v\n        return redirect(\"/p/{n}\")\n    }\n    return not_found(html(\"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-in-text-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select nr from parts order by nr limit 1\") {\n        let n = p.v\n        page = html(\"<b>{n}</b>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<b>7</b>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "key-that-was-compared-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select nr from parts order by nr limit 1\") {\n        let n = p.v\n        let t = n == 7\n        page = html(\"<p class=\\\"{t}\\\">x</p>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<p class=\"true\">x</p>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "other-column-in-a-link-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Str }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select code from parts order by nr limit 1\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<a href=\"/12\">x</a>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "composite-key-in-a-link-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Int }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select year from days\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<a href=\"/2026\">x</a>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "database": [
+    "create table days (year integer, month integer, item text, primary key (year, month))",
+    "insert into days values (2026, 1, 'x')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "text-key-in-a-link-is-fine",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nstruct P { v: Str }\nfn main() {}\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for p in db.query[P](\"select code from t\") {\n        let n = p.v\n        page = html(\"{page}<a href=\\\"/{n}\\\">x</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<a href=\"/ab\">x</a>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "database": [
+    "create table t (code text primary key)",
+    "insert into t values ('ab')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "visitor-asks-by-an-unusual-key",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct P { v: Str }\nfn main() {}\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for p in db.query[P](\"select item from parts where nr = {n}\") {\n        let i = p.v\n        page = html(\"{i}\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "visitor-asks-by-an-unusual-key-as-text",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct P { v: Str }\nfn main() {}\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    \n    let page = html(\"none\")\n    for p in db.query[P](\"select item from parts where nr = {t}\") {\n        let i = p.v\n        page = html(\"{i}\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /%207 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /7.0 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /x HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "visitor-asks-after-a-check",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct P { v: Str }\nfn main() {}\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = expect(t, \"[0-9]+\")\n    let page = html(\"none\")\n    for p in db.query[P](\"select item from parts where nr = {n}\") {\n        let i = p.v\n        page = html(\"{i}\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "visitor-asks-by-quoted-key",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct P { v: Str }\nfn main() {}\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = int(t)\n    let page = html(\"none\")\n    for p in db.query[P](\"select item from parts where \\\"nr\\\" = {n}\") {\n        let i = p.v\n        page = html(\"{i}\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R041"
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "visitor-asks-by-another-column",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct P { v: Str }\nfn main() {}\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    \n    let page = html(\"none\")\n    for p in db.query[P](\"select item from parts where code = {t}\") {\n        let i = p.v\n        page = html(\"{i}\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /12 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "database": [
+    "create table parts (nr integer primary key, item text, code text, order_id text)",
+    "insert into parts values (7, 'tea', '12', '99'), (8, 'jam', 'x', 'A-7')"
+   ]
+  },
+  {
+   "group": "other databases",
+   "name": "random-column-next-to-an-old-key",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct P { v: Str }\nfn main() {}\nfn show(req: Request) -> Html {\n    let t = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let n = match id.parse(t) { some(i) => i, none => id.new() }\n    let page = html(\"none\")\n    for p in db.query[P](\"select item from parts where public_id = {n}\") {\n        let i = p.v\n        page = html(\"{i}\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /a1b2c3d4-0000-4000-8000-000000000001 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /7 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "database": [
+    "create table parts (id integer primary key, item text, public_id text)",
+    "insert into parts values (7, 'tea', 'a1b2c3d4-0000-4000-8000-000000000001')"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,754 @@
+{
+ "about": "Contracts on functions (SPEC.md section 6.9). $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "requires",
+   "name": "holds",
+   "source": "module t\nfn take(balance: Int, amount: Int) -> Int\n    requires amount > 0\n    requires amount <= balance\n    ensures result >= 0 && result < balance\n{\n    return balance - amount\n}\nfn main() { print(take(100, int(input(\"n\")))) }\n",
+   "inputs": {
+    "n": "30"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "70\n"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "broken-by-the-first",
+   "source": "module t\nfn take(balance: Int, amount: Int) -> Int\n    requires amount > 0\n    requires amount <= balance\n    ensures result >= 0 && result < balance\n{\n    return balance - amount\n}\nfn main() { print(take(100, int(input(\"n\")))) }\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "broken-by-the-second",
+   "source": "module t\nfn take(balance: Int, amount: Int) -> Int\n    requires amount > 0\n    requires amount <= balance\n    ensures result >= 0 && result < balance\n{\n    return balance - amount\n}\nfn main() { print(take(100, int(input(\"n\")))) }\n",
+   "inputs": {
+    "n": "101"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "nothing-of-the-function-happens",
+   "source": "module t\nfn f(n: Int)\n    requires n > 0\n{\n    print(\"inside\")\n}\nfn main() {\n    print(\"before\")\n    f(int(input(\"n\")))\n    print(\"after\")\n}\n",
+   "inputs": {
+    "n": "-1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "before\n",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "arguments-are-read-first",
+   "source": "module t\nfn say(n: Int) -> Int {\n    print(n)\n    return n\n}\nfn f(a: Int, b: Int)\n    requires a > b\n{\n    print(\"inside\")\n}\nfn main() { f(say(1), say(int(input(\"n\")))) }\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "1\n2\n",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "recursion-checks-every-call",
+   "source": "module t\nfn down(n: Int) -> Int\n    requires n != 3\n{\n    print(n)\n    if n <= 0 { return 0 }\n    return down(n - 1)\n}\nfn main() { down(int(input(\"n\"))) }\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "5\n4\n",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "short-circuit",
+   "source": "module t\nfn f(a: Int, b: Int) -> Int\n    requires b != 0 && a / b > 1\n{\n    return a / b\n}\nfn main() { print(f(9, int(input(\"b\")))) }\n",
+   "inputs": {
+    "b": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "a-calculation-in-it-can-stop",
+   "source": "module t\nfn f(a: Int)\n    requires 10 / a > 1\n{ }\nfn main() { f(int(input(\"a\"))) }\n",
+   "inputs": {
+    "a": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R003"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "several-parameters-and-types",
+   "source": "module t\nstruct User { name: Str, tags: List[Str] }\nfn f(u: User, m: Map[Int], o: Option[Int]) -> Int\n    requires u.name != \"\" && len(u.tags) == 2\n    requires match m[\"a\"] { some(x) => x == 1, none => false }\n    requires match o { some(x) => x > 0, none => true }\n{\n    return 7\n}\nfn main() {\n    let u = User { name: input(\"name\"), tags: [\"a\", \"b\"] }\n    print(f(u, put(map(), \"a\", 1), none))\n    print(f(u, put(map(), \"a\", 1), some(int(input(\"o\")))))\n}\n",
+   "inputs": {
+    "name": "ann",
+    "o": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "7\n",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "requires",
+   "name": "helpers-in-a-contract",
+   "source": "module t\nfn even(n: Int) -> Bool { return n % 2 == 0 }\nfn small(n: Int) -> Bool { return even(n) && n < 10 }\nfn half(n: Int) -> Int\n    requires small(n)\n{\n    return n / 2\n}\nfn main() {\n    print(half(int(input(\"a\"))))\n    print(half(int(input(\"b\"))))\n}\n",
+   "inputs": {
+    "a": "8",
+    "b": "7"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "4\n",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "holds-on-every-return",
+   "source": "module t\nfn f(n: Int) -> Int\n    ensures result > 0\n{\n    if n > 5 { return n }\n    while n < 9 {\n        if n == 7 { return 1 }\n        n = n + 1\n    }\n    return n\n}\nfn main() {\n    print(f(6))\n    print(f(int(input(\"n\"))))\n}\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "6\n1\n"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "broken",
+   "source": "module t\nfn f(n: Int) -> Int\n    ensures result != 3\n{\n    print(\"inside\")\n    return n + 1\n}\nfn main() {\n    let x = f(int(input(\"n\")))\n    print(\"after\")\n}\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "inside\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "broken-by-an-early-return",
+   "source": "module t\nfn f(n: Int) -> Int\n    ensures result == n * 2\n{\n    if n == 4 { return 9 }\n    return n + n\n}\nfn main() {\n    print(f(3))\n    print(f(int(input(\"n\"))))\n}\n",
+   "inputs": {
+    "n": "4"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "6\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "parameters-as-they-were-given",
+   "source": "module t\nfn f(n: Int, s: Str) -> Int\n    ensures result == n + 1 && s != \"\"\n{\n    let before = n\n    n = 100\n    s = \"\"\n    return before + 1\n}\nfn main() { print(f(int(input(\"n\")), \"a\")) }\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "6\n"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "a-changed-parameter-does-not-help",
+   "source": "module t\nfn f(n: Int) -> Int\n    ensures result == n\n{\n    n = n + 1\n    return n\n}\nfn main() { print(f(int(input(\"n\")) % 2)) }\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "without-a-result",
+   "source": "module t\nfn f(n: Int)\n    ensures n > 0\n{\n    print(\"inside\")\n}\nfn g(n: Int)\n    ensures n > 0\n{\n    if n > 5 { return }\n    print(\"small\")\n}\nfn main() {\n    f(1)\n    g(6)\n    g(2)\n    g(int(input(\"n\")))\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "inside\nsmall\nsmall\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "options-and-lists",
+   "source": "module t\nfn first(l: List[Int]) -> Option[Int]\n    ensures match result { some(x) => x == l[0], none => len(l) == 0 }\n{\n    if len(l) == 0 { return none }\n    return some(l[len(l) - 1])\n}\nfn main() {\n    print(match first([]) { some(x) => x, none => 0 })\n    print(match first([4]) { some(x) => x, none => 0 })\n    print(match first([1, int(input(\"n\"))]) { some(x) => x, none => 0 })\n}\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "0\n4\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "names-in-a-contract-are-its-own",
+   "source": "module t\nfn f(o: Option[Int]) -> Int\n    requires match o { some(x) => x > 0, none => true }\n    ensures match o { some(x) => result == x, none => result == 0 }\n{\n    let x = 5\n    match o {\n        some(y) => { return y }\n        none => { return x - 5 }\n    }\n}\nfn main() {\n    print(f(some(int(input(\"n\")))))\n    print(f(none))\n}\n",
+   "inputs": {
+    "n": "3"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n0\n"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "recursion",
+   "source": "module t\nfn sum(n: Int) -> Int\n    requires n >= 0 && n < 1000\n    ensures result == n * (n + 1) / 2\n{\n    if n == 0 { return 0 }\n    return n + sum(n - 1)\n}\nfn main() { print(sum(int(input(\"n\")))) }\n",
+   "inputs": {
+    "n": "100"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5050\n"
+   }
+  },
+  {
+   "group": "ensures",
+   "name": "main-has-one-too",
+   "source": "module t\nfn main()\n    ensures len(text.trim(\" a \")) == 1\n{\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "done\n"
+   }
+  },
+  {
+   "group": "words",
+   "name": "free-as-names",
+   "source": "module t\nfn requires(ensures: Int) -> Int {\n    let result = ensures + 1\n    return result\n}\nstruct S { requires: Int, ensures: Int, result: Int }\nfn main() {\n    let requires = requires(1)\n    let ensures = S { requires: requires, ensures: 1, result: 2 }\n    print(ensures.requires + ensures.ensures + ensures.result)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "group": "modules",
+   "name": "holds-for-other-modules",
+   "files": {
+    "main.doom": "module main\nimport bank\nfn main() {\n    print(bank.take(5, int(input(\"n\"))))\n}\n",
+    "bank.doom": "module bank\nfn fair(n: Int) -> Bool { return n > 0 }\npub fn take(balance: Int, amount: Int) -> Int\n    requires fair(amount) && amount <= balance\n    ensures result >= 0\n{\n    return balance - amount\n}\n"
+   },
+   "inputs": {
+    "n": "4"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "group": "modules",
+   "name": "broken-from-another-module",
+   "files": {
+    "main.doom": "module main\nimport bank\nfn main() {\n    print(bank.take(5, int(input(\"n\"))))\n}\n",
+    "bank.doom": "module bank\nfn fair(n: Int) -> Bool { return n > 0 }\npub fn take(balance: Int, amount: Int) -> Int\n    requires fair(amount) && amount <= balance\n    ensures result >= 0\n{\n    return balance - amount\n}\n"
+   },
+   "inputs": {
+    "n": "6"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "modules",
+   "name": "always-broken-from-another-module",
+   "files": {
+    "main.doom": "module main\nimport bank\nfn main() {\n    print(bank.take(5, 6))\n}\n",
+    "bank.doom": "module bank\nfn fair(n: Int) -> Bool { return n > 0 }\npub fn take(balance: Int, amount: Int) -> Int\n    requires fair(amount) && amount <= balance\n    ensures result >= 0\n{\n    return balance - amount\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "main.doom:4"
+   }
+  },
+  {
+   "group": "always-broken",
+   "name": "a-call-that-never-fits",
+   "source": "module t\nfn take(balance: Int, amount: Int) -> Int\n    requires amount > 0\n    requires amount <= balance\n    ensures result >= 0 && result < balance\n{\n    return balance - amount\n}\nfn main() { print(take(5, 9)) }\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:9"
+   }
+  },
+  {
+   "group": "always-broken",
+   "name": "behind-a-condition",
+   "source": "module t\nfn take(balance: Int, amount: Int) -> Int\n    requires amount > 0\n    requires amount <= balance\n    ensures result >= 0 && result < balance\n{\n    return balance - amount\n}\nfn main() {\n    let n = int(input(\"n\"))\n    if n > 100 {\n        print(take(100, n))\n    }\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:12"
+   }
+  },
+  {
+   "group": "always-broken",
+   "name": "in-a-loop",
+   "source": "module t\nfn f(n: Int)\n    requires n > 9\n{ }\nfn main() {\n    for i in list.range(0, 5) {\n        f(i)\n    }\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:7"
+   }
+  },
+  {
+   "group": "always-broken",
+   "name": "a-text-of-the-wrong-length",
+   "source": "module t\nfn code(s: Str)\n    requires len(s) == 4\n{ }\nfn main() { code(\"abc\") }\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "always-broken",
+   "name": "a-promise-that-is-never-kept",
+   "source": "module t\nfn f(n: Int) -> Int\n    requires n > 0\n    ensures result < 0\n{\n    return n\n}\nfn main() { print(f(1)) }\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "always-broken",
+   "name": "but-never-reached",
+   "source": "module t\nfn take(balance: Int, amount: Int) -> Int\n    requires amount > 0\n    requires amount <= balance\n    ensures result >= 0 && result < balance\n{\n    return balance - amount\n}\nfn main() {\n    let n = int(input(\"n\"))\n    if n > 0 && n < 0 { print(take(5, 9)) }\n    print(\"fine\")\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "fine\n"
+   }
+  },
+  {
+   "group": "always-broken",
+   "name": "broken-only-sometimes-is-for-the-machine",
+   "source": "module t\nfn take(balance: Int, amount: Int) -> Int\n    requires amount > 0\n    requires amount <= balance\n    ensures result >= 0 && result < balance\n{\n    return balance - amount\n}\nfn main() {\n    let n = 9\n    if input(\"n\") == \"small\" { n = 1 }\n    print(take(5, n))\n}\n",
+   "inputs": {
+    "n": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "prints",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires print(a) == print(a)\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "asks-the-database",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires db.exec(\"DELETE FROM t\") == 0\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "asks-for-input",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires input(\"x\") == \"\"\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "asks-for-the-time",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires time.now() > 0\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "calls-a-function-with-an-effect",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires says(a)\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "calls-itself",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    ensures f(a) == 1\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "calls-itself-through-another",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires around(a) == 1\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "is-no-condition",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires a\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "wrong-type",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    ensures result == a + \"x\"\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "result-before-there-is-one",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    requires result == 1\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "a-variable-of-the-body",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    ensures local == 1\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "an-unknown-function",
+   "source": "module t\nneeds db\nfn says(a: Int) -> Bool {\n    print(a)\n    return true\n}\nfn around(a: Int) -> Int { return f(a) }\nfn f(a: Int) -> Int\n    ensures nope(a)\n{\n    let local = 1\n    return local\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "a-parameter-named-result",
+   "source": "module t\nfn f(result: Int) -> Int\n    ensures result > 0\n{\n    return 1\n}\nfn main() { print(f(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "after-the-body",
+   "source": "module t\nfn f(a: Int) { } requires a > 0\nfn main() { f(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "only-looks",
+   "name": "no-condition",
+   "source": "module t\nfn f(a: Int)\n    requires\n{ }\nfn main() { f(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "requires-over-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn f(k: Str)\n    requires len(k) > 3\n{\n    print(\"long\")\n}\nfn main() { f(secret(\"KEY\")) }\n",
+   "inputs": {},
+   "secrets": {
+    "KEY": "abcdef"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "ensures-over-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn f() -> Str\n    ensures result == \"abc\"\n{\n    return secret(\"KEY\")\n}\nfn main() { print(f()) }\n",
+   "inputs": {},
+   "secrets": {
+    "KEY": "abcdef"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "a-password-from-outside",
+   "source": "module t\nfn f(p: Str)\n    requires text.starts_with(p, \"a\")\n{ }\nfn main() { f(input(\"password\")) }\n",
+   "inputs": {
+    "password": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "beside-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn f(k: Str, n: Int) -> Str\n    requires n > 0\n{\n    return k\n}\nfn main() { print(f(secret(\"KEY\"), 1)) }\n",
+   "inputs": {},
+   "secrets": {
+    "KEY": "abcdef"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "[REDACTED]\n"
+   }
+  },
+  {
+   "group": "labels",
+   "name": "a-contract-makes-nothing-trusted",
+   "source": "module t\nneeds net(\"a.example\")\nfn f(h: Str) -> Str\n    requires h == \"a.example\"\n    ensures result == \"a.example\"\n{\n    return h\n}\nfn main() { net.send(f(input(\"h\")), \"x\") }\n",
+   "inputs": {
+    "h": "a.example"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "labels",
+   "name": "text-stays-escaped",
+   "source": "module t\nfn f(s: Str) -> Str\n    ensures result == s\n{\n    return s\n}\nfn main() { respond(f(input(\"s\"))) }\n",
+   "inputs": {
+    "s": "<b>"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "&lt;b&gt;\n"
+   }
+  },
+  {
+   "group": "machine",
+   "name": "fuel-is-paid",
+   "source": "module t\nfn total(n: Int) -> Int {\n    let sum = 0\n    for i in list.range(0, n) { sum = sum + i }\n    return sum\n}\nfn f(n: Int) -> Int\n    ensures result <= total(n)\n{\n    return 0\n}\nfn main() { print(f(50000)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--fuel",
+    "100000"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "group": "machine",
+   "name": "fuel-is-enough",
+   "source": "module t\nfn total(n: Int) -> Int {\n    let sum = 0\n    for i in list.range(0, n) { sum = sum + i }\n    return sum\n}\nfn f(n: Int) -> Int\n    ensures result <= total(n)\n{\n    return 0\n}\nfn main() { print(f(5000)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--fuel",
+    "200000"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n"
+   }
+  },
+  {
+   "group": "machine",
+   "name": "changes-before-it-stay",
+   "source": "module t\nneeds db\nstruct N { n: Int }\nfn f(n: Int) -> Int\n    ensures result < 5\n{\n    db.exec(\"INSERT INTO t VALUES ({n})\")\n    return n\n}\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    print(f(int(input(\"a\"))))\n    print(f(int(input(\"b\"))))\n}\n",
+   "inputs": {
+    "a": "1",
+    "b": "9"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "1\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "server",
+   "name": "a-handler-with-a-contract",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/{n}\" public => show\nfn show(req: Request) -> Html\n    requires match req.path[\"n\"] { some(n) => len(n) < 4, none => false }\n    ensures match req.path[\"n\"] { some(n) => n != \"two\", none => true }\n{\n    let n = match req.path[\"n\"] { some(n) => n, none => \"\" }\n    return html(\"<p>{n}</p>\")\n}\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /one HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 200,
+     "body": "<p>one</p>"
+    },
+    {
+     "send": "GET /three HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /two HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /six HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 200,
+     "body": "<p>six</p>"
+    }
+   ],
+   "expect": {
+    "code": "R042"
+   }
+  }
+ ]
+}

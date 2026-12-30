@@ -1,0 +1,15 @@
+[package]
+name = "addresses"
+version = "0.1.0"
+entry = "src/main.doom"
+
+# The program reads nothing and sends nothing, so neither can the module that somebody else wrote.
+[grants]
+
+[dependencies.csv]
+path = "vendor/csv"
+
+[dependencies.csv.sha256]
+csv = "28b4790546ac5009bd938b2cdf9af1977dac04239381268eed95fc2ba35fa7a7"
+
+[dependencies.csv.grants]        # what it may do at most

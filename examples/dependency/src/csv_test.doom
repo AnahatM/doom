@@ -1,0 +1,11 @@
+// What somebody else wrote is worth a test too. Doom makes a hundred lists of awkward texts for this one.
+module csv_test
+import csv
+
+fn test_what_was_written_can_be_read(cells: List[Str]) -> Bool {
+    return len(cells) == 0 || csv.cells(csv.line(cells)) == cells
+}
+
+fn test_a_comma_in_quotes() -> Bool {
+    return csv.cells("Ann,\"Main Street 1, Springfield\"") == ["Ann", "Main Street 1, Springfield"]
+}

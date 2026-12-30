@@ -1,0 +1,21 @@
+name: Something is wrong
+description: Doom refuses a harmless program, gives a wrong answer, or has a message that does not help
+body:
+  - type: markdown
+    attributes:
+      value: "**A way around a guarantee is a security bug.** Please use the [private form](https://github.com/AnahatM/doom/security/advisories/new) for it."
+  - type: textarea
+    id: program
+    attributes: { label: Program, description: As short as possible, render: rust }
+    validations: { required: true }
+  - type: textarea
+    id: happened
+    attributes: { label: What happened, description: The command and its whole output, render: text }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes: { label: System, placeholder: "doom --version, operating system" }

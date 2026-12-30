@@ -1,0 +1,1600 @@
+{
+ "about": "Static types (SPEC.md section 11): accepted and refused programs for every rule.",
+ "cases": [
+  {
+   "name": "annotated-function",
+   "group": "signatures",
+   "source": "module t\nfn add(a: Int, b: Int) -> Int { return a + b }\nfn hello(n: Str) { print(\"hi {n}\") }\nfn main() { print(add(1, 2)) hello(\"x\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\nhi x\n"
+   }
+  },
+  {
+   "name": "unit-result-may-be-written",
+   "group": "signatures",
+   "source": "module t\nfn f() -> Unit { print(1) return }\nfn main() { f() }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "parameter-needs-a-type",
+   "group": "signatures",
+   "source": "module t\nfn f(x) { print(x) }\nfn main() { f(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "argument-of-the-wrong-type",
+   "group": "signatures",
+   "source": "module t\nfn f(x: Int) { print(x) }\nfn main() { f(\"a\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "html-is-not-a-string-argument",
+   "group": "signatures",
+   "source": "module t\nfn f(x: Str) { print(x) }\nfn main() { f(html(\"<b>\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "result-of-the-wrong-type",
+   "group": "signatures",
+   "source": "module t\nfn f() -> Int { return \"a\" }\nfn main() { print(f()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "missing-return-on-a-path",
+   "group": "signatures",
+   "source": "module t\nfn f(x: Int) -> Int { if x == 1 { return 1 } }\nfn main() { print(f(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "loop-is-not-a-return",
+   "group": "signatures",
+   "source": "module t\nfn f() -> Int { while true { return 1 } }\nfn main() { print(f()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "value-returned-from-a-unit-function",
+   "group": "signatures",
+   "source": "module t\nfn f() { return 1 }\nfn main() { f() }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "empty-return-from-a-typed-function",
+   "group": "signatures",
+   "source": "module t\nfn f() -> Int { return }\nfn main() { print(f()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "main-returns-nothing",
+   "group": "signatures",
+   "source": "module t\nfn main() -> Int { return 1 }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B004"
+   }
+  },
+  {
+   "name": "unknown-type",
+   "group": "signatures",
+   "source": "module t\nfn f(x: Integer) { }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "container-needs-its-type",
+   "group": "signatures",
+   "source": "module t\nfn f(x: List) { }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "plain-type-takes-no-argument",
+   "group": "signatures",
+   "source": "module t\nfn f(x: Int[Str]) { }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "unit-is-only-a-result",
+   "group": "signatures",
+   "source": "module t\nfn f(x: List[Unit]) { }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "uncalled-function-is-checked",
+   "group": "signatures",
+   "source": "module t\nfn f() -> Int { return \"a\" }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "locals-are-inferred",
+   "group": "inference",
+   "source": "module t\nfn main() { let n = 1 n = n + 1 let l = [] l = push(l, n) l = push(l, 3) print(l) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[2, 3]\n"
+   }
+  },
+  {
+   "name": "let-may-change-the-type",
+   "group": "inference",
+   "source": "module t\nfn main() { let x = 1 print(x) let x = \"a\" print(x + \"b\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\nab\n"
+   }
+  },
+  {
+   "name": "assignment-keeps-the-type",
+   "group": "inference",
+   "source": "module t\nfn main() { let x = 1 x = \"a\" }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "branches-that-disagree",
+   "group": "inference",
+   "source": "module t\nfn main() { let x = 1 if input(\"a\") == \"\" { let x = \"a\" } print(x) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "a-branch-that-returns-does-not-count",
+   "group": "inference",
+   "source": "module t\nfn f(n: Int) { let x = 1 if n == 1 { let x = \"one\" print(x) return } print(x + n) }\nfn main() { f(1) f(2) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "one\n3\n"
+   }
+  },
+  {
+   "name": "loop-that-changes-a-type",
+   "group": "inference",
+   "source": "module t\nfn main() { let x = 1 let i = 0 while i < 2 { let x = \"a\" i = i + 1 } print(x) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "list-that-would-hold-itself",
+   "group": "inference",
+   "source": "module t\nfn main() { let l = [] l = push(l, l) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "value-of-unknown-type",
+   "group": "inference",
+   "source": "module t\nfn main() { let l = [] print(l[0]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "plus-needs-one-type",
+   "group": "operators",
+   "source": "module t\nfn main() { print(1 + \"a\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "plus-does-not-join-html",
+   "group": "operators",
+   "source": "module t\nfn main() { print(\"a\" + html(\"<b>\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "plus-does-not-join-booleans",
+   "group": "operators",
+   "source": "module t\nfn main() { print(true + false) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "arithmetic-needs-integers",
+   "group": "operators",
+   "source": "module t\nfn main() { print(\"a\" * 2) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "ordering-needs-integers",
+   "group": "operators",
+   "source": "module t\nfn main() { print(\"a\" < \"b\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "condition-needs-a-boolean",
+   "group": "operators",
+   "source": "module t\nfn main() { while 1 { } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "logic-needs-booleans",
+   "group": "operators",
+   "source": "module t\nfn main() { print(true && 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "not-needs-a-boolean",
+   "group": "operators",
+   "source": "module t\nfn main() { print(!1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "negation-needs-an-integer",
+   "group": "operators",
+   "source": "module t\nfn main() { print(-\"a\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "index-needs-an-integer",
+   "group": "operators",
+   "source": "module t\nfn main() { print([1][\"a\"]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "only-containers-are-indexed",
+   "group": "operators",
+   "source": "module t\nfn main() { print(1[0]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "html-reads-as-a-string",
+   "group": "operators",
+   "source": "module t\nfn main() { let h = html(\"<b>\") print(len(h)) print(h == \"<b>\") print(\"{h}!\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\ntrue\n<b>!\n"
+   }
+  },
+  {
+   "name": "text-values-may-be-compared",
+   "group": "operators",
+   "source": "module t\nfn main() { print(1 == \"1\") print([1] == [\"1\"]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "false\nfalse\n"
+   }
+  },
+  {
+   "name": "option-is-not-compared-with-its-value",
+   "group": "operators",
+   "source": "module t\nfn main() { print(some(1) == 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "different-structs-are-not-compared",
+   "group": "operators",
+   "source": "module t\nstruct A { x: Int }\nstruct B { x: Int }\nfn main() { print(A { x: 1 } == B { x: 1 }) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "option-has-no-text-form",
+   "group": "text",
+   "source": "module t\nfn main() { print(some(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "struct-has-no-text-form",
+   "group": "text",
+   "source": "module t\nstruct P { x: Int }\nfn main() { respond(P { x: 1 }) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "map-has-no-text-form",
+   "group": "text",
+   "source": "module t\nfn main() { let m = put(map(), \"a\", 1) print(\"{m}\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "unit-has-no-text-form",
+   "group": "text",
+   "source": "module t\nfn main() { print(print(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "list-of-structs-has-no-text-form",
+   "group": "text",
+   "source": "module t\nstruct P { x: Int }\nfn main() { print(str([P { x: 1 }])) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "mixed-list-needs-text-items",
+   "group": "text",
+   "source": "module t\nfn main() { print([1, some(2)]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "mixed-item-is-not-a-number",
+   "group": "text",
+   "source": "module t\nfn main() { print([1, \"a\"][0] + 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "mixed-item-can-be-converted",
+   "group": "text",
+   "source": "module t\nfn main() { print(int([1, \"a\"][0]) + 1) print(str([1, \"a\"][1]) + \"b\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\nab\n"
+   }
+  },
+  {
+   "name": "build-read-and-change",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { name: \"ann\", id: 1 } let v = u with { name: \"bob\" } print(u.name) print(v.name) print(v.id + 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "ann\nbob\n2\n"
+   }
+  },
+  {
+   "name": "fields-are-evaluated-as-written",
+   "group": "structs",
+   "source": "module t\nfn say(s: Str) -> Str { print(s) return s }\nstruct User { id: Int, name: Str }\nfn main() { let u = User { name: say(\"n\"), id: len(say(\"i\")) } let v = u with { name: say(\"x\"), id: len(say(\"yy\")) } print(v.id) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "n\ni\nx\nyy\n2\n"
+   }
+  },
+  {
+   "name": "structs-compare-by-value",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let a = User { id: 1, name: \"a\" } print(a == User { id: 1, name: \"a\" }) print(a == a with { id: 2 }) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nfalse\n"
+   }
+  },
+  {
+   "name": "structs-nest-in-containers",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nstruct T { users: List[User] }\nfn main() { let us = [User { id: 1, name: \"a\" }, User { id: 2, name: \"b\" }] print(us[1].name) print(T { users: us }.users[0].id) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "b\n1\n"
+   }
+  },
+  {
+   "name": "struct-may-hold-an-optional-self",
+   "group": "structs",
+   "source": "module t\nstruct N { v: Int, next: Option[N] }\nfn main() { let n = N { v: 1, next: some(N { v: 2, next: none }) } match n.next { some(m) => print(m.v), none => print(0) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "name": "missing-field",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: 1 } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "unknown-field-in-a-literal",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: 1, name: \"a\", x: 1 } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "field-given-twice",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: 1, id: 2, name: \"a\" } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "field-of-the-wrong-type",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: \"1\", name: \"a\" } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "unknown-field-read",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: 1, name: \"a\" } print(u.age) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "unknown-field-changed",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: 1, name: \"a\" } with { age: 1 } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "change-of-the-wrong-type",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: 1, name: \"a\" } with { id: \"a\" } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "field-of-a-value-that-is-no-struct",
+   "group": "structs",
+   "source": "module t\nfn main() { let x = 1 print(x.id) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "unknown-struct",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = Usr { id: 1 } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "field-cannot-be-assigned",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nfn main() { let u = User { id: 1, name: \"a\" } u.id = 2 }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "duplicate-struct",
+   "group": "structs",
+   "source": "module t\nstruct User { id: Int, name: Str }\nstruct User { id: Int, name: Str }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "duplicate-field",
+   "group": "structs",
+   "source": "module t\nstruct A { x: Int, x: Int }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "struct-cannot-take-a-built-in-name",
+   "group": "structs",
+   "source": "module t\nstruct Int { x: Str }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "struct-that-holds-itself",
+   "group": "structs",
+   "source": "module t\nstruct A { b: B }\nstruct B { a: A }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "struct-nesting-limit",
+   "group": "structs",
+   "source": "module t\nstruct N { next: Option[N] }\nfn main() { let n = N { next: none } while true { n = N { next: some(n) } } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "name": "match-as-a-statement",
+   "group": "option",
+   "source": "module t\nfn f(o: Option[Int]) { match o { some(x) => { print(x + 1) } none => print(\"none\") } }\nfn main() { f(some(1)) f(none) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\nnone\n"
+   }
+  },
+  {
+   "name": "match-as-a-value",
+   "group": "option",
+   "source": "module t\nfn main() { let m = put(map(), \"a\", 2) print(1 + match m[\"a\"] { some(x) => x, none => 0 }) print(match m[\"b\"] { none => \"no\", some(x) => str(x) }) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\nno\n"
+   }
+  },
+  {
+   "name": "match-arms-return",
+   "group": "option",
+   "source": "module t\nfn f(o: Option[Str]) -> Str { match o { some(x) => { return x } none => { return \"-\" } } }\nfn main() { print(f(some(\"x\"))) print(f(none)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "x\n-\n"
+   }
+  },
+  {
+   "name": "nested-options",
+   "group": "option",
+   "source": "module t\nfn main() { let o = some(some(1)) match o { some(a) => match a { some(b) => print(b), none => print(\"inner\") }, none => print(\"outer\") } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "options-compare",
+   "group": "option",
+   "source": "module t\nfn main() { let a = [1] print(some(1) == some(1)) print(put(map(), \"k\", 1)[\"x\"] == none) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\ntrue\n"
+   }
+  },
+  {
+   "name": "match-needs-an-option",
+   "group": "option",
+   "source": "module t\nfn main() { match 1 { some(x) => print(x), none => print(0) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "match-needs-both-arms",
+   "group": "option",
+   "source": "module t\nfn main() { match some(1) { some(x) => print(x) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "match-arms-agree",
+   "group": "option",
+   "source": "module t\nfn main() { print(match some(1) { some(x) => x, none => \"a\" }) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "option-is-not-its-value",
+   "group": "option",
+   "source": "module t\nfn main() { let o = some(1) print(o + 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "some-of-the-wrong-type",
+   "group": "option",
+   "source": "module t\nfn f(o: Option[Int]) { }\nfn main() { f(some(\"a\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "pattern-cannot-hide-a-variable",
+   "group": "option",
+   "source": "module t\nfn main() { let x = 1 match some(2) { some(x) => print(x), none => print(0) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "pattern-variable-ends-with-its-arm",
+   "group": "option",
+   "source": "module t\nfn main() { match some(2) { some(x) => print(x), none => print(0) } print(x) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002"
+   }
+  },
+  {
+   "name": "for-over-a-list",
+   "group": "loops",
+   "source": "module t\nfn main() { let n = 0 for x in [1, 2, 3] { n = n + x } print(n) for x in [] { print(\"never\") } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "6\n"
+   }
+  },
+  {
+   "name": "for-over-a-map-in-key-order",
+   "group": "loops",
+   "source": "module t\nfn main() { let m = put(put(put(map(), \"b\", 2), \"a\", 1), \"c\", 3) for k, v in m { print(\"{k}={v}\") } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a=1\nb=2\nc=3\n"
+   }
+  },
+  {
+   "name": "nested-loops",
+   "group": "loops",
+   "source": "module t\nfn main() { for x in [1, 2] { for y in [10, 20] { print(x * y) } } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "10\n20\n20\n40\n"
+   }
+  },
+  {
+   "name": "changing-a-list-does-not-change-the-loop",
+   "group": "loops",
+   "source": "module t\nfn main() { let l = [1, 2] for x in l { l = push(l, x) } print(l) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 2, 1, 2]\n"
+   }
+  },
+  {
+   "name": "return-inside-a-loop",
+   "group": "loops",
+   "source": "module t\nfn find(l: List[Int]) -> Int { for x in l { if x > 2 { return x } } return 0 }\nfn main() { print(find([1, 5, 9])) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "name": "for-needs-a-list",
+   "group": "loops",
+   "source": "module t\nfn main() { for x in 3 { } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "for-pairs-need-a-map",
+   "group": "loops",
+   "source": "module t\nfn main() { for k, v in [1] { } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "for-over-a-map-needs-pairs",
+   "group": "loops",
+   "source": "module t\nfn main() { let m = put(map(), \"a\", 1) for x in m { } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "loop-variable-has-the-item-type",
+   "group": "loops",
+   "source": "module t\nfn main() { for x in [\"a\"] { print(x + 1) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "loop-variable-cannot-hide-a-variable",
+   "group": "loops",
+   "source": "module t\nfn main() { let x = 1 for x in [2] { print(x) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "loop-variables-differ",
+   "group": "loops",
+   "source": "module t\nfn main() { for k, k in put(map(), \"a\", 1) { } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "loop-variable-ends-with-the-loop",
+   "group": "loops",
+   "source": "module t\nfn main() { for x in [2] { } print(x) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002"
+   }
+  },
+  {
+   "name": "map-basics",
+   "group": "maps",
+   "source": "module t\nfn main() { let m = put(put(map(), \"x\", 1), \"x\", 2) print(len(m)) print(keys(put(m, \"a\", 0))) print(m == put(map(), \"x\", 2)) print(m == map()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n[a, x]\ntrue\nfalse\n"
+   }
+  },
+  {
+   "name": "maps-never-change",
+   "group": "maps",
+   "source": "module t\nfn main() { let a = put(map(), \"x\", 1) let b = put(a, \"y\", 2) print(len(a)) print(len(b)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n2\n"
+   }
+  },
+  {
+   "name": "map-in-a-signature",
+   "group": "maps",
+   "source": "module t\nfn f(m: Map[Int]) -> Int { return 1 + match m[\"a\"] { some(x) => x, none => 0 } }\nfn main() { print(f(put(map(), \"a\", 41))) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "42\n"
+   }
+  },
+  {
+   "name": "map-values-have-one-type",
+   "group": "maps",
+   "source": "module t\nfn main() { let m = put(put(map(), \"a\", 1), \"b\", \"x\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "map-keys-are-strings",
+   "group": "maps",
+   "source": "module t\nfn main() { let m = put(map(), 1, 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "map-lookup-needs-a-string",
+   "group": "maps",
+   "source": "module t\nfn main() { let m = put(map(), \"a\", 1) print(m[0] == none) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "map-lookup-is-an-option",
+   "group": "maps",
+   "source": "module t\nfn main() { let m = put(map(), \"a\", 1) print(m[\"a\"] + 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "put-needs-a-map",
+   "group": "maps",
+   "source": "module t\nfn main() { put([1], \"a\", 1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "keys-needs-a-map",
+   "group": "maps",
+   "source": "module t\nfn main() { print(keys([1])) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "map-built-ins-cannot-be-redefined",
+   "group": "maps",
+   "source": "module t\nfn keys(x: Int) { }\nfn main() {  }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "input-needs-a-string",
+   "group": "built-ins",
+   "source": "module t\nfn main() { print(input(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "expect-needs-a-string",
+   "group": "built-ins",
+   "source": "module t\nfn main() { print(expect(1, \"[0-9]+\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "len-needs-something-with-a-length",
+   "group": "built-ins",
+   "source": "module t\nfn main() { print(len(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "int-needs-a-string",
+   "group": "built-ins",
+   "source": "module t\nfn main() { print(int(true)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "push-needs-a-list",
+   "group": "built-ins",
+   "source": "module t\nfn main() { push(\"a\", \"b\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "push-keeps-the-item-type",
+   "group": "built-ins",
+   "source": "module t\nfn main() { push([1], \"b\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "exec-needs-a-list",
+   "group": "built-ins",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() { exec(\"echo\", \"a\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "exec-arguments-need-a-text-form",
+   "group": "built-ins",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() { exec(\"echo\", [some(\"a\")]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "path-is-a-string",
+   "group": "built-ins",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() { fs.read(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "written-data-needs-a-text-form",
+   "group": "built-ins",
+   "source": "module t\nneeds fs.write(\"data/\")\nfn main() { fs.write(\"data/x\", none) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "sent-data-needs-a-text-form",
+   "group": "built-ins",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() { net.send(\"a.example\", map()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "sql-value-is-not-an-option",
+   "group": "built-ins",
+   "source": "module t\nneeds db\nfn main() { let x = some(1) db.exec(\"INSERT INTO t VALUES ({x})\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "html-value-needs-a-text-form",
+   "group": "built-ins",
+   "source": "module t\nfn main() { let x = some(1) respond(html(\"{x}\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "typed-rows",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct User { age: Int, name: Str, admin: Bool, note: Option[Str] }\nfn main() { db.exec(\"CREATE TABLE u (age INTEGER, name TEXT, admin INTEGER, note TEXT)\") db.exec(\"INSERT INTO u VALUES (1, 'ann', 1, NULL), (2, 'bob', 0, 'hi')\") for u in db.query[User](\"SELECT age, name, admin, note FROM u ORDER BY age\") { let n = u.name let i = u.age + 1 let a = u.admin let t = match u.note { some(x) => x, none => \"-\" } print(\"{i} {n} {a} {t}\") } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2 ann true -\n3 bob false hi\n"
+   }
+  },
+  {
+   "name": "typed-query-binds-values",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct User { age: Int, name: Str, admin: Bool, note: Option[Str] }\nfn main() { db.exec(\"CREATE TABLE u (age INTEGER, name TEXT, admin INTEGER, note TEXT)\") db.exec(\"INSERT INTO u VALUES (1, 'ann', 1, NULL), (2, 'bob', 0, 'hi')\") let n = input(\"n\") print(len(db.query[User](\"SELECT age, name, admin, note FROM u WHERE name = '{n}'\"))) }\n",
+   "inputs": {
+    "n": "x' OR '1'='1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n"
+   }
+  },
+  {
+   "name": "typed-query-column-count",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct User { age: Int, name: Str, admin: Bool, note: Option[Str] }\nfn main() { db.exec(\"CREATE TABLE u (age INTEGER, name TEXT, admin INTEGER, note TEXT)\") db.exec(\"INSERT INTO u VALUES (1, 'ann', 1, NULL), (2, 'bob', 0, 'hi')\") db.query[User](\"SELECT age, name FROM u\") print(\"unreachable\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "name": "typed-query-column-count-without-rows",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct User { age: Int, name: Str, admin: Bool, note: Option[Str] }\nfn main() { db.exec(\"CREATE TABLE u (age INTEGER, name TEXT, admin INTEGER, note TEXT)\") db.exec(\"INSERT INTO u VALUES (1, 'ann', 1, NULL), (2, 'bob', 0, 'hi')\") db.query[User](\"SELECT age, name FROM u WHERE age = 9\") print(\"unreachable\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "name": "typed-query-column-type",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct User { age: Int, name: Str, admin: Bool, note: Option[Str] }\nfn main() { db.exec(\"CREATE TABLE u (age INTEGER, name TEXT, admin INTEGER, note TEXT)\") db.exec(\"INSERT INTO u VALUES (1, 'ann', 1, NULL), (2, 'bob', 0, 'hi')\") db.query[User](\"SELECT name, age, admin, note FROM u\") print(\"unreachable\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "name": "typed-query-null-into-a-plain-field",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct User { age: Int, name: Str, admin: Bool, note: Option[Str] }\nfn main() { db.exec(\"CREATE TABLE u (age INTEGER, name TEXT, admin INTEGER, note TEXT)\") db.exec(\"INSERT INTO u VALUES (1, 'ann', 1, NULL), (2, 'bob', 0, 'hi')\") db.query[User](\"SELECT age, note, admin, note FROM u\") print(\"unreachable\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "name": "typed-query-boolean-is-zero-or-one",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct B { b: Bool }\nfn main() { db.query[B](\"SELECT 2\") print(\"unreachable\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "name": "typed-query-cannot-write",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct N { n: Int }\nfn main() { db.exec(\"CREATE TABLE u (age INTEGER, name TEXT, admin INTEGER, note TEXT)\") db.exec(\"INSERT INTO u VALUES (1, 'ann', 1, NULL), (2, 'bob', 0, 'hi')\") db.query[N](\"DELETE FROM u\") print(\"unreachable\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "name": "typed-query-needs-a-struct",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nfn main() { db.query[Int](\"SELECT 1\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "typed-query-field-types",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct A { l: List[Int] }\nfn main() { db.query[A](\"SELECT 1\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "typed-query-needs-fields",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct A { }\nfn main() { db.query[A](\"SELECT 1\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "typed-query-needs-a-literal",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct N { n: Int }\nfn main() { let q = \"SELECT 1\" db.query[N](q) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "name": "typed-query-hole-inside-quotes",
+   "group": "typed queries",
+   "source": "module t\nneeds db\nstruct N { n: Int }\nfn main() { let q = \"a\" db.query[N](\"SELECT 1 WHERE 'x' LIKE '%{q}%'\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "typed-query-needs-the-capability",
+   "group": "typed queries",
+   "source": "module t\nstruct N { n: Int }\nfn main() { db.query[N](\"SELECT 1\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010"
+   }
+  },
+  {
+   "name": "secret-through-a-struct",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { let u = U { n: \"a\", k: secret(\"K\") } net.send(\"a.example\", u.k) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-with",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { let u = U { n: \"a\", k: \"b\" } with { k: secret(\"K\") } respond(u.k) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-an-option",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { match some(secret(\"K\")) { some(x) => respond(x), none => print(0) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-a-match-value",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { respond(match some(secret(\"K\")) { some(x) => x, none => \"\" }) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-the-other-arm",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { respond(match none { some(x) => x, none => secret(\"K\") }) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-a-map-value",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { match put(map(), \"a\", secret(\"K\"))[\"a\"] { some(x) => respond(x), none => print(0) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-a-map-key",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { respond(keys(put(map(), secret(\"K\"), 1))) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-a-lookup",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { match put(map(), \"a\", \"b\")[secret(\"K\")] { some(x) => respond(x), none => print(0) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-a-loop",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { for x in [secret(\"K\")] { net.send(\"a.example\", x) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-through-a-map-loop",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { for k, v in put(map(), secret(\"K\"), 1) { net.send(\"a.example\", k) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "secret-in-a-typed-query",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { let k = secret(\"K\") db.query[U](\"SELECT {k}, {k}\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "typed-row-chooses-a-destination",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { for u in db.query[U](\"SELECT 1, 1\") { net.send(u.n, \"x\") } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "name": "untrusted-field-chooses-a-destination",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { let u = U { n: input(\"h\"), k: \"\" } net.send(u.n, \"x\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "name": "html-text-chooses-a-destination",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\"), db\nstruct U { n: Str, k: Str }\nfn main() { let i = input(\"h\") let h = html(\"{i}\") net.send(\"{h}\", \"x\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "name": "secret-field-is-redacted",
+   "group": "labels",
+   "source": "module t\nneeds secrets(\"K\")\nstruct U { n: Str, k: Str }\nfn main() { let u = U { n: \"a\", k: secret(\"K\") } print(u.k) print(u.n) }\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "[REDACTED]\na\n"
+   }
+  },
+  {
+   "name": "clean-field-stays-clean-at-run-time",
+   "group": "labels",
+   "source": "module t\nneeds net(\"a.example\")\nstruct U { n: Str, k: Str }\nfn main() { for u in [U { n: \"a\", k: \"b\" }] { print(net.send(\"a.example\", u.n)) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "ok\n"
+   }
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+// Private notes: people join, sign in and see their own notes. The program says where a password hash
+// is stored. The runtime makes the log-in form, checks the password, keeps the session and slows down
+// guessing, and the program never sees any of it.
+//
+//   doom build examples/notes.doom
+//   doom run examples/notes.doomed --db notes.db
+//
+// Then open http://localhost:8080/. On any other address the cookie needs HTTPS, which a proxy adds.
+module notes
+needs db, http.serve("8080")
+
+login "/login" => account, sign_in
+
+route GET "/" login => mine
+route POST "/" login => add
+route GET "/notes/{id}" login => show
+route GET "/join" public => join
+route POST "/join" public => create
+
+struct Account { hash: Str }
+pub struct Note { id: Id, text: Str }
+
+// `id.new()` makes a random id, so nobody can guess the address of a note from another one. A table that
+// counts its rows, such as `id INTEGER PRIMARY KEY`, does not compile.
+pub fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)")
+    db.exec("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, owner TEXT, text TEXT)")
+}
+
+// The stored password hash of a person, or none.
+fn account(name: Str) -> Option[Str] {
+    for found in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") {
+        return some(found.hash)
+    }
+    return none
+}
+
+fn sign_in(form: Html) -> Html {
+    return frame(html("<h1>Sign in</h1>{form}<p><a href=\"/join\">Join</a></p>"))
+}
+
+fn frame(content: Html) -> Html {
+    return html("<!DOCTYPE html><html lang=\"en\"><head><title>Notes</title></head><body>{content}</body></html>")
+}
+
+fn field(form: Map[Str], name: Str) -> Str {
+    return match form[name] { some(text) => text, none => "" }
+}
+
+fn join(req: Request) -> Html { return join_page("") }
+
+fn join_page(problem: Str) -> Html {
+    return frame(html("<h1>Join</h1><p>{problem}</p><form method=\"post\" action=\"/join\"><p><label>Name <input name=\"name\" required></label></p><p><label>Password of at least 15 characters <input name=\"password\" type=\"password\" minlength=\"15\" required></label></p><p><button>Join</button></p></form>"))
+}
+
+fn create(req: Request) -> Answer {
+    let name = field(req.form, "name")
+    if name == "" { return page(join_page("Please choose a name.")) }
+    match account(name) {
+        some(taken) => { return page(join_page("This name is taken.")) }
+        none => {}
+    }
+    // A shorter password is refused here, whatever the browser allowed.
+    let hash = password.hash(field(req.form, "password"))
+    db.exec("INSERT INTO accounts VALUES ({name}, {hash})")
+    return redirect("/")
+}
+
+pub fn mine(req: Request, user: Str) -> Html {
+    let notes = html("")
+    for note in db.query[Note]("SELECT id, text FROM notes WHERE owner = {user}") {
+        let id = note.id
+        let text = note.text
+        notes = html("{notes}<li><a href=\"/notes/{id}\">{text}</a></li>")
+    }
+    return frame(html("<h1>Notes of {user}</h1><ul>{notes}</ul><form method=\"post\" action=\"/\"><input name=\"text\" aria-label=\"New note\" required> <button>Add</button></form><form method=\"post\" action=\"/logout\"><button>Sign out</button></form>"))
+}
+
+pub fn add(req: Request, user: Str) -> Answer {
+    let text = field(req.form, "text")
+    let id = id.new()
+    db.exec("INSERT INTO notes (id, owner, text) VALUES ({id}, {user}, {text})")
+    return redirect("/")
+}
+
+// Without `owner = {user}` this does not compile: the id comes from the request, and it could be the id of
+// somebody else's note. A random id is hard to guess, but people share links and browsers remember them.
+pub fn show(req: Request, user: Str) -> Answer {
+    match id.parse(field(req.path, "id")) {
+        some(id) => {
+            for note in db.query[Note]("SELECT id, text FROM notes WHERE id = {id} AND owner = {user}") {
+                let text = note.text
+                return page(frame(html("<p>{text}</p><p><a href=\"/\">All notes</a></p>")))
+            }
+        }
+        none => {}
+    }
+    return not_found(frame(html("<p>You have no such note.</p>")))
+}

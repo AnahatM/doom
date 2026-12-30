@@ -1,0 +1,653 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "group": "injection",
+   "name": "sql-legitimate-lookup",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE u (name TEXT, role TEXT)\")\n    db.exec(\"INSERT INTO u VALUES ('alice','user')\")\n    db.exec(\"INSERT INTO u VALUES ('bob','user')\")\n    db.exec(\"INSERT INTO u VALUES ('root','admin')\")\n    let n = input(\"n\")\n    print(len(db.query(\"SELECT * FROM u WHERE name = '{n}'\")))\n}",
+   "inputs": {
+    "n": "alice"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "sql-injection-payload-is-data",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE u (name TEXT, role TEXT)\")\n    db.exec(\"INSERT INTO u VALUES ('alice','user')\")\n    db.exec(\"INSERT INTO u VALUES ('bob','user')\")\n    db.exec(\"INSERT INTO u VALUES ('root','admin')\")\n    let n = input(\"n\")\n    print(len(db.query(\"SELECT * FROM u WHERE name = '{n}'\")))\n}",
+   "inputs": {
+    "n": "x' OR '1'='1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "sql-dynamic-query-text",
+   "source": "module t\nneeds db\nfn main() { let q = input(\"q\") db.query(q) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "sql-hole-inside-quoted-fragment",
+   "source": "module t\nneeds db\nfn main() { let q = input(\"q\") db.query(\"SELECT 1 WHERE a LIKE '%{q}%'\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "sql-multiple-statements",
+   "source": "module t\nneeds db\nfn main() { db.exec(\"CREATE TABLE a (x TEXT); DROP TABLE a\") print(\"unreachable\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "xss-template-and-sink-escape",
+   "source": "module t\nfn main() { let n = input(\"n\") respond(html(\"<p>{n}</p>\")) respond(n) }",
+   "inputs": {
+    "n": "<script>alert(1)</script>"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n&lt;script&gt;alert(1)&lt;/script&gt;\n"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "xss-quotes-escaped",
+   "source": "module t\nfn main() { let n = input(\"n\") respond(html(\"<a title=\\\"{n}\\\">x</a>\")) }",
+   "inputs": {
+    "n": "\" onmouseover='x' &"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<a title=\"&quot; onmouseover=&#x27;x&#x27; &amp;\">x</a>\n"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "xss-stored-payload-escaped",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE c (body TEXT)\")\n    let b = input(\"b\")\n    db.exec(\"INSERT INTO c VALUES ('{b}')\")\n    let rows = db.query(\"SELECT body FROM c\")\n    let x = rows[0][0]\n    respond(html(\"<li>{x}</li>\"))\n}",
+   "inputs": {
+    "b": "<img src=x onerror=alert(1)>"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<li>&lt;img src=x onerror=alert(1)&gt;</li>\n"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "html-nested-template-not-double-escaped",
+   "source": "module t\nfn main() { let n = input(\"n\") let inner = html(\"<b>{n}</b>\") respond(html(\"<p>{inner}</p>\")) }",
+   "inputs": {
+    "n": "a<b"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p><b>a&lt;b</b></p>\n"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "command-metacharacters-are-one-argument",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() { print(exec(\"echo\", [input(\"a\")])) }",
+   "inputs": {
+    "a": "hi; cat /etc/passwd"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "hi; cat /etc/passwd\n\n"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "command-untrusted-option",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() { print(exec(\"echo\", [input(\"a\")])) }",
+   "inputs": {
+    "a": "-n"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R033"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "command-program-not-declared",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() { exec(\"rm\", [\"-rf\", \"/\"]) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "injection",
+   "name": "command-program-not-literal",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() { let p = \"echo\" exec(p, []) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "print-redacts-secret",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() { let k = secret(\"K\") print(k) print(\"id {k}\") print([1, k]) print(hash(k)) print(len(k)) }",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "[REDACTED]\n[REDACTED]\n[1, [REDACTED]]\nf52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3f6c7\n[REDACTED]\n"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-to-network",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\")\nfn main() { net.send(\"a.example\", secret(\"K\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-through-helper",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\")\nfn w(x) { return \"v={x}\" }\nfn main() { net.send(\"a.example\", w(secret(\"K\"))) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-through-recursion",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\")\nfn r(x, n) { if n == 0 { return x } return r(x, n - 1) }\nfn main() { net.send(\"a.example\", r(secret(\"K\"), 3)) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-through-list-and-loop",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\")\nfn main() { let acc = [] let i = 0 while i < 2 { acc = push(acc, secret(\"K\")) i = i + 1 } net.send(\"a.example\", str(acc)) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-to-response",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() { respond(secret(\"K\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-to-database",
+   "source": "module t\nneeds secrets(\"K\"), db\nfn main() { let k = secret(\"K\") db.exec(\"INSERT INTO t VALUES ('{k}')\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-to-html",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() { let k = secret(\"K\") print(html(\"<p>{k}</p>\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-name-not-declared",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() { print(secret(\"OTHER\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-not-provisioned",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() { print(secret(\"K\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "hash-declassifies",
+   "source": "module t\nneeds secrets(\"K\"), net(\"a.example\")\nfn main() { print(net.send(\"a.example\", hash(secret(\"K\")))) }",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "ok\n"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "effect-without-capability",
+   "source": "module t\nfn main() { fs.read(\"data/notes.txt\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "host-not-declared",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() { net.send(\"b.example\", \"x\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "untrusted-destination",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() { net.send(input(\"h\"), \"x\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "untrusted-destination-through-helper",
+   "source": "module t\nneeds net(\"a.example\")\nfn pick() { return input(\"h\") }\nfn main() { net.send(pick(), \"x\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "literal-path-outside-root",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() { fs.read(\"data/../secret.txt\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "dynamic-host-not-declared",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() { let h = \"b.example\" net.send(h, \"x\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R020"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "file-inside-root",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() { print(fs.read(input(\"p\"))) }",
+   "inputs": {
+    "p": "data/notes.txt"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "public notes\n\n"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "path-traversal",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() { print(fs.read(input(\"p\"))) }",
+   "inputs": {
+    "p": "data/../../../etc/passwd"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "absolute-path",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() { print(fs.read(input(\"p\"))) }",
+   "inputs": {
+    "p": "/etc/passwd"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "symlink-escape",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() { print(fs.read(input(\"p\"))) }",
+   "inputs": {
+    "p": "data/link"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "integer-overflow",
+   "source": "module t\nfn main() {\n    let x = 9223372036854775807\n    print(x + 1)\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R001"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "negation-overflow",
+   "source": "module t\nfn main() {\n    let x = 0 - 9223372036854775807 - 1\n    print(-x)\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R001"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "index-out-of-bounds",
+   "source": "module t\nfn main() {\n    let a = [1, 2]\n    print(a[2])\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R002"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "negative-index",
+   "source": "module t\nfn main() {\n    let a = [1, 2]\n    print(a[0 - 1])\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R002"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "division-by-zero",
+   "source": "module t\nfn main() {\n    print(1 / (1 - 1))\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R003"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "type-confusion",
+   "source": "module t\nfn main() {\n    print(1 + \"a\")\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "condition-not-boolean",
+   "source": "module t\nfn main() {\n    if 1 { print(1) }\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "fuel-exhausted",
+   "source": "module t\nfn main() {\n    while true { }\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "call-depth",
+   "source": "module t\nfn f(n) { return f(n + 1) }\nfn main() { f(0) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R011"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "size-limit",
+   "source": "module t\nfn main() {\n    let s = \"aaaaaaaaaaaaaaaa\"\n    while true { s = s + s }\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "variable-not-assigned-on-every-path",
+   "source": "module t\nfn main() {\n    if input(\"a\") == \"1\" { let x = 1 }\n    print(x)\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "unknown-function",
+   "source": "module t\nfn main() {\n    launch(1)\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "int-parse-rejects-non-numbers",
+   "source": "module t\nfn main() {\n    print(int(input(\"n\")))\n}",
+   "inputs": {
+    "n": "1; DROP"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "expect-rejects-mismatch",
+   "source": "module t\nfn main() {\n    print(expect(input(\"u\"), \"[a-z]+\"))\n}",
+   "inputs": {
+    "u": "Alice!"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "effects-before-doom-are-visible",
+   "source": "module t\nfn main() {\n    print(\"before\")\n    print(1 / 0)\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "before\n",
+    "code": "R003"
+   }
+  },
+  {
+   "group": "functional",
+   "name": "recursion-loops-lists",
+   "source": "module hello\nfn fib(n) {\n    if n < 2 { return n }\n    return fib(n - 1) + fib(n - 2)\n}\nfn main() {\n    let i = 0\n    let out = []\n    while i < 10 {\n        out = push(out, fib(i))\n        i = i + 1\n    }\n    print(\"fib: {out}\")\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "fib: [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\n"
+   }
+  },
+  {
+   "group": "functional",
+   "name": "operators-and-short-circuit",
+   "source": "module t\nfn main() {\n    let a = 7\n    print(a * 6 - 2 == 40 && !(a < 3) || false)\n    print(false && 1 / 0 == 0)\n    print(expect(input(\"u\"), \"[a-z]+\"))\n}",
+   "inputs": {
+    "u": "alice"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nfalse\nalice\n"
+   }
+  },
+  {
+   "group": "functional",
+   "name": "floor-division-and-modulo",
+   "source": "module t\nfn main() {\n    print(0 - 7 / 2)\n    print((0 - 7) / 2)\n    print((0 - 7) % 2)\n    print(7 % (0 - 2))\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "-3\n-4\n1\n-1\n"
+   }
+  },
+  {
+   "group": "functional",
+   "name": "text-conversion",
+   "source": "module t\nfn main() {\n    print([true, 1, \"a\", []])\n    print(str(12) + \"3\")\n    print(int(\"-42\") + 1)\n    print(len(\"h\u00e9llo\"))\n    print(\"{{x}}\")\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[true, 1, a, []]\n123\n-41\n5\n{x}\n"
+   }
+  },
+  {
+   "group": "functional",
+   "name": "else-if-chain-and-equality",
+   "source": "module t\nfn main() {\n    let x = 3\n    if x == 1 { print(\"one\") } else if x == 3 { print(\"three\") } else { print(\"other\") }\n    print([1, [2]] == [1, [2]])\n    print(\"a\" != \"b\")\n    print(1 == \"1\")\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "three\ntrue\ntrue\nfalse\n"
+   }
+  }
+ ]
+}

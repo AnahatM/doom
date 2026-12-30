@@ -1,0 +1,40 @@
+// Takes signed messages from another service, as payment providers and code hosts send them. Only a message
+// with the right signature is stored, and what it says is checked against a type before anything uses it.
+//
+//   doom build examples/webhook.doom
+//   DOOM_SECRET_WEBHOOK_KEY=... doom run examples/webhook.doomed --db events.db
+module webhook
+needs db, http.serve("8080"), secrets("WEBHOOK_KEY"), log
+
+route GET "/health" public => health
+route POST "/events" public => receive
+
+struct Event { kind: Str, amount: Int }
+struct Total { payments: Int, amount: Int }
+struct Health { ok: Bool, payments: Int, amount: Int }
+
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, kind TEXT, amount INTEGER)")
+}
+
+fn health(req: Request) -> Json {
+    let total = db.query[Total]("SELECT count(*), coalesce(sum(amount), 0) FROM events WHERE kind = 'payment'")[0]
+    return json(Health { ok: true, payments: total.payments, amount: total.amount })
+}
+
+fn receive(req: Request) -> Answer {
+    let given = match req.headers["x-hub-signature"] { some(text) => text, none => "" }
+    // The comparison takes the same time wherever the texts differ, so nobody can guess it letter by letter.
+    if given != hmac(secret("WEBHOOK_KEY"), req.body) {
+        log("refused a message with a wrong signature")
+        return not_found(html("<p>Nothing here.</p>"))
+    }
+    // An unknown field, a missing one or a text in the place of the number stops this request, and only this one.
+    let event = json.parse[Event](req.body)
+    let id = id.new()
+    let kind = event.kind
+    let amount = event.amount
+    db.exec("INSERT INTO events (id, kind, amount) VALUES ({id}, {kind}, {amount})")
+    log("stored {kind}")
+    return page(html("<p>Thank you.</p>"))
+}

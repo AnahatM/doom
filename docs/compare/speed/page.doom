@@ -1,0 +1,19 @@
+module page
+fn build(rows: Int) -> Html {
+    let items = html("")
+    let n = 0
+    while n < rows {
+        let name = "Person {n} <b>"
+        items = html("{items}<li title=\"{name}\">{name}: {n}</li>")
+        n = n + 1
+    }
+    return html("<ul>{items}</ul>")
+}
+fn main() {
+    let done = 1
+    while done < 200 {
+        build(1000)
+        done = done + 1
+    }
+    respond(build(1000))
+}

@@ -1,0 +1,30 @@
+module site
+needs db, http.serve("18081")
+struct Row { id: Id, name: Str, city: Str }
+route GET "/hello" public => hello
+route GET "/people/{city}" public => people
+fn hello(req: Request) -> Html { return html("<p>hello</p>") }
+fn people(req: Request) -> Html {
+    let city = match req.path["city"] { some(c) => c, none => "" }
+    let items = html("")
+    for row in db.query[Row]("SELECT id, name, city FROM people WHERE city = {city} LIMIT 20") {
+        let id = row.id
+        let name = row.name
+        let place = row.city
+        items = html("{items}<li><a href=\"/person/{id}\">{name}</a> {place}</li>")
+    }
+    return html("<h1>{city}</h1><ul>{items}</ul>")
+}
+fn main() {
+    db.exec("CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT, city TEXT)")
+    db.exec("CREATE INDEX by_city ON people (city)")
+    let n = 0
+    while n < 1000 {
+        let id = id.new()
+        let name = "Person {n} <b>"
+        let k = n % 50
+        let city = "city{k}"
+        db.exec("INSERT INTO people VALUES ({id}, {name}, {city})")
+        n = n + 1
+    }
+}

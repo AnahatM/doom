@@ -1,0 +1,21 @@
+module data
+needs db
+struct Row { age: Int }
+fn main() {
+    db.exec("CREATE TABLE people (name TEXT PRIMARY KEY, age INTEGER)")
+    let n = 0
+    while n < 10000 {
+        let name = "person {n}"
+        let age = n % 90
+        db.exec("INSERT INTO people VALUES ({name}, {age})")
+        n = n + 1
+    }
+    let sum = 0
+    n = 0
+    while n < 10000 {
+        let name = "person {n}"
+        for row in db.query[Row]("SELECT age FROM people WHERE name = {name}") { sum = sum + row.age }
+        n = n + 1
+    }
+    print(sum)
+}

@@ -1,0 +1,9 @@
+//! Shell
+module convert
+needs exec("sh", "python3")
+
+fn main() {
+    let file = input("file")
+    exec("sh", ["-c", "convert {file} out.png"])
+    exec("python3", ["-c", file])
+}

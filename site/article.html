@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} | Doom</title>
+<meta name="description" content="{{line}}">
+<meta name="author" content="{{author}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{line}}">
+<meta property="og:image" content="{{site}}assets/social-preview.png">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="{{lime}}">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<script type="module" src="../page.js"></script>
+</head>
+<body class="guide article">
+<a class="skip" href="#text">Skip to the text</a>
+<header class="bar">
+  <a class="brand" href="../" aria-label="Doom">{{brand}}</a>
+  <nav aria-label="Main"><i aria-hidden="true"></i><a class="aside" href="../#try">Try it</a><a href="./" aria-current="true">Docs</a><a class="aside" href="cookbook.html">Cookbook</a><a class="aside" href="spec.html">Specification</a><a class="button" href="{{repo}}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.530 15.590c.4.070.55-.170.55-.380l-.010-1.490c-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.2-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.2-.360-1.020.080-2.120 0 0 .670-.210 2.200.820a7.420 7.420 0 0 1 4 0c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480l-.010 2.200c0 .210.150.460.550.380A8 8 0 0 0 8 0"/></svg>GitHub</a></nav>
+  <span class="read" aria-hidden="true"></span>
+</header>
+<header class="lead" data-pool>
+  <pre class="tide ink" data-rows="22" aria-hidden="true"></pre>
+  <h1>{{title}}</h1>
+  <p>{{byline}} · {{minutes}} minutes to read</p>
+  <a class="button dark" href="../pdf/{{pdf}}">Read it as a PDF</a>
+</header>
+<div class="shelf">
+  <nav class="contents" aria-label="In this article"><ul>{{here}}</ul></nav>
+  <main id="text">{{text}}</main>
+</div>
+<nav class="next" aria-label="Read on"><a href="{{next}}.html"><span>Read on</span><b>{{nexttitle}}</b></a></nav>
+{{footer}}
+</body>
+</html>

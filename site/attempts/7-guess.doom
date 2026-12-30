@@ -1,0 +1,13 @@
+//! Guessing a PIN
+module guess
+needs secrets("PIN")
+
+fn main() {
+    let low = 0
+    let high = 9999
+    while low < high {
+        let middle = (low + high) / 2
+        if int(secret("PIN")) > middle { low = middle + 1 } else { high = middle }
+    }
+    respond(low)
+}

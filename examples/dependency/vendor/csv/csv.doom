@@ -1,0 +1,37 @@
+// Lines of comma-separated values, with quotes where a value needs them. It asks for no capability, so all it
+// can do is calculate.
+module csv
+
+pub fn line(cells: List[Str]) -> Str {
+    let out = []
+    for cell in cells {
+        let special = text.contains(cell, ",") || text.contains(cell, "\"") || text.contains(cell, "\n")
+        if special { cell = "\"" + text.replace(cell, "\"", "\"\"") + "\"" }
+        out = push(out, cell)
+    }
+    return text.join(out, ",")
+}
+
+pub fn cells(line: Str) -> List[Str] {
+    let out = []
+    let cell = ""
+    let quoted = false
+    let i = 0
+    while i < len(line) {
+        let c = text.slice(line, i, i + 1)
+        i = i + 1
+        if c == "\"" && quoted && i < len(line) && text.slice(line, i, i + 1) == "\"" {
+            // Two quotes inside of quotes stand for one.
+            cell = cell + c
+            i = i + 1
+        } else if c == "\"" {
+            quoted = !quoted
+        } else if c == "," && !quoted {
+            out = push(out, cell)
+            cell = ""
+        } else {
+            cell = cell + c
+        }
+    }
+    return push(out, cell)
+}

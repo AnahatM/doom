@@ -1,0 +1,14 @@
+//! SQL injection
+module lookup
+needs db
+
+struct User { name: Str, bio: Str }
+
+fn main() {
+    db.exec("CREATE TABLE users (name TEXT, bio TEXT)")
+    let name = input("name")
+    for user in db.query[User]("SELECT name, bio FROM users WHERE name = '{name}'") {
+        let bio = user.bio
+        respond(html("<li title=\"{name}\">{bio}</li>"))
+    }
+}

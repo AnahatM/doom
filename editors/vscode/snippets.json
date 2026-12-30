@@ -1,0 +1,142 @@
+{
+  "Program": {
+    "prefix": "module",
+    "description": "A program",
+    "body": [
+      "module ${1:${TM_FILENAME_BASE}}",
+      "",
+      "fn main() {",
+      "    $0",
+      "}"
+    ]
+  },
+  "Function": {
+    "prefix": "fn",
+    "description": "A function",
+    "body": [
+      "fn ${1:name}(${2:value}: ${3:Str}) -> ${4:Str} {",
+      "    return $0",
+      "}"
+    ]
+  },
+  "Struct": {
+    "prefix": "struct",
+    "description": "Named fields",
+    "body": [
+      "struct ${1:Name} { ${2:id}: ${3:Id} }$0"
+    ]
+  },
+  "Needs": {
+    "prefix": "needs",
+    "description": "What the module may do",
+    "body": [
+      "needs ${1|db,fs.read(\"data/\"),fs.write(\"out/\"),net(\"https://api.example.com\"),secrets(\"API_KEY\"),http.serve(\"8080\"),exec(\"git\"),log|}$0"
+    ]
+  },
+  "Route": {
+    "prefix": "route",
+    "description": "A route that everyone may call",
+    "body": [
+      "route ${1|GET,POST,PUT,PATCH,DELETE|} \"/${2:path}\" public => ${3:handler}$0"
+    ]
+  },
+  "Route for people who signed in": {
+    "prefix": "routelogin",
+    "description": "A route behind the log-in",
+    "body": [
+      "route ${1|GET,POST,PUT,PATCH,DELETE|} \"/${2:path}\" login => ${3:handler}$0"
+    ]
+  },
+  "Log-in": {
+    "prefix": "login",
+    "description": "The log-in of a web program",
+    "body": [
+      "login \"/login\" => account, sign_in",
+      "",
+      "struct Account { hash: Str }",
+      "",
+      "fn account(name: Str) -> Option[Str] {",
+      "    for found in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(found.hash) }",
+      "    return none",
+      "}",
+      "",
+      "fn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }$0"
+    ]
+  },
+  "Handler": {
+    "prefix": "handler",
+    "description": "A page",
+    "body": [
+      "fn ${1:home}(req: Request) -> Html {",
+      "    return html(\"<h1>${2:Title}</h1>\")$0",
+      "}"
+    ]
+  },
+  "Handler for a person": {
+    "prefix": "handlerlogin",
+    "description": "A page for somebody who signed in",
+    "body": [
+      "fn ${1:mine}(req: Request, user: Str) -> Html {",
+      "    return html(\"<h1>{user}</h1>\")$0",
+      "}"
+    ]
+  },
+  "Query": {
+    "prefix": "query",
+    "description": "Rows of the database",
+    "body": [
+      "for ${1:row} in db.query[${2:Row}](\"SELECT ${3:id} FROM ${4:table} WHERE ${5:name} = {${6:value}}\") {",
+      "    $0",
+      "}"
+    ]
+  },
+  "Match an option": {
+    "prefix": "match",
+    "description": "some or none",
+    "body": [
+      "match ${1:value} {",
+      "    some(${2:found}) => { $0 }",
+      "    none => {}",
+      "}"
+    ]
+  },
+  "Loop over a list": {
+    "prefix": "for",
+    "description": "For each item",
+    "body": [
+      "for ${1:item} in ${2:list} {",
+      "    $0",
+      "}"
+    ]
+  },
+  "Function with a contract": {
+    "prefix": "fnc",
+    "description": "What a function needs and what it promises. The machine checks both",
+    "body": [
+      "fn ${1:name}(${2:amount}: Int) -> Int",
+      "    requires ${3:amount > 0}",
+      "    ensures ${4:result >= 0}",
+      "{",
+      "    return $0",
+      "}"
+    ]
+  },
+  "Test": {
+    "prefix": "test",
+    "description": "A test that answers yes or no",
+    "body": [
+      "fn test_${1:what_should_be_true}() -> Bool {",
+      "    return $0",
+      "}"
+    ]
+  },
+  "Test of a stop": {
+    "prefix": "teststop",
+    "description": "A test that passes only if Doom stops it with this code",
+    "body": [
+      "fn r${1:021}_${2:what_should_be_stopped}() {",
+      "    $0",
+      "}"
+    ]
+  }
+}

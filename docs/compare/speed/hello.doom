@@ -1,0 +1,2 @@
+module hello
+fn main() { print("hello") }

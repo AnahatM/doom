@@ -1,0 +1,24 @@
+[package]
+name = "doom-vm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+argon2.workspace = true
+cap-std.workspace = true
+rustls.workspace = true
+webpki-roots.workspace = true
+doom-code.workspace = true
+doom-judge.workspace = true
+getrandom.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+subtle.workspace = true

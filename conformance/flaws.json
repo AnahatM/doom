@@ -1,0 +1,1338 @@
+{
+ "about": "Known security flaws that stop the build (SPEC.md section 6.5). The keys are made up. One letter of the Stripe key is written as \\u0079, so that scanners for real keys leave this file alone.",
+ "cases": [
+  {
+   "name": "key-in-source-stripe",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"sk_live_4eC39HqL\u0079jWDarjtT1zdp7dc\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-source-aws",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"AKIAIOSFODNN7EXAMPLE\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-source-github",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"ghp_abcdefghijklmnopqrstuvwxyz0123456789\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-source-private-key",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"-----BEGIN PRIVATE KEY-----MIIEv\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-source-web-token",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-source-url-password",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"https://admin:hunter2@db.example/x\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-source-bearer",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"Bearer abcdefghijklmnop0123\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-a-template",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let n = 1\n    print(\"https://admin:hunter2@db.example/{n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-a-comment",
+   "group": "written",
+   "source": "module t\n// old key: AKIAIOSFODNN7EXAMPLE\nfn main() { print(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-variable",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let AKIAIOSFODNN7EXAMPLE = 1\n    print(AKIAIOSFODNN7EXAMPLE)\n}\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-function",
+   "group": "written",
+   "source": "module t\nfn AKIAIOSFODNN7EXAMPLE() { print(1) }\nfn main() { AKIAIOSFODNN7EXAMPLE() }\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-parameter",
+   "group": "written",
+   "source": "module t\nfn f(AKIAIOSFODNN7EXAMPLE: Int) { print(AKIAIOSFODNN7EXAMPLE) }\nfn main() { f(1) }\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-struct",
+   "group": "written",
+   "source": "module t\nstruct AKIAIOSFODNN7EXAMPLE { a: Int }\nfn main() {\n    let x = AKIAIOSFODNN7EXAMPLE { a: 1 }\n    print(x.a)\n}\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-field",
+   "group": "written",
+   "source": "module t\nstruct R { AKIAIOSFODNN7EXAMPLE: Option[R] }\nfn main() {\n    let r = json.parse[R](input(\"j\"))\n    print(\"read\")\n}\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-module",
+   "group": "written",
+   "source": "module AKIAIOSFODNN7EXAMPLE\nfn main() { print(1) }\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-route",
+   "group": "written",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/AKIAIOSFODNN7EXAMPLE\" public => h\nfn main() {}\nfn h(req: Request) -> Html { return html(\"<p>x</p>\") }\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-part-of-a-route",
+   "group": "written",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/{AKIAIOSFODNN7EXAMPLE}\" public => h\nfn main() {}\nfn h(req: Request) -> Html { return html(\"<p>x</p>\") }\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-permission",
+   "group": "written",
+   "source": "module t\nneeds fs.read(\"AKIAIOSFODNN7EXAMPLE/\")\nfn main() { print(fs.read(input(\"name\"))) }\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-as-a-name-that-does-not-exist",
+   "group": "written",
+   "source": "module t\nfn main() {\n    print(AKIAIOSFODNN7EXAMPLE)\n}\n",
+   "inputs": {
+    "name": "x",
+    "j": "{}"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-two-parts",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let x = \"AKI\" + \"AIOSFODNN7EXAMPLE\"\n    print(len(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "key-in-a-library",
+   "group": "written",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { print(util.f()) }\n",
+    "util.doom": "module util\npub fn f() -> Int {\n    let api_key = \"abc\"\n    return len(api_key)\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-variable",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let db_password = \"hunter2\"\n    print(len(db_password))\n}\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-camel-case",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let apiKey = \"abc123\"\n    print(len(apiKey))\n}\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-assignment",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let token = input(\"t\")\n    token = \"abc\"\n    print(len(token))\n}\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-comparison",
+   "group": "written",
+   "source": "module t\nfn main() {\n    if input(\"password\") == \"hunter2\" { print(\"in\") }\n}\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-comparison-reversed",
+   "group": "written",
+   "source": "module t\nfn main() {\n    if \"hunter2\" != input(\"password\") { print(\"out\") }\n}\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-comparison-with-secret-input",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let given = input(\"access_token\")\n    print(expect(input(\"access_token\"), \"[a-z]+\") == \"abc\")\n    print(len(given))\n}\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-map-entry",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let m = put(map(), \"password\", \"hunter2\")\n    print(len(m))\n}\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-fallback",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let secret_key = match db_key() { some(k) => k, none => \"changeme\" }\n    print(len(secret_key))\n}\nfn db_key() -> Option[Str] { return none }\n",
+   "inputs": {
+    "password": "hunter2",
+    "t": "x",
+    "access_token": "abc"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-compared-with-a-provided-secret",
+   "group": "written",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    if secret(\"K\") == \"hunter2\" { print(\"weak\") }\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-in-a-field",
+   "group": "written",
+   "source": "module t\nstruct Login { user: Str, password: Str }\nfn main() {\n    let l = Login { user: \"a\", password: \"hunter2\" }\n    print(l.user)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-as-an-argument",
+   "group": "written",
+   "source": "module t\nfn login(password: Str) -> Int { return len(password) }\nfn main() { print(login(\"hunter2\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "password-returned",
+   "group": "written",
+   "source": "module t\nfn admin_password() -> Str { return \"hunter2\" }\nfn main() { print(len(admin_password())) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "empty-password-check-is-fine",
+   "group": "written",
+   "source": "module t\nfn main() {\n    if input(\"password\") == \"\" { print(\"missing\") }\n}\n",
+   "inputs": {
+    "password": ""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "missing\n"
+   }
+  },
+  {
+   "name": "password-label-is-fine",
+   "group": "written",
+   "source": "module t\nfn main() {\n    let password_label = \"Password\"\n    print(password_label)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Password\n"
+   }
+  },
+  {
+   "name": "placeholder-url-is-fine",
+   "group": "written",
+   "source": "module t\nfn main() {\n    print(\"https://example.com:8080/a@b\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "https://example.com:8080/a@b\n"
+   }
+  },
+  {
+   "name": "secret-from-outside-is-fine",
+   "group": "written",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let password = secret(\"K\")\n    print(password)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "[REDACTED]\n"
+   }
+  },
+  {
+   "name": "password-shown",
+   "group": "plain",
+   "source": "module t\nfn main() {\n    respond(input(\"password\"))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "password-in-a-page",
+   "group": "plain",
+   "source": "module t\nfn main() {\n    let p = input(\"password\")\n    respond(html(\"<p>{p}</p>\"))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "password-stored",
+   "group": "plain",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE u (p TEXT)\")\n    let p = input(\"password\")\n    db.exec(\"INSERT INTO u VALUES ({p})\")\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "password-in-a-file",
+   "group": "plain",
+   "source": "module t\nneeds fs.write(\"data/\")\nfn main() {\n    fs.write(\"data/x\", input(\"password\"))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "password-sent",
+   "group": "plain",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    net.send(\"a.example\", input(\"api_token\"))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "password-as-json",
+   "group": "plain",
+   "source": "module t\nfn main() {\n    print(json(input(\"password\")))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "password-printed-is-redacted",
+   "group": "plain",
+   "source": "module t\nfn main() {\n    print(\"got \" + input(\"password\"))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[REDACTED]\n"
+   }
+  },
+  {
+   "name": "password-chosen-at-run-time-is-secret",
+   "group": "plain",
+   "source": "module t\nfn main() {\n    let name = \"pass\" + \"word\"\n    respond(input(name))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R030"
+   }
+  },
+  {
+   "name": "password-stored-hashed",
+   "group": "plain",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE u (h TEXT)\")\n    let p = input(\"password\")\n    let h = password.hash(p)\n    db.exec(\"INSERT INTO u VALUES ({h})\")\n    if password.verify(p, some(h)) { print(\"in\") }\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "in\n"
+   }
+  },
+  {
+   "name": "password-with-plain-hash",
+   "group": "hash",
+   "source": "module t\nfn main() {\n    print(hash(input(\"password\")))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B034"
+   }
+  },
+  {
+   "name": "password-with-plain-hash-after-expect",
+   "group": "hash",
+   "source": "module t\nfn main() {\n    print(hash(expect(input(\"password\"), \"[a-z0-9]+\")))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B034"
+   }
+  },
+  {
+   "name": "secret-joined-to-input-with-plain-hash",
+   "group": "hash",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    print(hash(secret(\"K\") + input(\"x\")))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {
+    "K": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B034"
+   }
+  },
+  {
+   "name": "password-with-plain-hash-at-run-time",
+   "group": "hash",
+   "source": "module t\nfn main() {\n    let name = \"pass\" + \"word\"\n    print(hash(input(name)))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R036"
+   }
+  },
+  {
+   "name": "token-with-hmac-is-fine",
+   "group": "hash",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    print(len(hmac(secret(\"K\"), input(\"api_token\"))))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {
+    "K": "k"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "64\n"
+   }
+  },
+  {
+   "name": "hash-of-other-input-is-fine",
+   "group": "hash",
+   "source": "module t\nfn main() {\n    print(len(hash(input(\"x\"))))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "64\n"
+   }
+  },
+  {
+   "name": "hmac-key-from-outside",
+   "group": "hash",
+   "source": "module t\nfn main() {\n    print(hmac(input(\"api_token\"), \"x\"))\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B032"
+   }
+  },
+  {
+   "name": "password-check-ignored",
+   "group": "answer",
+   "source": "module t\nfn main() {\n    password.verify(input(\"password\"), none)\n    print(\"welcome\")\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B041"
+   }
+  },
+  {
+   "name": "password-check-kept-and-ignored",
+   "group": "answer",
+   "source": "module t\nfn main() {\n    let ok = password.verify(input(\"password\"), none)\n    print(\"welcome\")\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B041"
+   }
+  },
+  {
+   "name": "own-check-ignored",
+   "group": "answer",
+   "source": "module t\nfn allowed(x: Str) -> Bool { return x == \"a\" }\nfn main() {\n    allowed(input(\"x\"))\n    print(\"welcome\")\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B041"
+   }
+  },
+  {
+   "name": "password-check-used",
+   "group": "answer",
+   "source": "module t\nfn main() {\n    if password.verify(input(\"password\"), none) { print(\"in\") } else { print(\"out\") }\n}\n",
+   "inputs": {
+    "password": "hunter2 and more",
+    "api_token": "abc",
+    "x": "y"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "out\n"
+   }
+  },
+  {
+   "name": "shell-sh",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"sh\")\nfn main() {\n    print(exec(\"sh\", [\"-c\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "shell-bash-with-a-path",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"/bin/bash\")\nfn main() {\n    print(exec(\"/bin/bash\", [\"-c\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "shell-cmd",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"cmd\")\nfn main() {\n    print(exec(\"cmd\", [\"/c\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "shell-powershell",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"powershell.exe\")\nfn main() {\n    print(exec(\"powershell.exe\", [input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "shell-batch-file",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"deploy.bat\")\nfn main() {\n    print(exec(\"deploy.bat\", [input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "shell-sh-without-input",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"sh\")\nfn main() {\n    print(exec(\"sh\", [\"-c\", \"ls\"]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "input-into-python3",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"python3\")\nfn main() {\n    print(exec(\"python3\", [\"x\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "input-into-node",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"node\")\nfn main() {\n    print(exec(\"node\", [\"x\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "input-into-env",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"env\")\nfn main() {\n    print(exec(\"env\", [\"x\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "input-into-xargs",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"xargs\")\nfn main() {\n    print(exec(\"xargs\", [\"x\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "input-into-sqlite3",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"sqlite3\")\nfn main() {\n    print(exec(\"sqlite3\", [\"x\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "input-into-ssh",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"ssh\")\nfn main() {\n    print(exec(\"ssh\", [\"x\", input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "stored-input-into-python",
+   "group": "shell",
+   "source": "module t\nneeds db, exec(\"python\")\nfn main() {\n    db.exec(\"CREATE TABLE t (c TEXT)\")\n    let c = input(\"c\")\n    db.exec(\"INSERT INTO t VALUES ({c})\")\n    for row in db.query(\"SELECT c FROM t\") {\n        print(exec(\"python\", [\"-c\", str(row[0])]))\n    }\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "input-into-echo-is-fine",
+   "group": "shell",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    print(exec(\"echo\", [input(\"c\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "echo injected\n\n"
+   }
+  },
+  {
+   "name": "pattern-allows-any-character",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \".*\"))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "pattern-allows-any-character-in-a-group",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"(ok|.+)\"))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "pattern-allows-all-but-some",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"[^<>]+\"))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "pattern-allows-range-over-the-keyboard",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"[ -~]+\"))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "pattern-allows-range-with-hidden-signs",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"[A-z]+\"))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "pattern-allows-range-of-signs",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"[+-/0-9]+\"))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "pattern-names-its-characters",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"[a-zA-Z .,!-]+\"))\n}\n",
+   "inputs": {
+    "c": "Well done, all!"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Well done, all!\n"
+   }
+  },
+  {
+   "name": "pattern-with-letters-of-another-script",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"[а-я]+\"))\n}\n",
+   "inputs": {
+    "c": "да"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "да\n"
+   }
+  },
+  {
+   "name": "pattern-with-a-dot-as-a-character",
+   "group": "checked",
+   "source": "module t\nfn main() {\n    print(expect(input(\"c\"), \"[0-9]+\\\\.[0-9]+\"))\n}\n",
+   "inputs": {
+    "c": "1.5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1.5\n"
+   }
+  },
+  {
+   "name": "checked-text-into-python3",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"python3\")\nfn main() {\n    print(exec(\"python3\", [\"x\", expect(input(\"c\"), \"[a-z ]+\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "checked-text-into-env",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"env\")\nfn main() {\n    print(exec(\"env\", [\"x\", expect(input(\"c\"), \"[a-z ]+\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "checked-text-into-sudo",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"sudo\")\nfn main() {\n    print(exec(\"sudo\", [\"x\", expect(input(\"c\"), \"[a-z ]+\")]))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "checked-text-through-a-function-into-python",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"python\")\nfn word(x: Str) -> Str { return expect(x, \"[a-z ]+\") }\nfn main() {\n    let all = [\"-c\", \"x = \" + word(input(\"c\"))]\n    print(exec(\"python\", all))\n}\n",
+   "inputs": {
+    "c": "echo injected"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "name": "checked-text-as-an-option",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    print(exec(\"echo\", [expect(input(\"c\"), \"[a-z-]+\")]))\n}\n",
+   "inputs": {
+    "c": "--version"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R033"
+   }
+  },
+  {
+   "name": "checked-text-as-an-argument-is-fine",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    print(exec(\"echo\", [expect(input(\"c\"), \"[a-z-]+\")]))\n}\n",
+   "inputs": {
+    "c": "a-b"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a-b\n\n"
+   }
+  },
+  {
+   "name": "checked-text-as-the-value-of-an-option",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    print(exec(\"echo\", [\"--name\", expect(input(\"c\"), \"[a-z-]+\")]))\n}\n",
+   "inputs": {
+    "c": "ann"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "--name ann\n\n"
+   }
+  },
+  {
+   "name": "checked-text-joined-to-an-option",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    print(exec(\"echo\", [\"--name=\" + expect(input(\"c\"), \"[a-z-]+\")]))\n}\n",
+   "inputs": {
+    "c": "ann"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R033"
+   }
+  },
+  {
+   "name": "a-number-from-outside-is-no-text",
+   "group": "checked",
+   "source": "module t\nneeds exec(\"env\")\nfn main() {\n    print(exec(\"env\", [\"echo\", str(int(expect(input(\"c\"), \"[0-9]+\")))]))\n}\n",
+   "inputs": {
+    "c": "42"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "42\n\n"
+   }
+  },
+  {
+   "name": "checked-text-may-choose-a-declared-server",
+   "group": "checked",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    print(net.send(expect(input(\"c\"), \"[a-z.]+\"), \"x\"))\n}\n",
+   "inputs": {
+    "c": "a.example"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "ok\n"
+   }
+  },
+  {
+   "name": "checked-text-and-another-server",
+   "group": "checked",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    print(net.send(expect(input(\"c\"), \"[a-z.]+\"), \"x\"))\n}\n",
+   "inputs": {
+    "c": "evil.example"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R020"
+   }
+  },
+  {
+   "name": "unused-db",
+   "group": "unused",
+   "source": "module t\nneeds db\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B013"
+   }
+  },
+  {
+   "name": "unused-files",
+   "group": "unused",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B013"
+   }
+  },
+  {
+   "name": "unused-network",
+   "group": "unused",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B013"
+   }
+  },
+  {
+   "name": "unused-programs",
+   "group": "unused",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B013"
+   }
+  },
+  {
+   "name": "unused-secrets",
+   "group": "unused",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B013"
+   }
+  },
+  {
+   "name": "unused-in-a-library",
+   "group": "unused",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { print(util.f()) }\n",
+    "util.doom": "module util\nneeds db\npub fn f() -> Int { return 1 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B013"
+   }
+  },
+  {
+   "name": "used-only-in-another-module",
+   "group": "unused",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { util.f() }\n",
+    "util.doom": "module util\nneeds db\npub fn f() { db.exec(\"CREATE TABLE t (a TEXT)\") }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B013"
+   }
+  },
+  {
+   "name": "used-in-a-function-that-is-not-called",
+   "group": "unused",
+   "source": "module t\nneeds db\nfn main() { print(1) }\nfn setup() { db.exec(\"CREATE TABLE t (a TEXT)\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  }
+ ]
+}

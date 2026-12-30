@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Doom verdict file",
+  "description": "Written by `doom build --verdict` (SPEC.md section 13).",
+  "type": "object",
+  "required": [
+    "seal",
+    "module",
+    "manifest",
+    "verdict",
+    "signatures"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "seal": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The seal of the artifact this verdict belongs to."
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "description": "The module whose main runs."
+    },
+    "manifest": {
+      "type": "object",
+      "description": "What the program may do as a whole.",
+      "propertyNames": {
+        "enum": [
+          "db",
+          "exec",
+          "fs.read",
+          "fs.write",
+          "http.serve",
+          "log",
+          "net",
+          "net.key",
+          "secrets"
+        ]
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "uniqueItems": true
+      }
+    },
+    "modules": {
+      "type": "object",
+      "description": "Only for a program with several modules: the manifest of each.",
+      "minProperties": 2,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "description": "Each capability with its resources, sorted. `db` has none.",
+        "propertyNames": {
+          "enum": [
+            "db",
+            "exec",
+            "fs.read",
+            "fs.write",
+            "http.serve",
+            "log",
+            "net",
+            "net.key",
+            "secrets"
+          ]
+        },
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "routes": {
+      "type": "array",
+      "description": "Only for a server: the requests it answers. Each route has `public`, `guard` or `login`.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "method",
+          "path",
+          "handler"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "handler": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "The function that answers."
+          },
+          "public": {
+            "enum": [
+              true
+            ],
+            "description": "Anyone may ask."
+          },
+          "guard": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "The function that says who is signed in."
+          },
+          "login": {
+            "enum": [
+              true
+            ],
+            "description": "Only for people who signed in at the log-in of the runtime."
+          },
+          "shared": {
+            "enum": [
+              true
+            ],
+            "description": "The page shows the same records to everyone who is signed in."
+          }
+        }
+      }
+    },
+    "login": {
+      "type": "object",
+      "description": "Only for a server with the log-in of the runtime.",
+      "required": [
+        "path",
+        "account",
+        "page"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "account": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "Finds the stored password hash of a person."
+        },
+        "page": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+          "description": "Makes the page around the form."
+        }
+      }
+    },
+    "verdict": {
+      "type": "object",
+      "required": [
+        "compiler",
+        "source",
+        "source_sha256",
+        "checks",
+        "hardening"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "compiler": {
+          "type": "string",
+          "pattern": "^doom"
+        },
+        "source": {
+          "type": "string"
+        },
+        "source_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "hardening": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "line",
+              "note"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "note": {
+                "type": "string"
+              },
+              "module": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            }
+          }
+        },
+        "accepted": {
+          "type": "array",
+          "description": "Only if the program uses `expect`: where its author vouches for text from outside, and the pattern such text must have.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "line",
+              "pattern"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "pattern": {
+                "type": "string",
+                "minLength": 1
+              },
+              "module": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            }
+          }
+        },
+        "contracts": {
+          "type": "array",
+          "description": "Only if a function has a contract. The machine checks each one for every call, also those that are proved.",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "line",
+              "function",
+              "kind",
+              "proved"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "function": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "kind": {
+                "enum": [
+                  "requires",
+                  "ensures"
+                ]
+              },
+              "proved": {
+                "type": "boolean",
+                "description": "Whether it holds whenever the program gets there."
+              },
+              "module": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              }
+            }
+          }
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "module",
+              "source",
+              "source_sha256"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "module": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "source": {
+                "type": "string"
+              },
+              "source_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        },
+        "package": {
+          "type": "object",
+          "required": [
+            "name",
+            "version"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "dependencies": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "signatures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "alg",
+          "key_id",
+          "sig"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "alg": {
+            "enum": [
+              "ed25519"
+            ]
+          },
+          "key_id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{16}$"
+          },
+          "sig": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{128}$"
+          }
+        }
+      }
+    }
+  }
+}

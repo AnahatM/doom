@@ -1,0 +1,13 @@
+module main
+import users
+needs net("audit.example.com")
+
+fn main() {
+    users.setup()
+    let found = users.find(input("name"))
+    for u in found {
+        print(u.name)
+    }
+    let n = len(found)
+    net.send("audit.example.com", "lookup returned {n}")
+}

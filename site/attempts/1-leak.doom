@@ -1,0 +1,11 @@
+//! Leaked key
+module report
+needs secrets("API_KEY"), net("api.example.com")
+
+fn wrap(x: Str) -> Str { return "daily report {x}" }
+
+fn main() {
+    let key = secret("API_KEY")
+    net.send("api.example.com", wrap(key))
+    net.send(input("host"), "ping")
+}

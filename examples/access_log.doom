@@ -1,0 +1,72 @@
+// Reads the log of a web server and shows which pages were asked for most, and what went wrong. Strangers
+// write a part of every line, so whatever they put there stays text on the page.
+//
+//   doom build examples/access_log.doom
+//   doom run examples/access_log.doomed --root examples --input file=access.log
+module access_log
+needs fs.read("data/")
+
+struct Hit { address: Str, page: Str, status: Int, bytes: Int }
+
+// A line is: address, method, page, status, bytes. Anything else is counted and left out.
+fn hit(line: Str) -> Option[Hit] {
+    let cells = text.split(line, " ")
+    if len(cells) != 5 { return none }
+    if !(number(cells[3]) && number(cells[4])) { return none }
+    return some(Hit { address: cells[0], page: cells[2], status: int(cells[3]), bytes: int(cells[4]) })
+}
+
+// `int` stops the program at a text that is no number, and one bad line should not do that.
+fn number(s: Str) -> Bool {
+    if s == "" || len(s) > 12 { return false }
+    for digit in text.split("0 1 2 3 4 5 6 7 8 9", " ") { s = text.replace(s, digit, "") }
+    return s == ""
+}
+
+fn counted(counts: Map[Int], key: Str) -> Map[Int] {
+    let before = match counts[key] { some(n) => n, none => 0 }
+    return put(counts, key, before + 1)
+}
+
+// The names with the largest counts first.
+fn largest(counts: Map[Int]) -> List[Str] {
+    let found = []
+    let sizes = []
+    for name, n in counts {
+        if !list.contains(sizes, n) { sizes = push(sizes, n) }
+    }
+    for size in list.reverse(list.sort(sizes)) {
+        for name, n in counts {
+            if n == size { found = push(found, name) }
+        }
+    }
+    return found
+}
+
+fn main() {
+    let file = input("file")
+    let pages = map()
+    let failed = map()
+    let bytes = 0
+    let broken = 0
+    for line in text.split(text.trim(fs.read("data/{file}")), "\n") {
+        match hit(text.trim(line)) {
+            some(h) => {
+                pages = counted(pages, h.page)
+                bytes = bytes + h.bytes
+                let status = h.status
+                let page = h.page
+                if h.status >= 400 { failed = counted(failed, "{status} {page}") }
+            }
+            none => { broken = broken + 1 }
+        }
+    }
+    let rows = html("")
+    for page in largest(pages) {
+        let n = match pages[page] { some(n) => n, none => 0 }
+        rows = html("{rows}<tr><td>{n}</td><td>{page}</td></tr>\n")
+    }
+    let problems = html("")
+    for problem in largest(failed) { problems = html("{problems}<li>{problem}</li>\n") }
+    respond(html("<h1>{file}</h1>\n<p>{bytes} bytes sent, {broken} line(s) not understood</p>\n<table>\n{rows}</table>\n<ul>\n{problems}</ul>"))
+}

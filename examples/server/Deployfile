@@ -1,0 +1,17 @@
+# The rules of a server (SPEC.md section 13.5). Whoever runs the server writes them, not the developer.
+[server]
+key = "server.doomkey.pub"        # doom keygen server
+
+[trust]
+keys = ["ann.doomkey.pub"]        # the public key of the developer
+
+[grants]                          # what any program may do here at most
+db = true
+net = ["audit.example.com"]
+
+[limits]
+fuel = 100000                     # less than the program's own Doomfile allows
+
+[files]
+root = "files"
+log = "effects.log"

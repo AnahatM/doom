@@ -1,0 +1,16 @@
+module hello
+
+fn fib(n: Int) -> Int {
+    if n < 2 { return n }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn main() {
+    let i = 0
+    let out = []
+    while i < 10 {
+        out = push(out, fib(i))
+        i = i + 1
+    }
+    print("fib: {out}")
+}

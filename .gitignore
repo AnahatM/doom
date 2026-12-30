@@ -1,0 +1,12 @@
+__pycache__/
+*.doomed
+*.doomkey
+*.doompack
+*.deployed
+target/
+obj/
+/docs/compare/speed/csharp/*/bin/
+/examples/out/
+/site/out/
+/site/compiler/target/
+*.wasm

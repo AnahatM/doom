@@ -1,0 +1,51 @@
+{
+  "about": "What static types (SPEC.md section 11) change in cases.json and strict.json, by case name. Run with --typed. Everything not named here is unchanged.",
+  "cases": {
+    "secret-through-helper": {
+      "source": "module t\nneeds secrets(\"K\"), net(\"a.example\")\nfn w(x: Str) -> Str { return \"v={x}\" }\nfn main() { net.send(\"a.example\", w(secret(\"K\"))) }",
+      "change": "annotated"
+    },
+    "secret-through-recursion": {
+      "source": "module t\nneeds secrets(\"K\"), net(\"a.example\")\nfn r(x: Str, n: Int) -> Str { if n == 0 { return x } return r(x, n - 1) }\nfn main() { net.send(\"a.example\", r(secret(\"K\"), 3)) }",
+      "change": "annotated"
+    },
+    "untrusted-destination-through-helper": {
+      "source": "module t\nneeds net(\"a.example\")\nfn pick() -> Str { return input(\"h\") }\nfn main() { net.send(pick(), \"x\") }",
+      "change": "annotated"
+    },
+    "call-depth": {
+      "source": "module t\nfn f(n: Int) -> Int { return f(n + 1) }\nfn main() { f(0) }",
+      "change": "annotated"
+    },
+    "recursion-loops-lists": {
+      "source": "module hello\nfn fib(n: Int) -> Int {\n    if n < 2 { return n }\n    return fib(n - 1) + fib(n - 2)\n}\nfn main() {\n    let i = 0\n    let out = []\n    while i < 10 {\n        out = push(out, fib(i))\n        i = i + 1\n    }\n    print(\"fib: {out}\")\n}",
+      "change": "annotated"
+    },
+    "type-confusion": {
+      "expect": {
+        "build": "refused",
+        "code": "B040"
+      },
+      "change": "the type error of the program is found by the build (B040) instead of the run (R004)"
+    },
+    "condition-not-boolean": {
+      "expect": {
+        "build": "refused",
+        "code": "B040"
+      },
+      "change": "the type error of the program is found by the build (B040) instead of the run (R004)"
+    },
+    "list-nesting-limit": {
+      "source": "module t\nfn main() { let l = [1, \"a\"] while true { l = [l, 1] } }",
+      "change": "a list that holds itself has no static type, so the limit is reached with a list of mixed items"
+    },
+    "text-of-shared-lists-is-bounded": {
+      "source": "module t\nfn main() { let l = [1, \"a\"] let i = 0 while i < 60 { l = [l, 1, l] i = i + 1 } print(l) }",
+      "change": "a list that holds itself has no static type, so the limit is reached with a list of mixed items"
+    },
+    "comparison-of-shared-lists-is-bounded": {
+      "source": "module t\nfn main() { let l = [1, \"a\"] let i = 0 while i < 60 { l = [l, 1, l] i = i + 1 } let a = l l = [1, \"a\"] i = 0 while i < 60 { l = [l, 1, l] i = i + 1 } print(a == l) }",
+      "change": "a list that holds itself has no static type, so the limit is reached with a list of mixed items"
+    }
+  }
+}

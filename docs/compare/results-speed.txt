@@ -1,0 +1,7 @@
+median ms of 21 runs with start-up, Windows AMD64, 32 threads
+task             C      C++     Rust       C#     Java   Python     Doom
+hello          9.0     12.2      9.6     48.3     53.8     32.5     14.2
+fib           11.6     13.9     13.9     53.3     61.4    201.6    182.3
+collatz       18.7     20.8     17.4     64.9     77.4    499.1    373.4
+page          46.7     50.7     44.8    101.2    106.3    107.7     99.3
+data          27.6     29.1     29.9     78.6    178.6     76.2     48.4

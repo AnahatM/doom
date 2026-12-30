@@ -1,0 +1,15 @@
+//! Contracts | Say what must hold. Doom proves it while it builds, or the machine checks it on every call.
+module bank
+
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires amount > 0
+    requires amount <= balance
+    ensures result >= 0
+{
+    return balance - amount
+}
+
+fn main() {
+    let left = withdraw(100, 30)
+    print("left: {left}")
+}

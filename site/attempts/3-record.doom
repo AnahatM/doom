@@ -1,0 +1,30 @@
+//! Someone's order
+module orders
+needs db, http.serve("8080")
+
+login "/login" => account, sign_in
+route GET "/orders/{id}" login => show
+
+struct Account { hash: Str }
+struct Order { id: Id, item: Str }
+
+fn account(name: Str) -> Option[Str] {
+    for found in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") { return some(found.hash) }
+    return none
+}
+
+fn sign_in(form: Html) -> Html { return html("<h1>Sign in</h1>{form}") }
+
+// Add this to the query, and it compiles: AND owner = {user}
+fn show(req: Request, user: Str) -> Json {
+    let text = match req.path["id"] { some(part) => part, none => "" }
+    match id.parse(text) {
+        some(id) => { return json(db.query[Order]("SELECT id, item FROM orders WHERE id = {id}")) }
+        none => { return json("no such order") }
+    }
+}
+
+fn main() {
+    db.exec("CREATE TABLE accounts (name TEXT, hash TEXT)")
+    db.exec("CREATE TABLE orders (id TEXT PRIMARY KEY, owner TEXT, item TEXT)")
+}

@@ -1,0 +1,53 @@
+// Accounts with contracts. `requires` says how a function may be called, and `ensures` what it promises.
+// The machine checks both for every call, and `doom prove` says which ones cannot fail at all.
+//
+//   doom prove examples/bank.doom
+//   doom build examples/bank.doom
+//   doom run examples/bank.doomed --input amount=30
+module bank
+
+pub struct Account { owner: Str, cents: Int }
+
+// A contract can use functions that only look at values.
+pub fn open(a: Account) -> Bool { return a.owner != "" && a.cents >= 0 && a.cents <= 100000000000 }
+
+pub fn deposit(a: Account, cents: Int) -> Account
+    requires open(a)
+    requires cents > 0 && a.cents + cents <= 100000000000
+    ensures open(result) && result.cents == a.cents + cents
+{
+    return a with { cents: a.cents + cents }
+}
+
+pub fn withdraw(a: Account, cents: Int) -> Account
+    requires open(a)
+    requires cents > 0 && cents <= a.cents
+    ensures open(result) && result.cents == a.cents - cents
+{
+    return a with { cents: a.cents - cents }
+}
+
+// Nothing is lost on the way and nothing is made up.
+pub fn transfer(from: Account, to: Account, cents: Int) -> List[Account]
+    requires open(from) && open(to)
+    requires cents > 0 && cents <= from.cents && to.cents + cents <= 100000000000
+    ensures len(result) == 2
+    ensures result[0].cents + result[1].cents == from.cents + to.cents
+{
+    return [withdraw(from, cents), deposit(to, cents)]
+}
+
+fn main() {
+    let ann = Account { owner: "Ann", cents: 5000 }
+    let bob = Account { owner: "Bob", cents: 200 }
+    let cents = int(input("amount"))
+    // Without this question the next call is still safe: the machine stops the program with R042.
+    if cents > 0 && cents <= ann.cents {
+        let after = transfer(ann, bob, cents)
+        ann = after[0]
+        bob = after[1]
+    }
+    let left = ann.cents
+    let right = bob.cents
+    print("Ann {left}, Bob {right}")
+}

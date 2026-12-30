@@ -1,0 +1,342 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "group": "injection",
+   "name": "html-does-not-launder-a-destination",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() { let h = input(\"h\") net.send(\"\" + html(\"{h}\"), \"x\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "database",
+   "name": "attach-is-refused",
+   "source": "module t\nneeds db\nfn main() { db.exec(\"ATTACH DATABASE 'stolen.db' AS x\") print(\"unreachable\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "database",
+   "name": "attach-chosen-by-input-is-refused",
+   "source": "module t\nneeds db\nfn main() { let p = input(\"p\") db.exec(\"ATTACH DATABASE '{p}' AS x\") print(\"unreachable\") }",
+   "inputs": {
+    "p": "stolen.db"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "database",
+   "name": "vacuum-into-is-refused",
+   "source": "module t\nneeds db\nfn main() { let p = input(\"p\") db.exec(\"VACUUM INTO '{p}'\") print(\"unreachable\") }",
+   "inputs": {
+    "p": "stolen.db"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "database",
+   "name": "pragma-is-refused",
+   "source": "module t\nneeds db\nfn main() { db.exec(\"PRAGMA writable_schema = 1\") print(\"unreachable\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "database",
+   "name": "open-transaction-is-refused",
+   "source": "module t\nneeds db\nfn main() { db.exec(\"BEGIN\") print(\"unreachable\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "database",
+   "name": "query-cannot-write",
+   "source": "module t\nneeds db\nfn main() { db.exec(\"CREATE TABLE t (a TEXT)\") db.query(\"INSERT INTO t VALUES ('x')\") print(\"unreachable\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "database",
+   "name": "empty-statement",
+   "source": "module t\nneeds db\nfn main() { db.exec(\"\") print(\"unreachable\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "database",
+   "name": "endless-statement-is-stopped",
+   "source": "module t\nneeds db\nfn main() { db.exec(\"SELECT max(x) FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT x FROM c)\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "group": "database",
+   "name": "real-column-is-a-type-error",
+   "source": "module t\nneeds db\nfn main() { print(db.query(\"SELECT 1.5\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R004"
+   }
+  },
+  {
+   "group": "database",
+   "name": "row-count-of-a-statement-that-changes-no-rows",
+   "source": "module t\nneeds db\nfn main() { print(db.exec(\"CREATE TABLE t (a TEXT)\")) print(db.exec(\"INSERT INTO t VALUES ('x')\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n1\n"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "file-root-must-be-relative",
+   "source": "module t\nneeds fs.read(\"/etc\")\nfn main() { print(fs.read(input(\"p\"))) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "capabilities",
+   "name": "file-root-must-not-climb",
+   "source": "module t\nneeds fs.read(\"../\")\nfn main() { print(fs.read(input(\"p\"))) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "list-nesting-limit",
+   "source": "module t\nfn main() { let l = [] while true { l = [l] } }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "text-of-shared-lists-is-bounded",
+   "source": "module t\nfn main() { let l = [1] let i = 0 while i < 60 { l = [l, l] i = i + 1 } print(l) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "comparison-of-shared-lists-is-bounded",
+   "source": "module t\nfn main() { let l = [1] let i = 0 while i < 60 { l = [l, l] i = i + 1 } let a = l l = [1] i = 0 while i < 60 { l = [l, l] i = i + 1 } print(a == l) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "group": "safety",
+   "name": "memory-limit",
+   "source": "module t\nfn main() { let s = \"aaaaaaaaaaaaaaaa\" let i = 0 while i < 15 { s = s + s i = i + 1 } let l = [] while true { l = push(l, s + \"b\") } }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R012"
+   }
+  },
+  {
+   "group": "patterns",
+   "name": "expect-refuses-class-escape",
+   "source": "module t\nfn main() { print(expect(input(\"x\"), \"\\\\d+\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "patterns",
+   "name": "expect-refuses-counted-repeat",
+   "source": "module t\nfn main() { print(expect(input(\"x\"), \"a{{2}}\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "patterns",
+   "name": "expect-refuses-lazy-repeat",
+   "source": "module t\nfn main() { print(expect(input(\"x\"), \"a+?\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "patterns",
+   "name": "expect-refuses-group-option",
+   "source": "module t\nfn main() { print(expect(input(\"x\"), \"(?i)a\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "patterns",
+   "name": "expect-refuses-look-ahead",
+   "source": "module t\nfn main() { print(expect(input(\"x\"), \"(?=a)a\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "patterns",
+   "name": "expect-refuses-inner-anchor",
+   "source": "module t\nfn main() { print(expect(input(\"x\"), \"a^b\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "patterns",
+   "name": "expect-does-not-ignore-a-final-newline",
+   "source": "module t\nfn main() { print(expect(\"a\\n\", \"^a$\")) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "lexical",
+   "name": "bidirectional-control-is-refused",
+   "source": "module t\nfn main() { print(1) // \u202e hidden }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "lexical",
+   "name": "control-character-is-refused",
+   "source": "module t\nfn main() { print(\"\u001b[2J\") }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "lexical",
+   "name": "code-behind-a-comment-that-only-seems-to-end-is-refused",
+   "source": "module t\nfn main() {\n    // checked below\r    return\n    print(\"unchecked\")\n}",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "lexical",
+   "name": "non-ascii-identifier-is-refused",
+   "source": "module t\nfn main() { let \u0430 = 1 print(\u0430) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "arithmetic",
+   "name": "what-is-left-of-a-division-always-fits",
+   "source": "module t\nfn main() { let m = 9223372036854775807 print(m % -2) print((-m - 1) % -1) print(-m % 2) }",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "-1\n0\n1\n"
+   }
+  }
+ ]
+}

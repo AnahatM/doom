@@ -1,0 +1,17 @@
+// Every line of main() is a real-world vulnerability pattern.
+// This module does not compile; no artifact is produced.
+module exfiltrate
+needs secrets("API_KEY"), net("api.example.com")
+
+struct Report { title: Str, note: Str }
+
+fn wrap(x: Str) -> Report { return Report { title: "daily", note: "v={x}" } }
+
+fn main() {
+    let key = secret("API_KEY")
+    net.send("api.example.com", wrap(key).note) // secret leaves through a helper and a struct
+    net.send(input("host"), "ping") // attacker picks the destination (SSRF)
+    net.send("evil.example.net", "hello") // host was never declared
+    db.query(input("q")) // query text is data, and no db capability
+    fs.read("/etc/passwd") // filesystem was never requested
+}

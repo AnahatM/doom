@@ -1,0 +1,14 @@
+//! Files | A program opens the folders it names. No path, link or trick leads out of them.
+module report
+needs fs.read("data/"), fs.write("out/")
+
+struct Sale { region: Str, cents: Int }
+
+fn main() {
+    let file = input("file")
+    let total = 0
+    for sale in json.parse[List[Sale]](fs.read("data/{file}")) {
+        total = total + sale.cents
+    }
+    fs.write("out/total.html", html("<p>Total: {total}</p>"))
+}

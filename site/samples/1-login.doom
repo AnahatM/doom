@@ -1,0 +1,25 @@
+//! Log-in | Say where the password hash is. Doom makes the form, the session, the cookie and the slowdown for guessers.
+module club
+needs db, http.serve("8080")
+
+login "/login" => account, sign_in
+route GET "/" login => home
+
+struct Account { hash: Str }
+
+fn account(name: Str) -> Option[Str] {
+    for a in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") {
+        return some(a.hash)
+    }
+    return none
+}
+
+fn sign_in(form: Html) -> Html { return html("<h1>Sign in</h1>{form}") }
+
+fn home(req: Request, user: Str) -> Html {
+    return html("<h1>Hello, {user}</h1>")
+}
+
+fn main() {
+    db.exec("CREATE TABLE accounts (name TEXT PRIMARY KEY, hash TEXT)")
+}

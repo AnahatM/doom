@@ -1,0 +1,17 @@
+// Uses a module that somebody else wrote. `doom add` copied it into vendor/ and pinned its text in the Doomfile.
+//
+//   cd examples/dependency
+//   doom test
+//   doom build
+//   doom run addresses.doomed --input "line=Ann,\"Main Street 1, Springfield\""
+module main
+import csv
+
+fn main() {
+    let cells = csv.cells(input("line"))
+    let n = 1
+    for cell in cells {
+        print("{n}: {cell}")
+        n = n + 1
+    }
+}

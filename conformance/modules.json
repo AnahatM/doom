@@ -1,0 +1,1252 @@
+{
+ "about": "Modules and the Doomfile (SPEC.md section 12). A case has several files; it is built from its Doomfile, or from main.doom if it has none.",
+ "cases": [
+  {
+   "name": "library-sends-without-declaring-it",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds net(\"a.example\")\nfn main() {\n    net.send(\"a.example\", \"x\")\n    util.report(\"x\")\n}\n",
+    "util.doom": "module util\npub fn report(x: Str) {\n    net.send(\"a.example\", x)\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "util.doom:3:"
+   }
+  },
+  {
+   "name": "importer-cannot-use-library-capability",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    util.save(\"x\")\n    db.exec(\"DROP TABLE t\")\n}\n",
+    "util.doom": "module util\nneeds db\npub fn save(x: Str) {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    db.exec(\"INSERT INTO t VALUES ('{x}')\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "main.doom:5:"
+   }
+  },
+  {
+   "name": "each-module-uses-its-own-capabilities",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds fs.read(\"data/\")\nfn main() {\n    let n = util.save(fs.read(\"data/notes.txt\"))\n    print(n)\n    print(len(fs.read(\"data/notes.txt\")))\n}\n",
+    "util.doom": "module util\nneeds db\npub fn save(x: Str) -> Int {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    db.exec(\"INSERT INTO t VALUES ('{x}')\")\n    return len(db.query(\"SELECT a FROM t\"))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n13\n"
+   }
+  },
+  {
+   "name": "importer-host-is-not-covered-in-library",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds net(\"a.example\")\nfn main() { util.f() }\n",
+    "util.doom": "module util\nneeds net(\"b.example\")\npub fn f() {\n    net.send(\"a.example\", \"x\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "s3cret"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "util.doom:4:"
+   }
+  },
+  {
+   "name": "importer-program-is-not-covered-in-library",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds exec(\"echo\")\nfn main() { util.f() }\n",
+    "util.doom": "module util\nneeds exec(\"date\")\npub fn f() {\n    exec(\"echo\", [\"x\"])\n}\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "s3cret"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "util.doom:4:"
+   }
+  },
+  {
+   "name": "importer-secret-is-not-covered-in-library",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds secrets(\"K\")\nfn main() { util.f() }\n",
+    "util.doom": "module util\nneeds secrets(\"OTHER\")\npub fn f() {\n    print(secret(\"K\"))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "s3cret"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "util.doom:4:"
+   }
+  },
+  {
+   "name": "importer-path-is-not-covered-in-library",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds fs.read(\"data/\")\nfn main() { util.f() }\n",
+    "util.doom": "module util\nneeds fs.read(\"other/\")\npub fn f() {\n    print(fs.read(\"data/notes.txt\"))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "s3cret"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "util.doom:4:"
+   }
+  },
+  {
+   "name": "library-secret-is-not-covered-in-importer",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds secrets(\"OTHER\")\nfn main() {\n    util.f()\n    print(secret(\"K\"))\n}\n",
+    "util.doom": "module util\nneeds secrets(\"K\")\npub fn f() { print(secret(\"K\")) }\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "s3cret",
+    "OTHER": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "main.doom:6:"
+   }
+  },
+  {
+   "name": "runtime-path-uses-the-library-manifest",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds fs.read(\"data/\")\nfn main() {\n    print(len(fs.read(input(\"p\"))))\n    print(len(util.load(input(\"p\"))))\n}\n",
+    "util.doom": "module util\nneeds fs.read(\"other/\")\npub fn load(p: Str) -> Str { return fs.read(p) }\n"
+   },
+   "inputs": {
+    "p": "data/notes.txt"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "13\n",
+    "code": "R021"
+   }
+  },
+  {
+   "name": "runtime-path-uses-the-importer-manifest-after-a-call",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds fs.read(\"other/\")\nfn main() {\n    print(len(util.load(input(\"p\"))))\n    print(len(fs.read(input(\"p\"))))\n}\n",
+    "util.doom": "module util\nneeds fs.read(\"data/\")\npub fn load(p: Str) -> Str { return fs.read(p) }\n"
+   },
+   "inputs": {
+    "p": "data/notes.txt"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "13\n",
+    "code": "R021"
+   }
+  },
+  {
+   "name": "runtime-host-uses-the-library-manifest",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds net(\"a.example\")\nfn main() {\n    let h = \"a\" + \".example\"\n    net.send(h, \"x\")\n    print(\"sent\")\n    util.send(h)\n}\n",
+    "util.doom": "module util\nneeds net(\"b.example\")\npub fn send(h: Str) { net.send(h, \"x\") }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "sent\n",
+    "code": "R020"
+   }
+  },
+  {
+   "name": "unused-library-effect-still-needs-a-capability",
+   "group": "isolation",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\npub fn one() -> Int { return 1 }\nfn unused() {\n    db.exec(\"DROP TABLE t\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "util.doom:4:"
+   }
+  },
+  {
+   "name": "secret-into-a-library-sink",
+   "group": "labels",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds secrets(\"K\")\nfn main() { util.report(secret(\"K\")) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn report(x: Str) {\n    net.send(\"a.example\", x)\n}\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "s3cret"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "util.doom:4:"
+   }
+  },
+  {
+   "name": "secret-out-of-a-library",
+   "group": "labels",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds net(\"a.example\")\nfn main() {\n    net.send(\"a.example\", util.key())\n}\n",
+    "util.doom": "module util\nneeds secrets(\"K\")\npub fn key() -> Str { return secret(\"K\") }\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "s3cret"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "main.doom:5:"
+   }
+  },
+  {
+   "name": "untrusted-destination-in-a-library",
+   "group": "labels",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { util.send(input(\"h\")) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn send(h: Str) {\n    net.send(h, \"x\")\n}\n"
+   },
+   "inputs": {
+    "h": "a.example"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "util.doom:4:"
+   }
+  },
+  {
+   "name": "untrusted-text-from-a-library-is-bound",
+   "group": "labels",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE u (n TEXT)\")\n    db.exec(\"INSERT INTO u VALUES ('alice')\")\n    let q = util.ask()\n    print(len(db.query(\"SELECT n FROM u WHERE n = '{q}'\")))\n}\n",
+    "util.doom": "module util\npub fn ask() -> Str { return input(\"q\") }\n"
+   },
+   "inputs": {
+    "q": "x' OR '1'='1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n"
+   }
+  },
+  {
+   "name": "untrusted-field-of-a-library-struct",
+   "group": "labels",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds net(\"a.example\")\nfn main() {\n    net.send(util.pick().host, \"x\")\n}\n",
+    "util.doom": "module util\npub struct Target { host: Str }\npub fn pick() -> Target { return Target { host: input(\"h\") } }\n"
+   },
+   "inputs": {
+    "h": "a.example"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "main.doom:5:"
+   }
+  },
+  {
+   "name": "a-library-cannot-hide-a-template",
+   "group": "labels",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() {\n    db.query(util.sql())\n}\n",
+    "util.doom": "module util\npub fn sql() -> Str { return \"SELECT 1\" }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "main.doom:5:"
+   }
+  },
+  {
+   "name": "public-names",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nstruct Team { lead: util.User, all: List[util.User] }\nfn first(t: Team) -> util.User { return t.all[0] }\nfn main() {\n    let u = util.User { name: \"ann\", id: 7 }\n    let t = Team { lead: util.make(\"bob\"), all: [u with { id: 8 }] }\n    print(t.lead.name)\n    print(first(t).id)\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "bob\n8\n"
+   }
+  },
+  {
+   "name": "private-function",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    print(util.hidden())\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "private-struct",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    let h = util.Hidden { a: 1 }\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "private-struct-in-a-signature",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn f(h: util.Hidden) { }\nfn main() { }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "unknown-function-of-a-module",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { util.nope() }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "unknown-struct-of-a-module",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn f(x: util.Nope) { }\nfn main() { }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "import-is-required",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nfn main() { print(util.make(\"x\").id) }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:2:"
+   }
+  },
+  {
+   "name": "imported-names-need-their-module",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { print(make(\"x\").id) }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "imports-are-not-passed-on",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport a\nfn main() {\n    print(a.f())\n    print(b.g())\n}\n",
+    "a.doom": "module a\nimport b\npub fn f() -> Int { return b.g() }\n",
+    "b.doom": "module b\npub fn g() -> Int { return 1 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:5:"
+   }
+  },
+  {
+   "name": "public-function-with-a-private-type",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { util.f() }\n",
+    "util.doom": "module util\nstruct P { a: Int }\npub fn f() -> P { return P { a: 1 } }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "util.doom:3:"
+   }
+  },
+  {
+   "name": "public-function-taking-a-private-type",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module util\nstruct P { a: Int }\npub fn f(x: List[P]) { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "util.doom:3:"
+   }
+  },
+  {
+   "name": "public-struct-with-a-private-type",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module util\nstruct P { a: Int }\npub struct Q { p: Option[P] }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "util.doom:3:"
+   }
+  },
+  {
+   "name": "same-names-in-two-modules",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nstruct S { a: Int }\nfn f() -> Int { return 1 }\nfn main() {\n    print(f())\n    print(util.f())\n    print(S { a: 3 }.a)\n    print(util.S { b: 4 }.b)\n}\n",
+    "util.doom": "module util\npub struct S { b: Int }\npub fn f() -> Int { return g() }\nfn g() -> Int { return 2 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n2\n3\n4\n"
+   }
+  },
+  {
+   "name": "same-struct-name-is-not-the-same-type",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nstruct S { a: Int }\nfn main() {\n    util.f(S { a: 1 })\n}\n",
+    "util.doom": "module util\npub struct S { a: Int }\npub fn f(s: S) { print(s.a) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:5:"
+   }
+  },
+  {
+   "name": "variable-named-like-a-module",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    let util = 1\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "parameter-named-like-a-module",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn f(util: Int) { }\nfn main() { }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "loop-name-like-a-module",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    for util in [1] { }\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "pattern-name-like-a-module",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    match some(1) { some(util) => { } none => { } }\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "arguments-are-counted-across-modules",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    util.make()\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "arguments-are-typed-across-modules",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() {\n    util.make(1)\n}\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "typed-query-into-a-library-struct",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() {\n    for u in db.query[util.User](\"SELECT 5, 'eve'\") { print(u_name(u)) }\n}\nfn u_name(u: util.User) -> Str { return u.name }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "eve\n"
+   }
+  },
+  {
+   "name": "library-main-does-not-run",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { print(\"app\") }\n",
+    "util.doom": "module util\nfn main() { print(\"library\") }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "app\n"
+   }
+  },
+  {
+   "name": "main-of-the-library-is-not-enough",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn start() { }\n",
+    "util.doom": "module util\npub fn main() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B004",
+    "at": "main.doom:"
+   }
+  },
+  {
+   "name": "built-in-in-a-library-cannot-be-redefined",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module util\npub fn print(x: Str) { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "public-names-in-one-file",
+   "group": "names",
+   "files": {
+    "main.doom": "module main\npub struct S { a: Int }\npub fn f() -> S { return S { a: 1 } }\nfn main() { print(f().a) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "missing-module",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "main.doom:2:"
+   }
+  },
+  {
+   "name": "cycle-of-two",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module util\nimport b\npub fn f() { }\n",
+    "b.doom": "module b\nimport util\npub fn g() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "cycle-through-the-entry",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module util\nimport main\npub fn f() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "module-imports-itself",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport main\nfn main() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "main.doom:2:"
+   }
+  },
+  {
+   "name": "diamond",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport a\nimport b\nfn main() { print(a.f() + b.f()) }\n",
+    "a.doom": "module a\nimport c\npub fn f() -> Int { return c.one() }\n",
+    "b.doom": "module b\nimport c\npub fn f() -> Int { return c.one() + 1 }\n",
+    "c.doom": "module c\npub fn one() -> Int { return 1 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "name": "imported-twice",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nimport util\nfn main() { }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "file-declares-another-name",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module other\npub fn f() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "util.doom:1:"
+   }
+  },
+  {
+   "name": "spelling-counts-on-every-platform",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport Util\nfn main() { }\n",
+    "util.doom": "module Util\npub fn f() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "main.doom:2:"
+   }
+  },
+  {
+   "name": "module-named-like-built-ins",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport db\nfn main() { }\n",
+    "db.doom": "module db\npub fn query(x: Str) { print(x) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "main.doom:2:"
+   }
+  },
+  {
+   "name": "import-is-a-name-not-a-path",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport \"util\"\nfn main() { }\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "main.doom:2:"
+   }
+  },
+  {
+   "name": "imports-come-first",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nfn main() { }\nimport util\n",
+    "util.doom": "module util\npub struct User { id: Int, name: Str }\npub fn make(n: Str) -> User { return User { id: 1, name: n } }\nfn hidden() -> Int { return 1 }\nstruct Hidden { a: Int }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "syntax-error-in-a-library",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module util\npub fn f( {\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "type-error-in-a-library",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { }\n",
+    "util.doom": "module util\nfn f() -> Int {\n    return \"a\"\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "util.doom:3:"
+   }
+  },
+  {
+   "name": "files-that-are-not-imported-are-ignored",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nfn main() { print(1) }\n",
+    "util.doom": "not doom at all"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "recursion-across-calls-is-bounded",
+   "group": "imports",
+   "files": {
+    "main.doom": "module main\nimport util\nfn main() { util.f(1) }\n",
+    "util.doom": "module util\npub fn f(n: Int) -> Int { return f(n + 1) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R011"
+   }
+  },
+  {
+   "name": "package-within-its-grants",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(util.one())\n}\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int {\n    net.send(\"a.example\", \"x\")\n    return 1\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\nnet = [\"a.example\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "entry-in-a-directory",
+   "group": "doomfile",
+   "files": {
+    "src/main.doom": "module main\nimport util\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(util.one())\n}\n",
+    "src/util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int {\n    net.send(\"a.example\", \"x\")\n    return 1\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"src/main.doom\"\n[grants]\ndb = true\nnet = [\"a.example\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "library-beyond-the-grants",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "entry-beyond-the-grants",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = false\nnet = [\"a.example\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "library-host-beyond-the-grants",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\nnet = [\"b.example\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "nothing-is-granted-by-default",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "tighter-ceiling-for-one-module",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\nnet = [\"a.example\"]\n[grants.module.util]\nnet = false\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "module-ceiling-does-not-bind-others",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(util.one())\n}\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int {\n    net.send(\"a.example\", \"x\")\n    return 1\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\nnet = [\"a.example\"]\n[grants.module.util]\nnet = [\"a.example\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "module-ceiling-grants-only-what-it-lists",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\nnet = [\"a.example\"]\n[grants.module.util]\ndb = false\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "module-ceiling-cannot-widen-the-package",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\n[grants.module.util]\nnet = [\"a.example\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "util.doom:2:"
+   }
+  },
+  {
+   "name": "key-in-the-doomfile",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    print(util.one())\n}\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int {\n    net.send(\"a.example\", \"x\")\n    return 1\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n# AKIAIOSFODNN7EXAMPLE\n[grants]\ndb = true\nnet = [\"a.example\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "Doomfile:5:"
+   }
+  },
+  {
+   "name": "ceiling-for-an-unknown-module",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nimport util\nneeds db\nfn main() { print(util.one()) }\n",
+    "util.doom": "module util\nneeds net(\"a.example\")\npub fn one() -> Int { return 1 }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\ndb = true\nnet = [\"a.example\"]\n[grants.module.utl]\nnet = false\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "Doomfile:8:"
+   }
+  },
+  {
+   "name": "file-root-within-a-granted-root",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nneeds fs.read(\"data/\")\nfn main() { print(len(fs.read(\"data/notes.txt\"))) }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\n\"fs.read\" = [\"data\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "13\n"
+   }
+  },
+  {
+   "name": "file-root-wider-than-the-granted-root",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nneeds fs.read(\"data/\")\nfn main() { print(len(fs.read(\"data/notes.txt\"))) }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\n\"fs.read\" = [\"data/public/\"]\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "main.doom:2:"
+   }
+  },
+  {
+   "name": "unknown-section",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nneeds fs.read(\"data/\")\nfn main() { print(len(fs.read(\"data/notes.txt\"))) }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grant]\ndb = true\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "Doomfile:5:"
+   }
+  },
+  {
+   "name": "unknown-capability-in-the-grants",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nneeds fs.read(\"data/\")\nfn main() { print(len(fs.read(\"data/notes.txt\"))) }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants]\nroot = true\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "Doomfile:6:"
+   }
+  },
+  {
+   "name": "malformed-doomfile",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nneeds fs.read(\"data/\")\nfn main() { print(len(fs.read(\"data/notes.txt\"))) }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[grants\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "Doomfile:5:"
+   }
+  },
+  {
+   "name": "entry-outside-the-package",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nneeds fs.read(\"data/\")\nfn main() { print(len(fs.read(\"data/notes.txt\"))) }\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"../main.doom\"\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "Doomfile:4:"
+   }
+  },
+  {
+   "name": "fuel-limit",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nfn main() {\n    let i = 0\n    while i < 1000 { i = i + 1 }\n    print(i)\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[limits]\nfuel = 1000\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "name": "fuel-limit-cannot-be-raised",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nfn main() {\n    let i = 0\n    while i < 1000 { i = i + 1 }\n    print(i)\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[limits]\nfuel = 1000\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--fuel",
+    "2000000"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "name": "fuel-limit-can-be-lowered",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nfn main() {\n    let i = 0\n    while i < 1000 { i = i + 1 }\n    print(i)\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[limits]\nfuel = 2000000\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--fuel",
+    "1000"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "name": "fuel-limit-is-enough",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nfn main() {\n    let i = 0\n    while i < 1000 { i = i + 1 }\n    print(i)\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[limits]\nfuel = 100000\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1000\n"
+   }
+  },
+  {
+   "name": "signature-is-required",
+   "group": "doomfile",
+   "files": {
+    "main.doom": "module main\nfn main() {\n    let i = 0\n    while i < 1000 { i = i + 1 }\n    print(i)\n}\n",
+    "Doomfile": "[package]\nname = \"demo\"\nversion = \"0.1.0\"\nentry = \"main.doom\"\n[trust]\nrequire_signature = true\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 2,
+    "stdout": "",
+    "code": "J003"
+   }
+  }
+ ]
+}

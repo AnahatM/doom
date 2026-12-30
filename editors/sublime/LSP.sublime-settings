@@ -1,0 +1,9 @@
+{
+	"clients": {
+		"doom": {
+			"enabled": true,
+			"command": ["doom", "lsp"],
+			"selector": "source.doom"
+		}
+	}
+}

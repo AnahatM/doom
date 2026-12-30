@@ -1,0 +1,14 @@
+[package]
+name = "directory"
+version = "0.1.0"
+entry = "src/main.doom"
+
+[grants]                    # what this package may do, whatever its source says
+db = true
+net = ["audit.example.com"]
+
+[grants.module.users]       # the module that reads the database never uses the network
+db = true
+
+[limits]
+fuel = 500000

@@ -1,0 +1,1162 @@
+{
+ "about": "Functions on texts and lists (SPEC.md section 14.8). $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "texts",
+   "name": "split",
+   "source": "module t\nfn main() {\n    let parts = text.split(\"a,b,,c\", \",\")\n    print(len(parts))\n    print(parts)\n    print(text.split(\"\", \",\"))\n    print(len(text.split(\"\", \",\")))\n    print(text.split(\"a--b-c\", \"--\"))\n    print(text.split(\"abc\", \"x\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n[a, b, , c]\n[]\n1\n[a, b-c]\n[abc]\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "join",
+   "source": "module t\nfn main() {\n    print(text.join([\"a\", \"b\", \"c\"], \", \"))\n    print(text.join([\"a\"], \", \"))\n    print(text.join([], \", \") == \"\")\n    print(text.join(text.split(\"x y z\", \" \"), \"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a, b, c\na\ntrue\nxyz\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "trim",
+   "source": "module t\nfn main() {\n    print(\"[\" + text.trim(\" \\t a b \\n\") + \"]\")\n    print(\"[\" + text.trim(\"   \") + \"]\")\n    print(\"[\" + text.trim(\"\u00a0a\u00a0\") + \"]\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[a b]\n[]\n[\u00a0a\u00a0]\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "lower-and-upper-change-ascii-only",
+   "source": "module t\nfn main() {\n    print(text.lower(\"ABC xyz 1 \u00c4 \u212a\"))\n    print(text.upper(\"abc XYZ 1 \u00e4 \u017f \u00df\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "abc xyz 1 \u00c4 \u212a\nABC XYZ 1 \u00e4 \u017f \u00df\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "contains-and-the-ends",
+   "source": "module t\nfn main() {\n    print(text.contains(\"hello\", \"ell\"))\n    print(text.contains(\"hello\", \"Ell\"))\n    print(text.contains(\"hello\", \"\"))\n    print(text.starts_with(\"hello\", \"he\"))\n    print(text.starts_with(\"hello\", \"lo\"))\n    print(text.ends_with(\"hello\", \"lo\"))\n    print(text.ends_with(\"lo\", \"hello\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nfalse\ntrue\ntrue\nfalse\ntrue\nfalse\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "replace",
+   "source": "module t\nfn main() {\n    print(text.replace(\"a.b.c\", \".\", \"-\"))\n    print(text.replace(\"aaa\", \"a\", \"aa\"))\n    print(text.replace(\"abc\", \"b\", \"\"))\n    print(text.replace(\"abc\", \"x\", \"y\"))\n    print(text.replace(\"aaa\", \"aa\", \"b\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a-b-c\naaaaaa\nac\nabc\nba\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "slice-counts-characters",
+   "source": "module t\nfn main() {\n    print(text.slice(\"hello\", 1, 3))\n    print(text.slice(\"h\u00e9\ud83d\ude00lo\", 1, 3))\n    print(text.slice(\"hello\", 0, 5))\n    print(text.slice(\"hello\", 5, 5) == \"\")\n    print(text.slice(\"\", 0, 0) == \"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "el\n\u00e9\ud83d\ude00\nhello\ntrue\ntrue\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "find-counts-characters",
+   "source": "module t\nfn main() {\n    print(match text.find(\"h\u00e9llo\", \"l\") { some(at) => at, none => 99 })\n    print(match text.find(\"hello\", \"x\") { some(at) => at, none => 99 })\n    print(match text.find(\"hello\", \"\") { some(at) => at, none => 99 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n99\n0\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "names-of-groups-are-free-for-variables",
+   "source": "module t\nfn main() {\n    let text = \"a b\"\n    let list = text.split(text, \" \")\n    print(len(list))\n    print(text)\n    print(list.contains(list, \"b\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\na b\ntrue\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "comma-separated-lines",
+   "source": "module t\nfn main() {\n    let sum = 0\n    for line in text.split(input(\"file\"), \"\\n\") {\n        let cells = text.split(line, \";\")\n        if len(cells) == 2 { sum = sum + int(text.trim(cells[1])) }\n    }\n    print(sum)\n}\n",
+   "inputs": {
+    "file": "a; 40\nb;2 \n\n"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "42\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "slice-from-after-to",
+   "source": "module t\nfn main() {\n    text.slice(\"abc\", 2, 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R002",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "slice-before-the-start",
+   "source": "module t\nfn main() {\n    text.slice(\"abc\", -1, 2)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R002",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "slice-after-the-end",
+   "source": "module t\nfn main() {\n    text.slice(\"abc\", 0, 4)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R002",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "slice-far-after-the-end",
+   "source": "module t\nfn main() {\n    text.slice(\"abc\", 0, 9223372036854775807)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R002",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "split-by-nothing",
+   "source": "module t\nfn main() {\n    print(text.split(\"abc\", input(\"by\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "replace-nothing",
+   "source": "module t\nfn main() {\n    print(text.replace(\"abc\", \"\", \"x\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "lists",
+   "name": "slice-reverse-range",
+   "source": "module t\nfn main() {\n    print(list.slice([1, 2, 3, 4], 1, 3))\n    print(list.slice([\"a\"], 1, 1))\n    print(list.reverse([\"a\", \"b\", \"c\"]))\n    print(list.range(0, 4))\n    print(list.range(-2, 1))\n    print(len(list.range(3, 3)))\n    print(len(list.range(3, 1)))\n    print(list.range(9223372036854775806, 9223372036854775807))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[2, 3]\n[]\n[c, b, a]\n[0, 1, 2, 3]\n[-2, -1, 0]\n0\n0\n[9223372036854775806]\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "list-sort",
+   "source": "module t\nfn main() {\n    print(list.sort([3, -1, 2, 3]))\n    print(list.sort([\"b\", \"a\", \"B\", \"\", \"ab\", \"\u00e4\"]))\n    print(len(list.sort([])))\n    let first = [2, 1]\n    print(list.sort(first))\n    print(first)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[-1, 2, 3, 3]\n[, B, a, ab, b, \u00e4]\n0\n[1, 2]\n[2, 1]\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "list-contains",
+   "source": "module t\nfn main() {\n    print(list.contains([1, 2], 2))\n    print(list.contains([1, 2], 3))\n    print(list.contains([\"a\"], \"A\"))\n    print(list.contains([true], true))\n    let a = id.new()\n    print(list.contains([id.new(), a], a))\n    print(list.contains([], 1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nfalse\nfalse\ntrue\ntrue\nfalse\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "lists-of-structs-keep-their-type",
+   "source": "module t\nstruct P { name: Str, age: Int }\nfn main() {\n    let all = [P { name: \"ann\", age: 1 }, P { name: \"bob\", age: 2 }]\n    for p in list.reverse(all) { print(p.name) }\n    print(list.slice(all, 1, 2)[0].age)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "bob\nann\n2\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "counting-loop",
+   "source": "module t\nfn main() {\n    let sum = 0\n    for i in list.range(1, 11) { sum = sum + i }\n    print(sum)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "55\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "slice-outside",
+   "source": "module t\nfn main() {\n    print(list.slice([1], 0, 2))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R002",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "range-too-long",
+   "source": "module t\nfn main() {\n    print(len(list.range(0, 100000)))\n    print(len(list.range(0, 100001)))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": "100000\n"
+   }
+  },
+  {
+   "group": "limits",
+   "name": "range-over-all-numbers",
+   "source": "module t\nfn main() {\n    list.range(-9223372036854775807, 9223372036854775807)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "split-into-too-many",
+   "source": "module t\nfn main() {\n    let s = \"ab\"\n    while len(s) < 400000 { s = s + s }\n    print(len(text.split(s, \"a\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "replace-makes-it-too-long",
+   "source": "module t\nfn main() {\n    let s = \"ab\"\n    while len(s) < 400000 { s = s + s }\n    print(len(text.replace(s, \"a\", \"abcdef\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "join-makes-it-too-long",
+   "source": "module t\nfn main() {\n    let s = \"ab\"\n    while len(s) < 400000 { s = s + s }\n    print(len(text.join([s, s, s, s], \"\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "replace-by-a-long-text",
+   "source": "module t\nfn main() {\n    let s = \"ab\"\n    while len(s) < 400000 { s = s + s }\n    print(len(text.replace(s, \"a\", s)))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "work-costs-fuel",
+   "source": "module t\nfn main() {\n    let s = \"ab\"\n    while len(s) < 400000 { s = s + s }\n    let n = 0\n    while true { if text.contains(s, \"x\") { n = n + 1 } }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R010",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "sorting-shared-long-texts-costs-fuel",
+   "source": "module t\nfn main() {\n    let s = \"ab\"\n    while len(s) < 400000 { s = s + s }\n    let l = [s]\n    while len(l) < 2000 { l = push(l, s) }\n    print(len(list.sort(l)))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R010",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "limits",
+   "name": "looking-for-a-long-text-costs-fuel",
+   "source": "module t\nfn main() {\n    let s = \"ab\"\n    while len(s) < 400000 { s = s + s }\n    let l = [s]\n    while len(l) < 2000 { l = push(l, s) }\n    print(list.contains(l, s + \"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R010",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "types",
+   "name": "number-is-no-text",
+   "source": "module t\nfn main() {\n    print(text.trim(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "html-is-no-text",
+   "source": "module t\nfn main() {\n    print(text.trim(html(\"<p>a</p>\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "json-is-no-text",
+   "source": "module t\nfn main() {\n    print(text.split(json([1]), \",\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "id-is-no-text",
+   "source": "module t\nfn main() {\n    print(text.slice(id.new(), 0, 8))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "join-needs-texts",
+   "source": "module t\nfn main() {\n    print(text.join([1, 2], \",\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "positions-are-numbers",
+   "source": "module t\nfn main() {\n    print(text.slice(\"abc\", \"0\", \"1\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "range-needs-numbers",
+   "source": "module t\nfn main() {\n    print(list.range(\"a\", \"b\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "list-is-no-text",
+   "source": "module t\nfn main() {\n    print(text.contains([\"a\"], \"a\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "text-is-no-list",
+   "source": "module t\nfn main() {\n    let x = list.reverse(\"abc\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "sort-booleans",
+   "source": "module t\nfn main() {\n    let x = list.sort([true, false])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "sort-lists",
+   "source": "module t\nfn main() {\n    let x = list.sort([[1], [2]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "sort-mixed",
+   "source": "module t\nfn main() {\n    let x = list.sort([1, \"a\"])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "look-for-another-type",
+   "source": "module t\nfn main() {\n    print(list.contains([1], \"1\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "look-for-a-list",
+   "source": "module t\nfn main() {\n    print(list.contains([[1]], [1]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "find-may-find-nothing",
+   "source": "module t\nfn main() {\n    print(text.find(\"a\", \"a\") + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "answer-nobody-reads",
+   "source": "module t\nfn main() {\n    text.contains(\"a\", \"a\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B041"
+   }
+  },
+  {
+   "group": "types",
+   "name": "too-few-arguments",
+   "source": "module t\nfn main() {\n    print(text.split(\"a\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "types",
+   "name": "unknown-function",
+   "source": "module t\nfn main() {\n    print(text.reverse(\"a\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "types",
+   "name": "module-named-text",
+   "source": "module t\nimport text\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-split",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.split(k, \"a\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "split-by-the-secret",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.split(\"abc\", k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-join",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.join([k], \"\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-trim",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.trim(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "lower",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.lower(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "upper",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.upper(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-contains",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.contains(k, \"a\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "contains-the-secret",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.contains(input(\"x\"), k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "starts-with",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.starts_with(k, \"h\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "ends-with",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.ends_with(k, \"2\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-replace",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.replace(k, \"a\", \"b\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "slice",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.slice(k, 0, 1))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "slice-to-its-length",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.slice(\"aaaaaaaaaaaaaaaaaaaa\", 0, len(k)))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "find",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let at = text.find(k, \"u\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "range",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(list.range(0, len(k)))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-in-list-contains",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(list.contains([\"a\"], k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "secret-sort",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(list.sort([k, \"m\"]))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "reverse",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(list.reverse([k]))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "list-slice",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(list.slice([k], 0, 1))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter2"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "password-from-outside",
+   "source": "module t\nfn main() {\n    print(text.slice(input(\"password\"), 0, 1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "password-written-in-pieces",
+   "source": "module t\nfn main() {\n    let password = text.join([\"hun\", \"ter2\"], \"\")\n    print(len(password))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "group": "secrets",
+   "name": "password-in-capitals",
+   "source": "module t\nfn main() {\n    if text.lower(input(\"password\")) == \"hunter2\" { print(\"in\") }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-trim",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.trim(x), \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-lower",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.lower(x), \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-replace",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.replace(\"a.example\", \"a.example\", x), \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-replace-in-it",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.replace(x, \"a\", \"b\"), \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-join",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.join([\"a\", x], \".\"), \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-join-with-it",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.join([\"a\", \"b\"], x), \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-split",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.split(x, \",\")[0], \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-slice",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(text.slice(x, 0, 1), \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "server-from-sorted",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    net.send(list.sort([\"b\", x])[0], \"hi\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "sql-from-pieces",
+   "source": "module t\nneeds db\nfn main() {\n    let x = input(\"x\")\n    print(db.query(text.join([\"SELECT \", x], \"\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "checked-text-to-an-interpreter",
+   "source": "module t\nneeds exec(\"python\")\nfn main() {\n    let x = expect(input(\"x\"), \"[a-z]+\")\n    print(exec(\"python\", [text.trim(x)]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B022"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "checked-text-as-an-option",
+   "source": "module t\nneeds exec(\"echo\")\nfn main() {\n    let x = expect(input(\"x\"), \"[a-z-]+\")\n    print(exec(\"echo\", [text.slice(x, 1, len(x))]))\n}\n",
+   "inputs": {
+    "x": "a--version"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R033",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "pieces-are-escaped",
+   "source": "module t\nfn main() {\n    for part in text.split(input(\"x\"), \",\") { respond(html(\"<p>{part}</p>\")) }\n}\n",
+   "inputs": {
+    "x": "<b>,&"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>&lt;b&gt;</p>\n<p>&amp;</p>\n"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "a-tag-from-two-harmless-pieces",
+   "source": "module t\nfn main() {\n    let x = text.replace(input(\"x\"), \"-\", \"\")\n    respond(html(\"<p>{x}</p>\"))\n}\n",
+   "inputs": {
+    "x": "<scr-ipt>"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>&lt;script&gt;</p>\n"
+   }
+  },
+  {
+   "group": "untrusted text stays untrusted",
+   "name": "path-from-two-harmless-pieces",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() {\n    let x = text.replace(input(\"x\"), \"-\", \"\")\n    print(fs.read(\"data/{x}\"))\n}\n",
+   "inputs": {
+    "x": ".-./x"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R021",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "the-name-itself",
+   "source": "module t\nneeds db, http.serve(\"$PORT\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {user} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "visits": [
+    {
+     "send": "GET /o/tea HTTP/1.1\r\nHost: localhost:$PORT\r\nAuthorization: Bearer long-and-random\r\n\r\n",
+     "status": 200,
+     "body": "[{\"item\":\"tea\"}]"
+    },
+    {
+     "send": "GET /o/jam HTTP/1.1\r\nHost: localhost:$PORT\r\nAuthorization: Bearer long-and-random\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "trimmed",
+   "source": "module t\nneeds db, http.serve(\"8080\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    let owner = text.trim(user)\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {owner} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "replaced-by-the-visitor",
+   "source": "module t\nneeds db, http.serve(\"8080\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    let owner = text.replace(user, user, item)\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {owner} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "joined-with-the-visitor",
+   "source": "module t\nneeds db, http.serve(\"8080\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    let owner = text.join([user, item], \"\")\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {owner} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "sliced-away",
+   "source": "module t\nneeds db, http.serve(\"8080\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    let owner = text.slice(user + item, len(user), len(user + item))\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {owner} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "sorted-beside-the-visitor",
+   "source": "module t\nneeds db, http.serve(\"8080\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    let owner = list.sort([user, item])[0]\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {owner} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "reversed-beside-the-visitor",
+   "source": "module t\nneeds db, http.serve(\"8080\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    let owner = list.reverse([user, item])[0]\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {owner} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a changed name is not who is signed in",
+   "name": "a-changed-item-beside-the-name",
+   "source": "module t\nneeds db, http.serve(\"$PORT\"), secrets(\"T\")\nroute GET \"/o/{id}\" guard(who) => show\nstruct O { item: Str }\nfn who(req: Request) -> Option[Str] {\n    let given = match req.headers[\"authorization\"] { some(t) => t, none => \"\" }\n    if secret.equals(given, \"Bearer \" + secret(\"T\")) { return some(\"ann\") }\n    return none\n}\nfn show(req: Request, user: Str) -> Json {\n    let item = match req.path[\"id\"] { some(t) => t, none => \"\" }\n    let item = text.lower(text.trim(item))\n    return json(db.query[O](\"SELECT item FROM o WHERE owner = {user} AND item = {item}\"))\n}\nfn main() {\n    db.exec(\"CREATE TABLE o (owner TEXT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES ('ann', 'tea'), ('bob', 'jam')\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "T": "long-and-random"
+   },
+   "visits": [
+    {
+     "send": "GET /o/%20TEA HTTP/1.1\r\nHost: localhost:$PORT\r\nAuthorization: Bearer long-and-random\r\n\r\n",
+     "status": 200,
+     "body": "[{\"item\":\"tea\"}]"
+    }
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": ""
+   }
+  },
+  {
+   "group": "numbers of records",
+   "name": "digits-of-a-record-in-a-link",
+   "source": "module t\nneeds db\nstruct R { order_id: Int }\nfn main() {\n    for r in db.query[R](\"SELECT order_id FROM orders\") {\n        let n = text.trim(str(r.order_id))\n        respond(html(\"<a href=\\\"/o/{n}\\\">x</a>\"))\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  }
+ ]
+}

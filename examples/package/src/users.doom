@@ -1,0 +1,21 @@
+module users
+needs db
+
+pub struct User { id: Id, name: Str }
+
+pub fn setup() {
+    db.exec("CREATE TABLE users (id TEXT PRIMARY KEY, name TEXT)")
+    add("alice")
+    add("bob")
+}
+
+// `id.new()` is random, so an id says nothing about the others.
+fn add(name: Str) {
+    let id = id.new()
+    db.exec("INSERT INTO users VALUES ({id}, {name})")
+}
+
+// The text of `name` becomes a bound parameter, whichever module it comes from.
+pub fn find(name: Str) -> List[User] {
+    return db.query[User]("SELECT id, name FROM users WHERE name = '{name}'")
+}

@@ -1,0 +1,62 @@
+// A guest book on the web, again without a line of security code. The runtime escapes what visitors
+// write, refuses forms that another site sends, and ties each person's notes to that person.
+//
+//   doom build examples/guestbook.doom
+//   DOOM_SECRET_TOKEN=... doom run examples/guestbook.doomed
+//
+// Then open http://localhost:8080/.
+module guestbook
+needs db, http.serve("8080"), secrets("TOKEN")
+
+route GET "/" public => book
+route POST "/" public => sign
+route GET "/notes/{word}" guard(signed_in) => notes
+
+struct Entry { name: Str, text: Str, site: Str }
+struct Note { text: Str }
+
+fn main() {
+    db.exec("CREATE TABLE entries (name TEXT, text TEXT, site TEXT)")
+    db.exec("CREATE TABLE notes (owner TEXT, text TEXT)")
+    db.exec("INSERT INTO notes VALUES ('ann', 'buy tea'), ('bob', 'buy jam')")
+}
+
+fn field(form: Map[Str], name: Str) -> Str {
+    return match form[name] { some(text) => text, none => "" }
+}
+
+fn book(req: Request) -> Html {
+    let entries = html("")
+    for entry in db.query[Entry]("SELECT name, text, site FROM entries") {
+        let name = entry.name
+        let text = entry.text
+        let site = entry.site
+        entries = html("{entries}<li title=\"{name}\"><a href=\"{site}\">{name}</a>: {text}</li>")
+    }
+    let form = html("<form method=\"post\" action=\"/\"><input name=\"name\" placeholder=\"Name\"> <input name=\"site\" placeholder=\"Web site\"> <input name=\"text\" placeholder=\"Message\"> <button>Sign</button></form>")
+    return html("<!DOCTYPE html><html lang=\"en\"><head><title>Guest book</title></head><body><h1>Guest book</h1><ul>{entries}</ul>{form}</body></html>")
+}
+
+fn sign(req: Request) -> Answer {
+    let name = field(req.form, "name")
+    let text = field(req.form, "text")
+    // Nothing to check here: a link such as javascript:... leads nowhere when the page is shown.
+    let site = field(req.form, "site")
+    db.exec("INSERT INTO entries VALUES ({name}, {text}, {site})")
+    // So that a reload of the page does not send the form again.
+    return redirect("/")
+}
+
+// Says who is asking, or nobody.
+fn signed_in(req: Request) -> Option[Str] {
+    let given = match req.headers["authorization"] { some(text) => text, none => "" }
+    if secret.equals(given, "Bearer " + secret("TOKEN")) { return some("ann") }
+    return none
+}
+
+// Without `owner = {user}` this does not compile: the word comes from the request, and somebody
+// else's notes could contain it.
+fn notes(req: Request, user: Str) -> Json {
+    let word = field(req.path, "word")
+    return json(db.query[Note]("SELECT text FROM notes WHERE owner = {user} AND instr(text, {word}) > 0"))
+}

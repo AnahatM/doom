@@ -1,0 +1,58 @@
+// A poll on the web: a question, a vote, and bars that show the result.
+//
+//   doom build examples/poll.doom
+//   doom run examples/poll.doomed --db poll.db
+//
+// Then open http://localhost:8080/.
+module poll
+needs db, http.serve("8080")
+
+route GET "/" public => show
+route POST "/vote" public => vote
+route GET "/result.json" public => result
+
+struct Row { choice: Str, votes: Int }
+
+fn choices() -> List[Str] { return ["Tea", "Coffee", "Water & nothing else"] }
+
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS votes (choice TEXT)")
+}
+
+fn counts() -> List[Row] {
+    let rows = []
+    let found = db.query[Row]("SELECT choice, count(*) FROM votes GROUP BY choice")
+    // Also the ones that nobody chose yet, in the order of the question.
+    for choice in choices() {
+        let votes = 0
+        for row in found {
+            if row.choice == choice { votes = row.votes }
+        }
+        rows = push(rows, Row { choice: choice, votes: votes })
+    }
+    return rows
+}
+
+fn show(req: Request) -> Html {
+    let most = 1
+    for row in counts() {
+        if row.votes > most { most = row.votes }
+    }
+    let rows = html("")
+    for row in counts() {
+        let choice = row.choice
+        let votes = row.votes
+        rows = html("{rows}<li><button name=\"choice\" value=\"{choice}\">{choice}</button> <meter value=\"{votes}\" max=\"{most}\">{votes}</meter> {votes}</li>")
+    }
+    return html("<!DOCTYPE html><html lang=\"en\"><head><title>Poll</title></head><body><h1>What do you drink at work?</h1><form method=\"post\" action=\"/vote\"><ul>{rows}</ul></form></body></html>")
+}
+
+fn vote(req: Request) -> Answer {
+    let choice = match req.form["choice"] { some(given) => given, none => "" }
+    // The page offers three buttons, but a visitor can send anything.
+    if !list.contains(choices(), choice) { return not_found(html("<p>There is no such choice.</p>")) }
+    db.exec("INSERT INTO votes VALUES ({choice})")
+    return redirect("/")
+}
+
+fn result(req: Request) -> Json { return json(counts()) }

@@ -1,0 +1,48 @@
+{
+  "name": "Doomfile",
+  "scopeName": "source.doomfile",
+  "patterns": [
+    {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.doomfile"
+    },
+    {
+      "match": "^\\s*(\\[)([A-Za-z0-9_.]+)(\\])",
+      "captures": {
+        "2": {
+          "name": "entity.name.section.doomfile"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(\"[^\"]*\"|[A-Za-z0-9_-]+)\\s*(=)",
+      "captures": {
+        "1": {
+          "name": "variable.other.key.doomfile"
+        },
+        "2": {
+          "name": "keyword.operator.assignment.doomfile"
+        }
+      }
+    },
+    {
+      "begin": "\"",
+      "end": "\"|(?=$)",
+      "name": "string.quoted.double.doomfile",
+      "patterns": [
+        {
+          "match": "\\\\.",
+          "name": "constant.character.escape.doomfile"
+        }
+      ]
+    },
+    {
+      "match": "\\b(?:true|false)\\b",
+      "name": "constant.language.boolean.doomfile"
+    },
+    {
+      "match": "\\b[0-9]+\\b",
+      "name": "constant.numeric.integer.doomfile"
+    }
+  ]
+}

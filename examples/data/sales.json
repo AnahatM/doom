@@ -1,0 +1,6 @@
+[
+  { "region": "North", "item": "tea", "cents": 1250 },
+  { "region": "South", "item": "jam", "cents": 830 },
+  { "region": "North", "item": "jam", "cents": 415 },
+  { "region": "<b>West</b>", "item": "tea", "cents": 2000 }
+]

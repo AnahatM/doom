@@ -1,0 +1,93 @@
+{
+  "name": "doom-lang",
+  "displayName": "Doom",
+  "description": "Colours, errors with their fixes while you type, completion, formatting and tests for the Doom programming language",
+  "version": "0.1.0",
+  "publisher": "anahatm",
+  "author": { "name": "Anahat Mudgal", "url": "https://github.com/AnahatM" },
+  "license": "Apache-2.0",
+  "icon": "icon.png",
+  "galleryBanner": { "color": "#0b0f0a", "theme": "dark" },
+  "homepage": "https://github.com/AnahatM/doom#readme",
+  "bugs": { "url": "https://github.com/AnahatM/doom/issues" },
+  "repository": { "type": "git", "url": "https://github.com/AnahatM/doom.git", "directory": "editors/vscode" },
+  "categories": ["Programming Languages", "Snippets", "Formatters", "Linters"],
+  "keywords": ["doom", "security", "language"],
+  "engines": { "vscode": "^1.85.0" },
+  "main": "./extension.js",
+  "files": ["LICENSE", "extension.js", "doom.js", "server.js", "language-configuration.json", "doomfile-configuration.json", "snippets.json", "syntaxes/*.json", "icon.png"],
+  "activationEvents": ["workspaceContains:**/Doomfile"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Colours and snippets work. The doom command is not started before you trust the folder.",
+      "restrictedConfigurations": ["doom.path"]
+    },
+    "virtualWorkspaces": {
+      "supported": "limited",
+      "description": "Colours and snippets work. The doom command needs files on this computer."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "doom",
+        "aliases": ["Doom"],
+        "extensions": [".doom"],
+        "configuration": "./language-configuration.json",
+        "icon": { "light": "./icon.png", "dark": "./icon.png" }
+      },
+      {
+        "id": "doomfile",
+        "aliases": ["Doomfile (TOML)"],
+        "filenames": ["Doomfile", "Deployfile"],
+        "configuration": "./doomfile-configuration.json",
+        "icon": { "light": "./icon.png", "dark": "./icon.png" }
+      }
+    ],
+    "grammars": [
+      { "language": "doom", "scopeName": "source.doom", "path": "./syntaxes/doom.tmLanguage.json" },
+      { "language": "doomfile", "scopeName": "source.doomfile", "path": "./syntaxes/doomfile.tmLanguage.json" }
+    ],
+    "snippets": [{ "language": "doom", "path": "./snippets.json" }],
+    "commands": [
+      { "command": "doom.build", "title": "Build", "category": "Doom", "icon": "$(package)" },
+      { "command": "doom.test", "title": "Run tests", "category": "Doom", "icon": "$(beaker)" },
+      { "command": "doom.explain", "title": "Explain an error code", "category": "Doom" }
+    ],
+    "menus": {
+      "commandPalette": [
+        { "command": "doom.build", "when": "isWorkspaceTrusted" },
+        { "command": "doom.test", "when": "isWorkspaceTrusted" }
+      ],
+      "editor/title": [
+        { "command": "doom.build", "when": "resourceLangId == doom && isWorkspaceTrusted && !(resourceFilename =~ /_test\\.doom$/)", "group": "navigation" },
+        { "command": "doom.test", "when": "resourceLangId == doom && isWorkspaceTrusted && resourceFilename =~ /_test\\.doom$/", "group": "navigation" }
+      ]
+    },
+    "configuration": {
+      "title": "Doom",
+      "properties": {
+        "doom.path": {
+          "type": "string",
+          "default": "doom",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `doom` command: a name that is on the `PATH`, or the whole path of the program."
+        },
+        "doom.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show errors: while you type, or when a file is saved if the `doom` command is older than 0.1.0."
+        },
+        "doom.showRepairs": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Mark the places that the compiler repaired, such as a value that it bound in a query."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[doom]": { "editor.formatOnSave": true, "editor.insertSpaces": true, "editor.tabSize": 4 }
+    }
+  }
+}

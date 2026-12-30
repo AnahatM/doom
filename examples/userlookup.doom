@@ -1,0 +1,37 @@
+// A small "web handler" written the careless way: string-built SQL,
+// raw output, a secret printed for debugging. No security code anywhere.
+// The compiler and runtime supply all of it.
+module userlookup
+needs db, secrets("API_KEY"), net("audit.example.com"), fs.read("data/")
+
+struct User { name: Str, bio: Option[Str] }
+
+fn setup() {
+    db.exec("CREATE TABLE users (name TEXT PRIMARY KEY, bio TEXT)")
+    db.exec("INSERT INTO users VALUES ('alice', 'likes <b>bold</b> claims')")
+    db.exec("INSERT INTO users VALUES ('bob', NULL)")
+    db.exec("INSERT INTO users VALUES ('carol', 'admin')")
+}
+
+fn find(name: Str) -> List[User] {
+    return db.query[User]("SELECT name, bio FROM users WHERE name = '{name}'")
+}
+
+fn main() {
+    setup()
+    let name = input("name")
+    let key = secret("API_KEY")
+    print("debug: key is {key}")
+
+    let users = find(name)
+    let count = len(users)
+    respond(html("<h1>Results for {name}</h1><p>{count} match(es)</p>"))
+    for user in users {
+        let bio = match user.bio { some(text) => text, none => "no bio" }
+        respond(html("<li>{bio}</li>"))
+    }
+
+    let page = input("page")
+    print(fs.read("data/{page}"))
+    net.send("audit.example.com", "lookup of {name}, fingerprint {count}")
+}

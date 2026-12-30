@@ -1,0 +1,37 @@
+// Tests of the notes example. Each one starts with an empty database.
+//
+//   doom test examples/notes_test.doom
+module notes_test
+import notes
+needs db
+
+struct Row { id: Id }
+
+// Ann writes a note, and this is its id.
+fn anns_note() -> Str {
+    notes.main()
+    notes.add(request("text", "Ann's idea"), "ann")
+    return str(db.query[Row]("SELECT id FROM notes WHERE owner = 'ann'")[0].id)
+}
+
+fn request(name: Str, value: Str) -> Request {
+    let fields = put(map(), name, value)
+    return Request { method: "GET", path: fields, query: map(), form: fields, headers: map(), body: "" }
+}
+
+fn test_people_see_their_own_notes() -> Bool {
+    let id = anns_note()
+    return notes.show(request("id", id), "ann") != notes.show(request("id", str(id.new())), "ann")
+}
+
+// Somebody else's note looks exactly like one that does not exist.
+fn test_nobody_sees_the_notes_of_others() -> Bool {
+    let id = anns_note()
+    return notes.show(request("id", id), "bob") == notes.show(request("id", str(id.new())), "bob")
+}
+
+fn test_text_of_a_visitor_stays_text() -> Bool {
+    notes.main()
+    notes.add(request("text", input("'); DROP TABLE notes; --")), "ann")
+    return len(db.query("SELECT text FROM notes")) == 1
+}

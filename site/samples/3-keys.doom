@@ -1,0 +1,16 @@
+//! API keys | The machine adds the key to requests for one server. The program never holds it, so it cannot leak it.
+module weather
+needs net("https://api.example.com")
+needs net.key("https://api.example.com Authorization: Bearer <WEATHER_KEY>")
+
+struct Report { city: Str, degrees: Int }
+
+fn main() {
+    let city = input("city")
+    let answer = http.get("https://api.example.com/today/{city}")
+    if answer.status == 200 {
+        let report = json.parse[Report](answer.body)
+        let degrees = report.degrees
+        print("{city}: {degrees} degrees")
+    }
+}
