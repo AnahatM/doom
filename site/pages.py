@@ -70,6 +70,8 @@ GROUPS = [
     ("project", "Project", "Take part, and see what changed.", [
         Page("contributing", "CONTRIBUTING.md", "Contributing", "How to check a change, and the rules",
              "Contribute to Doom: checks, rules and attacks", "How to help with Doom: report a way around a guarantee in private, run the checks and the fuzzer, and the rules that every change has to keep.", ("architecture", "security")),
+        Page("roadmap", "ROADMAP.md", "Roadmap", "What is being built, what comes after it, and what is not planned",
+             "Roadmap of Doom: version 0.2 and after", "What comes next in the Doom programming language: version 0.2 with enums, accounts, live pages and tools for coding agents, what follows, and what is not planned.", ("changelog", "contributing")),
         Page("changelog", "CHANGELOG.md", "Changelog", "What is new in each version",
              "Changelog of Doom", "What changed in each version of the Doom programming language: the language, the built-in functions, the tools, the web server and the editors.", ("getting-started", "language")),
     ]),

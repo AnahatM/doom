@@ -149,6 +149,11 @@ The same 20 mistakes, written in seven languages, built with default settings an
 | [Tools](docs/tools.md), [editors](docs/editors.md), [error codes](docs/errors.md) | Commands, VS Code, and every message explained |
 | [Architecture](docs/architecture.md) | How the code is built |
 
+## Roadmap
+
+Version 0.2 is in work: shorter syntax, enums, side by side requests, accounts, live pages, and more for coding agents. [ROADMAP.md](ROADMAP.md) has all
+of it, and what is not planned.
+
 ## Contributing
 
 Attacks are the most welcome contribution. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the commands. Please report a
