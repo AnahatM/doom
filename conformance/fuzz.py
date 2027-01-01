@@ -30,13 +30,17 @@ ROOT = os.path.dirname(HERE)
 def processor_seconds(process):
     """What the finished process used on all cores."""
     if os.name != "nt":
+        # The system only knows the sum of all that have ended, so each call says what was added since the last one.
         import resource
-        used = resource.getrusage(resource.RUSAGE_CHILDREN)
-        return used.ru_utime + used.ru_stime
+        used, before = resource.getrusage(resource.RUSAGE_CHILDREN), processor_seconds.before
+        processor_seconds.before = used.ru_utime + used.ru_stime
+        return processor_seconds.before - before
     import ctypes
     times = [ctypes.c_ulonglong() for _ in range(4)]
     ctypes.windll.kernel32.GetProcessTimes(ctypes.c_void_p(int(process._handle)), *map(ctypes.byref, times))
     return (times[2].value + times[3].value) / 1e7
+
+processor_seconds.before = 0.0
 
 # Other work on this computer goes first.
 QUIET = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {"preexec_fn": lambda: os.nice(10)}
