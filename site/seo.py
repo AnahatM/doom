@@ -2,7 +2,7 @@
 import json, re, subprocess
 from urllib.parse import urljoin, urlsplit
 from xml.sax.saxutils import escape
-from common import ROOT
+from common import CHANNELS, ROOT
 
 AUTHOR = {"@type": "Person", "name": "Anahat Mudgal", "url": "https://github.com/AnahatM"}
 
@@ -23,7 +23,8 @@ def trail(*steps):
 
 def home(site, repo, version, about):
     return script({"@context": "https://schema.org", "@graph": [
-        {"@type": "WebSite", "@id": site + "#site", "url": site, "name": "Doom", "description": about, "inLanguage": "en", "author": AUTHOR},
+        {"@type": "WebSite", "@id": site + "#site", "url": site, "name": "Doom", "description": about, "inLanguage": "en", "author": AUTHOR, "publisher": {"@id": site + "#doom"}},
+        {"@type": "Organization", "@id": site + "#doom", "name": "Doom", "url": site, "logo": site + "assets/logo.svg", "founder": AUTHOR, "sameAs": [address for *_, address in CHANNELS]},
         {"@type": "SoftwareSourceCode", "name": "Doom", "description": about, "url": site, "codeRepository": repo, "version": version, "image": site + "assets/social-preview.jpg",
          "programmingLanguage": "Rust", "license": "https://www.apache.org/licenses/LICENSE-2.0", "author": AUTHOR, "about": {"@type": "ComputerLanguage", "name": "Doom", "url": site}}]})
 

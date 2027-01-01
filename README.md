@@ -152,6 +152,10 @@ The same 20 mistakes, written in seven languages, built with default settings an
 Attacks are the most welcome contribution. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the commands. Please report a
 hole in private, as [SECURITY.md](SECURITY.md) says.
 
+## Follow
+
+[doom-lang.com](https://doom-lang.com/), [YouTube](https://www.youtube.com/@Doom-lang), [X](https://x.com/doom_lang), [Instagram](https://www.instagram.com/doom.lang/)
+
 ## Author
 
 [Anahat Mudgal](https://github.com/AnahatM), [anahatmudgal.com](https://anahatmudgal.com)

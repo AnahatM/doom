@@ -105,6 +105,11 @@ a, button, dt, th, td, .best b { transition: color var(--ease), background-color
 .ask code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.8125rem; line-height: 1.6; padding: 0.5rem 0; }
 .scroll { overflow-x: auto; }
 .end { padding: 2.4rem var(--edge) 3rem; font-size: 0.95rem; color: var(--quiet); background: var(--night); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 4rem; }
+.follow { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.4rem 2.2rem; margin-bottom: 1.2rem; }
+.follow a { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; color: var(--quiet); text-decoration: none; }
+.follow b { color: var(--text); }
+.follow .icon { color: var(--lime); }
+.follow a:hover b, .follow a:hover span { color: var(--lime); }
 
 @media (max-width: 52rem) {
   .bar { margin-inline: 0.6rem; padding-left: 0.8rem; }

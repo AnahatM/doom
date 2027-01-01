@@ -5,6 +5,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 OUT = os.path.join(HERE, "out")
 REPO = "https://github.com/doom-lang/doom"
+# Where Doom can be followed: icon, name of the service, name there, address.
+CHANNELS = (
+    ("github", "GitHub", "doom-lang", "https://github.com/doom-lang"),
+    ("youtube", "YouTube", "@Doom-lang", "https://www.youtube.com/@Doom-lang"),
+    ("x", "X", "@doom_lang", "https://x.com/doom_lang"),
+    ("instagram", "Instagram", "@doom.lang", "https://www.instagram.com/doom.lang/"),
+)
 RAW = REPO.replace("github.com", "raw.githubusercontent.com") + "/main"
 
 def read(path):

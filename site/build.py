@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "docs", "assets")]
 import draw, seo
-from common import OUT, RAW, REPO, ROOT, command, fill, read, write
+from common import CHANNELS, OUT, RAW, REPO, ROOT, command, fill, read, write
 from docs import Shell, documentation
 from icons import icon
 from pages import ARTICLES, BY_NAME, FIRST, LINKS, LISTED
@@ -183,7 +183,8 @@ def main():
     write("style.css", colours + read("site/base.css") + read("site/style.css"))
     write("docs.css", colours + read("site/base.css") + read("site/docs.css"))
     brand = f'<svg viewBox="0 0 476 100" width="476" height="100" aria-hidden="true">{draw.mark(0, 0, 100)}{draw.word(118, 100, 70, draw.TEXT)}</svg>'
-    footer = fill(read("site/footer.html"), repo=REPO)
+    channels = "".join(f'<a href="{address}" rel="me">{icon(sign)}<b>{service}</b> <span>{name}</span></a>' for sign, service, name, address in CHANNELS)
+    footer = fill(read("site/footer.html"), repo=REPO, channels=channels)
     version = re.search(r'^version = "([^"]+)"', read("Cargo.toml"), re.M)[1]
     times = documentation(a.address, version, Shell(a.address, brand, footer))
     home(a.address, version, brand, footer, times)
