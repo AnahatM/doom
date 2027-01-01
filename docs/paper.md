@@ -687,7 +687,7 @@ This moves the known part of the problem from the attention of the author to the
 
 ## Availability
 
-Doom is open source under the Apache 2.0 licence, at [github.com/doom-lang/doom](https://github.com/doom-lang/doom). The repository holds the specification, the guides, the examples, the conformance cases and the attack programs. The web site at [doom.anahatmudgal.com](https://doom.anahatmudgal.com/) has the compiler in it.
+Doom is open source under the Apache 2.0 licence, at [github.com/doom-lang/doom](https://github.com/doom-lang/doom). The repository holds the specification, the guides, the examples, the conformance cases and the attack programs. The web site at [doom-lang.com](https://doom-lang.com/) has the compiler in it.
 
 *Doom* is used in its old sense of a judgment. The project is not affiliated with, sponsored by or endorsed by id Software, ZeniMax Media or Microsoft. DOOM is a registered trademark of its owner for video games.
 

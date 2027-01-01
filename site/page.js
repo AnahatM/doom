@@ -3,6 +3,9 @@
 import { wire } from "./copy.js";
 import { colour, doom as coloured } from "./colour.js";
 import { touch } from "./touch.js";
+import { moved } from "./moved.js";
+
+moved();
 
 const $ = (selector) => document.querySelector(selector);
 

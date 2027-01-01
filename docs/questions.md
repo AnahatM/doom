@@ -67,5 +67,5 @@ No. It is an early preview that has not been audited. Use it to learn, to experi
 
 ## Can I try it without installing anything?
 
-Yes. The [web site](https://doom.anahatmudgal.com/#try) has the whole compiler in it. It runs in your browser, and what you write is not
+Yes. The [web site](https://doom-lang.com/#try) has the whole compiler in it. It runs in your browser, and what you write is not
 sent anywhere. To install Doom, see [Getting started](getting-started.md).

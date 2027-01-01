@@ -21,7 +21,7 @@ from docx.shared import Inches, Pt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DOCS = os.path.dirname(HERE)
-SITE = "https://doom.anahatmudgal.com/docs/"
+SITE = "https://doom-lang.com/docs/"
 WIDTH = 9360            # of the text on a page, in twentieths of a point
 LONGEST = 82            # characters of a line of code that fit on the page
 OPEN = "TODO-RELEASE"   # stands where a number is measured only for a release

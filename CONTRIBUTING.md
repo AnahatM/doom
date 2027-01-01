@@ -73,6 +73,9 @@ python3 site/publish.py             # the same with the compiler for the browser
 
 `python3 site/publish.py --push` also puts the result on the branch `site`, which the host serves.
 
+The site is at https://doom-lang.com. `site/moved.js` takes a visitor of an earlier address to the same page there, once that address
+answers. It asks for the logo first, which is why `site/_headers` lets pictures come from the site's own address.
+
 ## Rules
 
 1. The checks are the product. Do not weaken one, widen a limit, or change or delete a conformance case to get a green run. If

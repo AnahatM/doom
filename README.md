@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://doom.anahatmudgal.com/"><img src="https://img.shields.io/badge/Break_it_in_your_browser-b4ff00?style=for-the-badge" alt="Break it in your browser" /></a>
+  <a href="https://doom-lang.com/"><img src="https://img.shields.io/badge/Break_it_in_your_browser-b4ff00?style=for-the-badge" alt="Break it in your browser" /></a>
   <a href="docs/getting-started.md"><img src="https://img.shields.io/badge/Get_started-2f8034?style=for-the-badge" alt="Get started" /></a>
   <a href="docs/README.md"><img src="https://img.shields.io/badge/Documentation-1d4f27?style=for-the-badge" alt="Documentation" /></a>
   <a href="SPEC.md"><img src="https://img.shields.io/badge/Specification-04140b?style=for-the-badge" alt="Specification" /></a>

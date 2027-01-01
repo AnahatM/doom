@@ -28,7 +28,7 @@ On macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh
 ```
 
-You can also try Doom first without installing anything: [the web site](https://doom.anahatmudgal.com/) has the whole compiler in it. The commands in
+You can also try Doom first without installing anything: [the web site](https://doom-lang.com/) has the whole compiler in it. The commands in
 this guide are the same on every system. Writing and running a program takes three steps:
 
 1. Write the program in a text file whose name ends in `.doom`, such as `bill.doom`.

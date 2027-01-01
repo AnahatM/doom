@@ -4,6 +4,9 @@
 import { colour } from "./colour.js";
 import { copies, wire } from "./copy.js";
 import { touch } from "./touch.js";
+import { moved } from "./moved.js";
+
+moved();
 
 const $ = (selector) => document.querySelector(selector);
 const all = (selector) => document.querySelectorAll(selector);

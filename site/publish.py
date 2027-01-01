@@ -19,7 +19,7 @@ BRANCH = "refs/heads/site"
 IMAGE = "rust:1.94.1-bookworm@sha256:6ae102bdbf528294bc79ad6e1fae682f6f7c2a6e6621506ba959f9685b308a55"
 README = f"""# The web site, built
 
-The files of https://doom.anahatmudgal.com, made by `site/publish.py` on the branch `main` of {REPO}. Change them there. This
+The files of https://doom-lang.com, made by `site/publish.py` on the branch `main` of {REPO}. Change them there. This
 branch has no history and is replaced as a whole.
 """
 # The source is read only, and the container leaves nothing behind but the finished file.

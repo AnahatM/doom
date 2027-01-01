@@ -24,7 +24,7 @@ from icons import icon
 from pages import ARTICLES, BY_NAME, FIRST, LINKS, LISTED
 
 # Modules of scripts, for the landing page and for the documentation.
-SCRIPTS = ("page.js", "light.js", "shaders.js", "ascii.js", "blade.js", "flow.js", "touch.js", "colour.js", "relic.js", "runes.js", "copy.js", "guide.js", "search.js", "filter.js")
+SCRIPTS = ("page.js", "light.js", "shaders.js", "ascii.js", "blade.js", "flow.js", "touch.js", "colour.js", "relic.js", "runes.js", "copy.js", "guide.js", "search.js", "filter.js", "moved.js")
 
 FLAWS = dict(sql="SQL built from strings", page="A visitor's script in a page", command="A visitor's text in a shell command", path="../ in a file name",
              key="A key in the source", literal="A password in the source", log="A key written to the output", host="The visitor chooses the server",
@@ -161,7 +161,7 @@ def matrix():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--wasm", help="the compiler for the browser, from site/compiler")
-    ap.add_argument("--address", default="https://doom.anahatmudgal.com/", help="where the site will be")
+    ap.add_argument("--address", default="https://doom-lang.com/", help="where the site will be")
     a = ap.parse_args()
     guides = {f"docs/{n}" for n in os.listdir(os.path.join(ROOT, "docs")) if n.endswith(".md")}
     if left := guides - LINKS.keys(): sys.exit(f"{', '.join(sorted(left))}: not on the site yet. Add a Page to GROUPS in site/pages.py")
