@@ -1,0 +1,2178 @@
+{
+ "about": "Live pages, SPEC.md section 14.15: the one script of the runtime, its policy, and who may ask with it. $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "pages",
+   "name": "a-live-page-has-the-script-and-its-policy",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "\\r\\n\\r\\n<p>hi</p><script>[^<]",
+      "</script>$"
+     ],
+     "lacks": [
+      "unsafe-eval",
+      "script-src [^;]*unsafe",
+      "script-src [^;]*self",
+      "strict-dynamic"
+     ],
+     "absent": [
+      "Doom-Live"
+     ],
+     "headers": [
+      "X-Content-Type-Options: nosniff",
+      "Cache-Control: no-store",
+      "Referrer-Policy: same-origin",
+      "Cross-Origin-Opener-Policy: same-origin",
+      "Cross-Origin-Resource-Policy: same-origin",
+      "Content-Type: text/html; charset=utf-8"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "other-routes-stay-as-they-were",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute GET \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /plain HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "<p>hi</p>",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Length: 9"
+     ],
+     "absent": [
+      "Doom-Live",
+      "script-src"
+     ]
+    },
+    {
+     "send": "GET /none HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "body": "404 Not Found\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "a-page-with-a-time-says-it",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"90s\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "<p>hi</p><script data-every=\"90\">"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\n\r\n",
+     "status": 200,
+     "body": "<p>hi</p>",
+     "headers": [
+      "Doom-Live: GET 90",
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "the-script-gets-the-page-alone",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\n\r\n",
+     "status": 200,
+     "body": "<p>hi</p>",
+     "headers": [
+      "Doom-Live: GET",
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "script-src",
+      "connect-src"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "head-has-the-same-headers",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "HEAD / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "",
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n"
+     ]
+    },
+    {
+     "send": "HEAD / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "",
+     "headers": [
+      "Doom-Live: GET",
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "not-found-is-a-page-too",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => none_here\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn none_here(req: Request) -> Answer { return not_found(html(\"<p>no</p>\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "<p>no</p><script>"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 404,
+     "body": "<p>no</p>",
+     "headers": [
+      "Doom-Live: GET"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "a-form-and-where-it-leads",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => send\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn send(req: Request) -> Answer {\n    let name = req.form[\"name\"] ?? \"\"\n    if name == \"\" { return page(html(\"<p>Who?</p>\")) }\n    return redirect(\"/?n={name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 5\r\n\r\nname=",
+     "status": 200,
+     "body": "<p>Who?</p>",
+     "headers": [
+      "Doom-Live: POST",
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ]
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 10\r\n\r\nname=a%26b",
+     "status": 303,
+     "headers": [
+      "Location: /?n=a%26b",
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 5\r\n\r\nname=",
+     "status": 200,
+     "body": "<p>Who?</p>",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "Doom-Live",
+      "script-src"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "a-value-in-the-path",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/o/{id}\" public live => show\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn show(req: Request) -> Html {\n    let id = req.path[\"id\"] ?? \"\"\n    return html(\"<p>{id}</p>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /o/7 HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "<p>7</p>"
+    },
+    {
+     "send": "GET /o/%3Cscript%3E HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "<p>&lt;script&gt;</p><script>"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "live-and-files-in-one-route",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/f\" public upload live => take\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn take(req: Request, files: Map[Upload]) -> Html {\n    let n = len(files)\n    return html(\"{n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /f HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nDoom-Live: page\r\nContent-Type: multipart/form-data; boundary=b\r\nContent-Length: 73\r\n\r\n--b\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a\"\r\n\r\nx\r\n--b--\r\n",
+     "status": 200,
+     "body": "1",
+     "headers": [
+      "Doom-Live: POST"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "live-pages-of-a-guard",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" guard(who) shared live => mine\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn who(req: Request) -> Option[Str] { return if (req.query[\"k\"] ?? \"\") == \"1\" { some(\"ann\") } else { none } }\nfn mine(req: Request, user: Str) -> Html { return html(\"<p>{user}</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?k=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "<p>ann</p>",
+     "headers": [
+      "Doom-Live: GET"
+     ]
+    },
+    {
+     "send": "GET /?k=2 HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 403,
+     "body": "403 Forbidden\n",
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET /?k=2 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 403,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "script-src"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "live-beside-other-names",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nfn main() { if page_of() != 3 { print(\"no\") } }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn live(live: Int) -> Int { return live }\nfn page_of() -> Int { let live = live(3) return live }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "<p>hi</p>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "pages",
+   "name": "requests-of-the-script-are-on-record",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\n\r\n",
+     "status": 200
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200
+    },
+    {
+     "send": "GET /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 406
+    },
+    {
+     "send": "POST /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 412
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "http.request",
+      "method": "GET",
+      "route": "/",
+      "status": 200,
+      "live": "page"
+     },
+     {
+      "event": "http.request",
+      "method": "GET",
+      "route": "/",
+      "status": 200,
+      "live": "refresh"
+     },
+     {
+      "event": "http.request",
+      "method": "GET",
+      "route": "/",
+      "status": 200
+     },
+     {
+      "event": "http.refused",
+      "status": 406,
+      "reason": "not a live page"
+     },
+     {
+      "event": "http.refused",
+      "status": 412,
+      "reason": "not a live route"
+     }
+    ]
+   }
+  },
+  {
+   "group": "no pages",
+   "name": "file-has-neither-script-nor-mark",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"data/\"), fs.write(\"data/\")\nroute GET \"/\" public live => pick\nroute POST \"/\" public live => pick\nfn main() {\n    fs.write(\"data/a.csv\", \"<script>steal()</script>\")\n    fs.write(\"data/a.png\", \"<script>steal()</script>\")\n}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn pick(req: Request) -> Answer {\n    let q = req.query[\"q\"] ?? \"\"\n    if q == \"file\" { return file(\"data/a.csv\") }\n    if q == \"picture\" { return file(\"data/a.png\") }\n    if q == \"gone\" { return file(\"data/none.csv\") }\n    if q == \"away\" { return redirect(\"/x\") }\n    return page(html(\"<p>hi</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=file HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: text/csv; charset=utf-8"
+     ],
+     "absent": [
+      "script-src",
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET /?q=file HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: text/csv; charset=utf-8"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /?q=file HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 200,
+     "absent": [
+      "Doom-Live"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "no pages",
+   "name": "picture-has-neither-script-nor-mark",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"data/\"), fs.write(\"data/\")\nroute GET \"/\" public live => pick\nroute POST \"/\" public live => pick\nfn main() {\n    fs.write(\"data/a.csv\", \"<script>steal()</script>\")\n    fs.write(\"data/a.png\", \"<script>steal()</script>\")\n}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn pick(req: Request) -> Answer {\n    let q = req.query[\"q\"] ?? \"\"\n    if q == \"file\" { return file(\"data/a.csv\") }\n    if q == \"picture\" { return file(\"data/a.png\") }\n    if q == \"gone\" { return file(\"data/none.csv\") }\n    if q == \"away\" { return redirect(\"/x\") }\n    return page(html(\"<p>hi</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=picture HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: image/png"
+     ],
+     "absent": [
+      "script-src",
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET /?q=picture HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: image/png"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /?q=picture HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 200,
+     "absent": [
+      "Doom-Live"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "no pages",
+   "name": "gone-has-neither-script-nor-mark",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"data/\"), fs.write(\"data/\")\nroute GET \"/\" public live => pick\nroute POST \"/\" public live => pick\nfn main() {\n    fs.write(\"data/a.csv\", \"<script>steal()</script>\")\n    fs.write(\"data/a.png\", \"<script>steal()</script>\")\n}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn pick(req: Request) -> Answer {\n    let q = req.query[\"q\"] ?? \"\"\n    if q == \"file\" { return file(\"data/a.csv\") }\n    if q == \"picture\" { return file(\"data/a.png\") }\n    if q == \"gone\" { return file(\"data/none.csv\") }\n    if q == \"away\" { return redirect(\"/x\") }\n    return page(html(\"<p>hi</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=gone HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "script-src",
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET /?q=gone HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 404,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /?q=gone HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 404,
+     "absent": [
+      "Doom-Live"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "no pages",
+   "name": "away-has-neither-script-nor-mark",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"data/\"), fs.write(\"data/\")\nroute GET \"/\" public live => pick\nroute POST \"/\" public live => pick\nfn main() {\n    fs.write(\"data/a.csv\", \"<script>steal()</script>\")\n    fs.write(\"data/a.png\", \"<script>steal()</script>\")\n}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn pick(req: Request) -> Answer {\n    let q = req.query[\"q\"] ?? \"\"\n    if q == \"file\" { return file(\"data/a.csv\") }\n    if q == \"picture\" { return file(\"data/a.png\") }\n    if q == \"gone\" { return file(\"data/none.csv\") }\n    if q == \"away\" { return redirect(\"/x\") }\n    return page(html(\"<p>hi</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=away HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "script-src",
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET /?q=away HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      "Content-Type: text/plain; charset=utf-8"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /?q=away HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 303,
+     "absent": [
+      "Doom-Live"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "no pages",
+   "name": "a-doomed-request-says-nothing",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => bad\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn bad(req: Request) -> Html {\n    let l = [1]\n    let n = l[len(req.query) + 1]\n    return html(\"{n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "script-src"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-nothing",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: \r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-Page",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: Page\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-page-space",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page \r\n\r\n",
+     "status": 200
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-pages",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: pages\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-page-and-refresh",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page,refresh\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-refresh-page",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh; page\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-1",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: 1\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-true",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: true\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-GET",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: GET\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-page-tab-x",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\tx\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-script",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: <script>\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-value-dotdot",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: ../\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "the-header-twice",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nDoom-Live: page\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nDoom-Live: refresh\r\n\r\n",
+     "status": 400
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\ndoom-live: page\r\nDOOM-LIVE: page\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "the-header-in-other-letters",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDOOM-live: page\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Doom-Live: GET"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "asked-from-cross-site",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: cross-site\r\n\r\n",
+     "status": 403,
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: cross-site\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "asked-from-same-site",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-site\r\n\r\n",
+     "status": 403,
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-site\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "asked-from-none",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: none\r\n\r\n",
+     "status": 403,
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: none\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "asked-from-same-origin-in-capitals",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: SAME-ORIGIN\r\n\r\n",
+     "status": 403,
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: SAME-ORIGIN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "asked-from-nowhere",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: \r\n\r\n",
+     "status": 403,
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: \r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "a-forged-form-with-the-header",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nOrigin: https://evil.example\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 303
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "1"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "no-permission-for-other-sites",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "OPTIONS / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: https://evil.example\r\nAccess-Control-Request-Method: GET\r\nAccess-Control-Request-Headers: doom-live\r\n\r\n",
+     "status": 405,
+     "absent": [
+      "Access-Control"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nOrigin: https://evil.example\r\n\r\n",
+     "status": 200,
+     "absent": [
+      "Access-Control"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "another-host-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: evil.example\r\nDoom-Live: page\r\n\r\n",
+     "status": 421
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "a-refresh-changes-nothing",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /live HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 400
+    },
+    {
+     "send": "POST /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 400
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "a-route-that-is-not-live-is-not-run",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct N { n: Int }\nroute GET \"/\" public live => home\nroute POST \"/live\" public live => add\nroute POST \"/plain\" public => add\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (0)\")\n}\nfn home(req: Request) -> Html {\n    let n = db.query[N](\"SELECT n FROM t\")[0].n\n    return html(\"{n}\")\n}\nfn add(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n + 1\")\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 412,
+     "body": "412 Precondition Failed\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    },
+    {
+     "send": "POST /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 303
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "body": "1"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "a-page-that-is-not-live-is-not-given",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => home\nroute POST \"/\" public live => home\nroute GET \"/plain\" public => home\nroute POST \"/plain\" public => home\nroute DELETE \"/plain\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 406,
+     "body": "406 Not Acceptable\n",
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "DELETE /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\n\r\n",
+     "status": 412
+    },
+    {
+     "send": "GET /none HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 404
+    },
+    {
+     "send": "PUT / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\n\r\n",
+     "status": 405
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "the-program-does-not-see-who-asks",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => tell\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn tell(req: Request) -> Html {\n    let names = [name for name in keys(req.headers) if text.contains(name, \"live\") || name == \"x-other\"]\n    let all = text.join(names, \",\")\n    return html(\"[{all}]\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nX-Other: 1\r\n\r\n",
+     "status": 200,
+     "body": "[x-other]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "who asks",
+   "name": "a-field-named-like-the-header",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => tell\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn tell(req: Request) -> Html {\n    let q = req.query[\"Doom-Live\"] ?? \"-\"\n    return html(\"<p>{q}</p>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?Doom-Live=page HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "<p>page</p><script>"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors write",
+   "name": "a-second-script",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => echo\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn echo(req: Request) -> Html {\n    let q = req.query[\"q\"] ?? \"\"\n    return html(\"<p id=\\\"{q}\\\" title=\\\"{q}\\\">{q}</p><a href=\\\"{q}\\\">x</a>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=%3C/p%3E%3Cscript%3Esteal()%3C/script%3E HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "<p id=\\\"&lt;/p&gt;&lt;script&gt;"
+     ],
+     "lacks": [
+      "<script>steal"
+     ]
+    },
+    {
+     "send": "GET /?q=%3C/p%3E%3Cscript%3Esteal()%3C/script%3E HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "<p id=\\\"&lt;/p&gt;&lt;script&gt;"
+     ],
+     "lacks": [
+      "<script>steal",
+      "<script"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors write",
+   "name": "the-end-of-the-script",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => echo\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn echo(req: Request) -> Html {\n    let q = req.query[\"q\"] ?? \"\"\n    return html(\"<p id=\\\"{q}\\\" title=\\\"{q}\\\">{q}</p><a href=\\\"{q}\\\">x</a>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=%3C/script%3E%3Cimg%20src=x%3E HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "&lt;/script&gt;"
+     ],
+     "lacks": [
+      "<img"
+     ]
+    },
+    {
+     "send": "GET /?q=%3C/script%3E%3Cimg%20src=x%3E HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "&lt;/script&gt;"
+     ],
+     "lacks": [
+      "<img",
+      "<script"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors write",
+   "name": "a-time-of-its-own",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => echo\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn echo(req: Request) -> Html {\n    let q = req.query[\"q\"] ?? \"\"\n    return html(\"<p id=\\\"{q}\\\" title=\\\"{q}\\\">{q}</p><a href=\\\"{q}\\\">x</a>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=%22%3E%3Cscript%20data-every=1%3E HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "&quot;&gt;"
+     ],
+     "lacks": [
+      "<script data-every"
+     ]
+    },
+    {
+     "send": "GET /?q=%22%3E%3Cscript%20data-every=1%3E HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "&quot;&gt;"
+     ],
+     "lacks": [
+      "<script data-every",
+      "<script"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors write",
+   "name": "an-address-that-runs",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => echo\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn echo(req: Request) -> Html {\n    let q = req.query[\"q\"] ?? \"\"\n    return html(\"<p id=\\\"{q}\\\" title=\\\"{q}\\\">{q}</p><a href=\\\"{q}\\\">x</a>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=javascript:steal() HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "href=\"about:invalid\""
+     ],
+     "lacks": [
+      "href=\"javascript"
+     ]
+    },
+    {
+     "send": "GET /?q=javascript:steal() HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "href=\"about:invalid\""
+     ],
+     "lacks": [
+      "href=\"javascript",
+      "<script"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors write",
+   "name": "an-id-of-the-page",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => echo\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn echo(req: Request) -> Html {\n    let q = req.query[\"q\"] ?? \"\"\n    return html(\"<p id=\\\"{q}\\\" title=\\\"{q}\\\">{q}</p><a href=\\\"{q}\\\">x</a>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=live-failed HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n",
+      "id=\"live-failed\""
+     ],
+     "lacks": [
+      "x^"
+     ]
+    },
+    {
+     "send": "GET /?q=live-failed HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "id=\"live-failed\""
+     ],
+     "lacks": [
+      "x^",
+      "<script"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors write",
+   "name": "a-new-header",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => go\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn go(req: Request) -> Answer {\n    let q = req.query[\"q\"] ?? \"\"\n    return redirect(\"/?q={q}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=a%0D%0ADoom-Live:%20GET HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /?q=a%0D%0ADoom-Live%3A%20GET"
+     ],
+     "absent": [
+      "\r\nDoom-Live"
+     ]
+    },
+    {
+     "send": "GET /?q=a%5C%5Cevil HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 303,
+     "absent": [
+      "Doom-Live"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what visitors write",
+   "name": "a-script-of-the-program-has-no-digest",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => own\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn own(req: Request) -> Html { return html(\"<script>alert(1)</script><p onclick=\\\"alert(2)\\\">x</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "\\r\\nContent-Security-Policy: default-src 'none'; script-src 'sha256-[A-Za-z0-9+/]{43}='; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\\r\\n"
+     ],
+     "lacks": [
+      "script-src [^;]*sha256-[^;]*sha256-",
+      "unsafe-hashes"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "without-a-session-to-the-log-in",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /mine?a=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /login?next=%2Fmine%3Fa%3D1"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 303,
+     "headers": [
+      "Location: /login"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "ann 0",
+     "headers": [
+      "Doom-Live: GET 10"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "the-log-in-page-is-never-live",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /login HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+     ],
+     "absent": [
+      "script-src"
+     ],
+     "lacks": [
+      "<script"
+     ]
+    },
+    {
+     "send": "GET /login HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 406
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 412,
+     "absent": [
+      "Set-Cookie"
+     ]
+    },
+    {
+     "send": "POST /logout HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 412
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "the-script-cannot-sign-out-but-a-form-does",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /logout HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 412
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200
+    },
+    {
+     "send": "POST /logout HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 303
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "a-refresh-does-not-keep-the-session-open",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "args": [
+    "--session-idle=4"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "after": 2
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "after": 1
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303,
+     "after": 2
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "a-click-does-keep-it-open",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "args": [
+    "--session-idle=4"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "after": 2
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "after": 2
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "after": 2
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "a-refresh-after-the-session-says-nothing",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=0123456789abcdef\r\n\r\n",
+     "status": 303,
+     "body": "303 See Other\n",
+     "absent": [
+      "Doom-Live"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "a-form-behind-the-log-in-from-elsewhere",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\nSec-Fetch-Site: cross-site\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 403
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "ann 0"
+    },
+    {
+     "send": "POST /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 303
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "ann 1"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "a-live-page-leads-to-the-question-for-the-password-and-back",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nlogin \"/login\" accounts => frame\nroute GET \"/\" login live \"10s\" => home\nroute GET \"/admin\" login fresh \"10s\" live \"10s\" => home\nroute POST \"/delete\" login fresh \"10s\" live => delete\nroute POST \"/old\" login fresh \"10s\" => delete\nfn main() { account.create(\"ann\", input(\"ann\")) }\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"<p>hello {user}</p>\") }\nfn delete(req: Request, user: Str) -> Answer {\n    account.remove(user)\n    return redirect(\"/\")\n}\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /admin HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Doom-Live: GET 10"
+     ]
+    },
+    {
+     "send": "POST /delete HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\nReferer: http://localhost:$PORT/?a=1\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\n",
+     "after": 10.5,
+     "status": 303,
+     "headers": [
+      "Location: /login/again?next=%2F%3Fa%3D1"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET /login/again?next=%2F%3Fa%3D1 HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 406
+    },
+    {
+     "send": "GET /login/again?next=%2F%3Fa%3D1 HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "name=\"next\" value=\"/\\?a=1\""
+     ],
+     "lacks": [
+      "<script",
+      "script-src"
+     ]
+    },
+    {
+     "send": "GET /admin HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /login/again?next=%2Fadmin"
+     ],
+     "absent": [
+      "Doom-Live"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Doom-Live: GET 10"
+     ]
+    },
+    {
+     "send": "POST /login/again HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\npassword=correct+horse+battery&next=%2F",
+     "status": 412
+    },
+    {
+     "send": "POST /old HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\n",
+     "status": 412
+    },
+    {
+     "send": "POST /delete HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\nReferer: https://evil.example/\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /login/again"
+     ]
+    },
+    {
+     "send": "POST /login/again HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\npassword=correct+horse+battery&next=%2F%3Fa%3D1",
+     "status": 303,
+     "headers": [
+      "Location: /?a=1"
+     ],
+     "keep": {
+      "NEW": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /admin HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$NEW\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Doom-Live: GET 10"
+     ]
+    },
+    {
+     "send": "POST /delete HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$NEW\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$NEW\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /login?next=%2F"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "the-page-says-whether-somebody-else-is-signed-in",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login live \"10s\" => mine\nroute POST \"/mine\" login live => add\nroute GET \"/plain\" login => mine\nroute GET \"/all\" public live => all\nstruct Account { hash: Str }\nstruct N { n: Int }\nfn main() {\n    let hash = password.hash(input(\"ann\"))\n    db.exec(\"CREATE TABLE accounts (name TEXT, hash TEXT)\")\n    db.exec(\"INSERT INTO accounts VALUES ('ann', {hash})\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = db.query[N](\"SELECT count(*) FROM t WHERE name = {user}\")[0].n\n    return html(\"{user} {n}\")\n}\nfn add(req: Request, user: Str) -> Answer {\n    db.exec(\"INSERT INTO t VALUES ({user})\")\n    return redirect(\"/mine\")\n}\nfn all(req: Request) -> Html { return html(\"<p>for all</p>\") }\n",
+   "inputs": {
+    "ann": "correct horse battery"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "lacks": [
+      "data-session=\""
+     ]
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 200,
+     "lacks": [
+      "Doom-Session"
+     ]
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "<script data-session=\"[0-9a-f]{8}\">"
+     ],
+     "lacks": [
+      "Doom-Session:"
+     ]
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "<script data-every=\"10\" data-session=\"[0-9a-f]{8}\">"
+     ]
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "Doom-Session: [0-9a-f]{8}\r\n"
+     ],
+     "same": "first"
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "same": "first"
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: refresh\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "matches": [
+      "Doom-Session: [0-9a-f]{8}\r\n"
+     ]
+    },
+    {
+     "send": "GET /plain HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "lacks": [
+      "ession: ",
+      "data-session=\""
+     ]
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=0000000000000000000000000000000000000000000000000000000000000000\r\n\r\n",
+     "status": 200,
+     "lacks": [
+      "Doom-Session"
+     ]
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=0000000000000000000000000000000000000000000000000000000000000000\r\n\r\n",
+     "status": 200,
+     "lacks": [
+      "data-session=\""
+     ]
+    },
+    {
+     "send": "POST /logout HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Length: 0\r\n\r\n",
+     "status": 303
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "lacks": [
+      "Doom-Session"
+     ]
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "lacks": [
+      "data-session=\""
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "rules that stay",
+   "name": "a-live-get-still-changes-nothing",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public live => bad\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn bad(req: Request) -> Html {\n    db.exec(\"DELETE FROM t\")\n    return html(\"x\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B012"
+   }
+  },
+  {
+   "group": "rules that stay",
+   "name": "a-live-page-still-says-whose-data",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/o/{id}\" login live => show\nstruct O { t: Str }\nfn main() {}\nfn account(name: Str) -> Option[Str] { return none }\nfn sign_in(form: Html) -> Html { return form }\nfn show(req: Request, user: Str) -> Html {\n    let id = req.path[\"id\"] ?? \"\"\n    for o in db.query[O](\"SELECT t FROM o WHERE id = {id}\") { return html(\"{o.t}\") }\n    return html(\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "rules that stay",
+   "name": "a-secret-does-not-reach-the-script",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => bad\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn bad(req: Request) -> Html {\n    let names = keys(req.query)\n    let word = req.query[names[0]] ?? \"\"\n    return html(\"{word}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?password=geheim HTTP/1.1\r\nHost: localhost:$PORT\r\nDoom-Live: page\r\n\r\n",
+     "status": 500,
+     "lacks": [
+      "geheim"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "live-with-put",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/a\" public live => home\nroute PUT \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "live-with-patch",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/a\" public live => home\nroute PATCH \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "live-with-delete",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/a\" public live => home\nroute DELETE \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-form-that-asks-for-itself",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/a\" public live => home\nroute POST \"/\" public live \"10s\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-form-without-a-page",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-live-form-beside-a-page-that-is-not",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nroute POST \"/\" public live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "nine-seconds",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"9s\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "two-days",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"2d\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-time-without-a-unit",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"10\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-time-that-is-empty",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-time-below-zero",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"-10s\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-time-with-a-fraction",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"1.5m\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-time-as-a-number",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live 10 => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-time-from-a-value",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"{x}s\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "live-before-who-may-ask",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" live public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "live-before-upload",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/a\" public live => home\nroute POST \"/\" public live upload => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "live-twice",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live live => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-script-of-its-own",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live \"app.js\" => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "json-is-no-page",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public live => data\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn data(req: Request) -> Json { return json(\"x\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "json-from-a-live-page",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nstruct New { name: Str }\nroute GET \"/\" public live => home\nroute POST \"/\" public json live => add\nfn main() {}\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn add(req: Request, new: New) -> Html { return html(\"{new.name}\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "live-before-fresh",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nlogin \"/login\" accounts => frame\nroute GET \"/\" login live fresh \"5m\" => home\nfn main() { account.create(\"ann\", input(\"ann\")) }\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"<p>hello {user}</p>\") }\nfn delete(req: Request, user: Str) -> Answer {\n    account.remove(user)\n    return redirect(\"/\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  }
+ ]
+}

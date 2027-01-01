@@ -4,6 +4,33 @@
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
+use std::time::{Duration, Instant};
+
+/// Waits for something that has to come. The limit is only there so that a test that failed ends.
+#[track_caller]
+pub fn until(what: &str, done: impl Fn() -> bool) {
+    let begun = Instant::now();
+    while !done() {
+        assert!(begun.elapsed() < Duration::from_secs(120), "{what}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Does something that takes less time than `most`. A busy computer can be late once, so it gets some tries. What is
+/// slow by itself is late each time.
+#[track_caller]
+pub fn within<T>(most: Duration, mut work: impl FnMut() -> T) -> T {
+    let mut took = Vec::new();
+    loop {
+        let begun = Instant::now();
+        let done = work();
+        took.push(begun.elapsed());
+        if took.last().is_some_and(|t| *t < most) {
+            return done;
+        }
+        assert!(took.len() < 8, "never within {most:?}: {took:?}");
+    }
+}
 
 pub struct Bench {
     pub dir: PathBuf,
@@ -34,12 +61,21 @@ impl Bench {
 
     /// Runs `doom` in a directory below this one.
     pub fn doom_in(&self, dir: &str, args: &[&str]) -> Ran {
+        self.run_in(dir, args, &[])
+    }
+
+    /// Runs `doom` with more variables in its environment.
+    pub fn doom_with(&self, args: &[&str], env: &[(&str, &str)]) -> Ran {
+        self.run_in(".", args, env)
+    }
+
+    fn run_in(&self, dir: &str, args: &[&str], env: &[(&str, &str)]) -> Ran {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_doom"));
         for (k, _) in std::env::vars_os().filter(|(k, _)| k.to_string_lossy().starts_with("DOOM_")) {
             cmd.env_remove(k);
         }
-        let out =
-            cmd.args(args).current_dir(self.dir.join(dir)).envs(self.env.iter().cloned()).output().unwrap();
+        cmd.envs(self.env.iter().cloned()).envs(env.iter().copied());
+        let out = cmd.args(args).current_dir(self.dir.join(dir)).output().unwrap();
         Ran {
             exit: out.status.code().unwrap_or(-1),
             stdout: String::from_utf8(out.stdout).unwrap(),
@@ -87,3 +123,5 @@ impl Ran {
         assert!(!self.stderr.contains("panicked"), "{:.400}", self.stderr);
     }
 }
+
+pub mod server;

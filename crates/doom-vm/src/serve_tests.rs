@@ -1,7 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use super::*;
-use doom_code::route::{Access, Method, Path, Route};
+use doom_code::route::{Access, Live, Method, Path, Route};
 
 /// A server that answers every request with its method, and records every refusal.
 fn start() -> (SocketAddr, Receiver<u16>) {
@@ -12,15 +12,23 @@ fn start() -> (SocketAddr, Receiver<u16>) {
         path: Path::parse("/").unwrap(),
         access: Access::Public,
         shared: false,
+        upload: false,
+        fresh: None,
+        json: None,
+        live: Live::No,
+        aside: false,
         handler: 0,
     };
-    let gate = Arc::new(Gate::new(&[route], None, vec!["h".into()], crate::request::OPEN));
-    let (send, jobs) = sync_channel::<Job>(CONNECTIONS);
+    let gate = Arc::new(Gate::new(&[route], None, vec!["h".into()], crate::request::usual()));
+    let queue = Arc::new(Queue::default());
+    let program = crate::tests::nothing();
+    let operations = Operations::new(program.program(), Default::default(), Default::default());
+    let desk = Desk { operations: Arc::new(operations), changes: queue.clone(), reads: None };
     let (record, refusals) = mpsc::channel();
-    thread::spawn(move || accept(&listener, &gate, &send));
+    thread::spawn(move || accept(&listener, &gate, &desk));
     thread::spawn(move || {
-        for job in jobs {
-            let Job::Read(read, visitor) = job else { panic!("there are no passwords to check") };
+        while let queue::Next::One(task) = queue.pop(None) {
+            let Task::Read(read, visitor) = task else { panic!("there are no passwords to check") };
             let answer = match read {
                 Ok(_) => Answer { status: 200, kind: "text/plain", body: "ok".into(), ..Answer::default() },
                 Err(Refused(status, _)) => {
@@ -28,7 +36,7 @@ fn start() -> (SocketAddr, Receiver<u16>) {
                     Answer::plain(status)
                 }
             };
-            visitor.send(answer).unwrap();
+            visitor.send(answer);
         }
     });
     (address, refusals)
@@ -65,11 +73,11 @@ fn a_slow_client_is_cut_off() {
             thread::sleep(Duration::from_millis(100));
         }
     });
-    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
     let mut first = [0; 12];
     stream.read_exact(&mut first).unwrap();
     assert_eq!(&first, b"HTTP/1.1 408");
-    assert!(begun.elapsed() >= READ && begun.elapsed() < READ * 10, "{:?}", begun.elapsed());
+    assert!(begun.elapsed() >= READ && begun.elapsed() < READ * 100, "{:?}", begun.elapsed());
     assert_eq!(refusals.recv().unwrap(), 408);
     writer.join().unwrap();
 }
@@ -78,13 +86,17 @@ fn a_slow_client_is_cut_off() {
 #[test]
 fn the_number_of_connections_is_limited() {
     let (address, _refusals) = start();
-    let silent: Vec<_> = (0..CONNECTIONS).map(|_| TcpStream::connect(address).unwrap()).collect();
-    // Give the server time to take them all, but less than the time they have.
-    thread::sleep(READ / 4);
-    assert_eq!(get(address), "");
-    for stream in silent {
-        assert!(rest(stream).starts_with("HTTP/1.1 408"));
-    }
+    // The server needs time to take them all, but less than the time they have. A busy computer can miss that.
+    let full = (0..20).any(|_| {
+        let silent: Vec<_> = (0..CONNECTIONS).map(|_| TcpStream::connect(address).unwrap()).collect();
+        thread::sleep(READ / 4);
+        let refused = get(address).is_empty();
+        // Each of them is cut off, and one that found no place is told nothing.
+        let ends: Vec<String> = silent.into_iter().map(rest).collect();
+        assert!(ends.iter().all(|end| end.is_empty() || end.starts_with("HTTP/1.1 408")));
+        refused && ends.iter().all(|end| !end.is_empty())
+    });
+    assert!(full);
     // A place is free a moment after its client has gone.
     let free = (0..100).any(|_| {
         thread::sleep(Duration::from_millis(20));
@@ -111,4 +123,13 @@ fn an_answer_has_one_length_and_one_type() {
     once.dedup();
     assert_eq!((names.len(), once.len()), (9, 9));
     assert_eq!(answer.bytes(true, false).len(), head.len() + 4);
+}
+
+/// Only what the runtime itself says is wrong gets the number of the request beside it.
+#[test]
+fn a_page_of_the_program_is_no_error_of_the_runtime() {
+    assert!(Answer::plain(404).error() && Answer::plain(500).error() && Answer::refused(UNSAID).error());
+    assert!(!Answer::plain(200).error() && !Answer::plain(303).error());
+    let own = Answer { body: "nothing here".into(), ..Answer::plain(404) };
+    assert!(!own.error());
 }

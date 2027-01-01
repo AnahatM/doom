@@ -15,9 +15,9 @@ struct Row { choice: Str, votes: Int }
 
 fn choices() -> List[Str] { return ["Tea", "Coffee", "Water & nothing else"] }
 
-fn main() {
-    db.exec("CREATE TABLE IF NOT EXISTS votes (choice TEXT)")
-}
+migrate "001 votes" { db.exec("CREATE TABLE votes (choice TEXT NOT NULL)") }
+
+fn main() {}
 
 fn counts() -> List[Row] {
     let rows = []
@@ -38,17 +38,30 @@ fn show(req: Request) -> Html {
     for row in counts() {
         if row.votes > most { most = row.votes }
     }
-    let rows = html("")
-    for row in counts() {
-        let choice = row.choice
-        let votes = row.votes
-        rows = html("{rows}<li><button name=\"choice\" value=\"{choice}\">{choice}</button> <meter value=\"{votes}\" max=\"{most}\">{votes}</meter> {votes}</li>")
-    }
-    return html("<!DOCTYPE html><html lang=\"en\"><head><title>Poll</title></head><body><h1>What do you drink at work?</h1><form method=\"post\" action=\"/vote\"><ul>{rows}</ul></form></body></html>")
+    let rows = [bar(row, most) for row in counts()]
+    return html("""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head><title>Poll</title></head>
+        <body>
+        <h1>What do you drink at work?</h1>
+        <form method="post" action="/vote"><ul>{rows}</ul></form>
+        </body>
+        </html>
+        """)
+}
+
+fn bar(row: Row, most: Int) -> Html {
+    return html("""
+        <li>
+            <button name="choice" value="{row.choice}">{row.choice}</button>
+            <meter value="{row.votes}" max="{most}">{row.votes}</meter> {row.votes}
+        </li>
+        """)
 }
 
 fn vote(req: Request) -> Answer {
-    let choice = match req.form["choice"] { some(given) => given, none => "" }
+    let choice = req.form["choice"] ?? ""
     // The page offers three buttons, but a visitor can send anything.
     if !list.contains(choices(), choice) { return not_found(html("<p>There is no such choice.</p>")) }
     db.exec("INSERT INTO votes VALUES ({choice})")

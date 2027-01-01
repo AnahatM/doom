@@ -1,0 +1,43 @@
+// A list of guests for a room with twenty places.
+module main
+needs db, http.serve("18090")
+
+route GET "/" public => home
+route POST "/" public => join
+
+struct Guest { name: Str, guests: Int }
+
+const PLACES = 20
+
+pub fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS guests (id TEXT PRIMARY KEY, name TEXT, guests INTEGER)")
+}
+
+fn all() -> List[Guest] { return db.query[Guest]("SELECT name, guests FROM guests ORDER BY name") }
+
+fn taken() -> Int { return list.sum([guest.guests for guest in all()]) }
+
+pub fn home(req: Request) -> Html {
+    let sum = taken()
+    let items = [html("<li>{guest.name} ({guest.guests})</li>") for guest in all()]
+    return html("""
+        <h1>Party</h1>
+        <p>{sum} of {PLACES} places taken</p>
+        <ul>{items}</ul>
+        <form method="post" action="/">
+            <input name="name" aria-label="Name">
+            <input name="guests" aria-label="People">
+            <button>I come</button>
+        </form>
+        """)
+}
+
+pub fn join(req: Request) -> Answer {
+    let name = text.trim(req.form["name"] ?? "")
+    let guests = text.decimal(text.trim(req.form["guests"] ?? ""), 0) ?? 0
+    if name != "" && len(name) <= 40 && guests >= 1 && guests <= 5 && taken() + guests <= PLACES {
+        let id = id.new()
+        db.exec("INSERT INTO guests (id, name, guests) VALUES ({id}, {name}, {guests})")
+    }
+    return redirect("/")
+}

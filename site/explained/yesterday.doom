@@ -1,0 +1,15 @@
+module shop
+needs db, http.serve("8080")
+
+login "/login" accounts => frame
+route GET "/orders" login => orders
+
+struct Order { id: Id, item: Str }
+
+fn frame(title: Str, form: Html) -> Html { return html("<h1>{title}</h1>{form}") }
+
+fn orders(req: Request, user: Str) -> Json {
+    return json(db.query[Order]("SELECT id, item FROM orders WHERE owner = {user}"))
+}
+
+fn main() { db.exec("CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, owner TEXT, item TEXT)") }

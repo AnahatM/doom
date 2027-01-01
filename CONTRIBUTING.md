@@ -26,6 +26,38 @@ For a change in the judge or the runtime, attack it as well. This takes one hour
 python3 conformance/fuzz.py --hours 1
 ```
 
+A new check needs a test that fails without it. This takes away each check of the judge, the runtime and the rules about labels in a copy, one by one,
+and lists those that no test missed. It runs in a container without a network, because a program without a check does what it should forbid. For all of
+them it needs hours, and goes on where it was stopped. `--checks 7,8` takes some of the list that `--show` prints, and its first lines say how to start it:
+
+```
+python3 conformance/weaken.py --show
+python3 conformance/weaken.py --work /work --alone      # in the container
+```
+
+For a change in the prover (`crates/doom-check/src/prove*.rs`, `linear.rs`), run more of the random programs that look for something that
+is called proved and goes wrong. `cargo test` does 600 of them:
+
+```
+DOOM_PROVE_ROUNDS=200000 DOOM_PROVE_SEED=1000000 cargo test --release -p doom-check nothing_that_is_proved
+```
+
+New cases change numbers in the README and the guides. `python3 docs/numbers.py` counts them and writes them where they stand, and `--list` shows every place.
+
+The paper and the beginner's guide are also PDFs, which `python docs/print/print.py` makes from their Markdown with LibreOffice. `--out FOLDER` adds the
+Word files and a picture of each page: look at them. For a release, once the version stands in `Cargo.toml`:
+
+```
+cargo build --release
+python conformance/fuzz.py --hours 24 > fuzz.log
+DOOM_PROVE_ROUNDS=1000000 cargo test --release -p doom-check nothing_that_is_proved
+python docs/compare/measure.py                                      # about an hour. The less others run, the better
+python docs/numbers.py --fuzz fuzz.log --proved 1000000             # writes all numbers, and names those that are missing
+python docs/compare/flaws.py > docs/compare/results-flaws.txt         # the 20 flaws, on Windows
+python docs/assets/draw.py && python docs/print/figure.py            # the pictures of both
+python docs/print/print.py --release --out FOLDER                   # refuses a paper with an open number
+```
+
 ## The web site
 
 `site/pages.py` lists every page of the documentation. A new guide is one more `Page` there, and the menu, the search and the map

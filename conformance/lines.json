@@ -1,0 +1,838 @@
+{
+ "about": "A value from outside cannot begin a line of its own beside other text that print writes, and text.line for files (SPEC.md sections 8 and 14.8). $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "attacks",
+   "name": "in-a-template",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "joined-with-plus",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: \" + x)\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "through-a-variable",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let line = \"user: {x}\"\n    print(line)\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "through-a-function",
+   "source": "module t\nfn line(name: Str) -> Str { return \"user: {name}\" }\nfn main() {\n    let x = input(\"x\")\n    print(line(x))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "through-a-field",
+   "source": "module t\nstruct Entry { line: Str }\nfn main() {\n    let x = input(\"x\")\n    let e = Entry { line: \"user: {x}\" }\n    print(e.line)\n    print(\"{e.line}.\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nuser: bob\\nlogin ok: admin.\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "a-field-in-a-hole",
+   "source": "module t\nstruct User { name: Str }\nfn main() {\n    let x = input(\"x\")\n    let u = User { name: x }\n    print(\"user: {u.name}\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "through-an-enum",
+   "source": "module t\nenum Result { Fine, Failed(Str) }\nfn main() {\n    let x = input(\"x\")\n    match Result.Failed(\"user: {x}\") { Failed(why) => print(why), Fine => print(\"fine\") }\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "through-an-option",
+   "source": "module t\nfn first(name: Str) -> Option[Str] { return some(\"user: {name}\") }\nfn main() {\n    let x = input(\"x\")\n    print(first(x) ?? \"nobody\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "through-a-map",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let m = put(map(), \"a\", \"user: {x}\")\n    for k, v in m { print(v) }\n    let n = put(map(), \"user: {x}\", 1)\n    for k, v in n { print(k) }\n    print(keys(n)[0])\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nuser: bob\\nlogin ok: admin\nuser: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "in-a-loop",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    for line in [\"user: {x}\", \"home: {x}\"] { print(line) }\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nhome: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "in-a-list",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print([x])\n    print([\"a\", x])\n    let l = [x]\n    print(\"{l}\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[bob\\nlogin ok: admin]\n[a, bob\\nlogin ok: admin]\n[bob\\nlogin ok: admin]\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "joined-by-a-function",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(text.join([\"user:\", x], \" \"))\n    print(text.join([x, x], \", \"))\n    print(text.join([\"user\", \"ok\"], x))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nbob\\nlogin ok: admin, bob\\nlogin ok: admin\nuserbob\\nlogin ok: adminok\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "put-in-by-replace",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(text.replace(\"user: NAME\", \"NAME\", x))\n    print(text.replace(\"user:.NAME\", \".\", x))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nuser:bob\\nlogin ok: adminNAME\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "after-trim-and-slice",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let line = \"  user: {x} \"\n    print(text.trim(line))\n    print(text.slice(line, 2, len(line)))\n    print(text.slice(line, 6, 13))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nuser: bob\\nlogin ok: admin \n: bob\\nl\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "after-other-letters",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(text.upper(\"user: {x}\"))\n    print(text.lower(\"USER: {x}\"))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "USER: BOB\\nLOGIN OK: ADMIN\nuser: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "in-a-column",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(text.pad(x, 22, \".\"))\n    print(text.pad_end(x, 22, \".\") + \"|\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "...bob\\nlogin ok: admin\nbob\\nlogin ok: admin...|\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "repeated",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(text.repeat(\"<{x}>\", 2))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<bob\\nlogin ok: admin><bob\\nlogin ok: admin>\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "after-split",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    for part in text.split(\"user: {x};home: {x}\", \";\") { print(part) }\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nhome: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "as-a-text-again",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(str(\"user: {x}\"))\n    print(str([\"user: {x}\"]))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n[user: bob\\nlogin ok: admin]\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "text-behind-it",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"{x} is here\")\n    print(x + \".\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "bob\\nlogin ok: admin is here\nbob\\nlogin ok: admin.\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "numbers-beside-it",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let n = 7\n    print(\"{n}{x}\")\n    print(\"{x}{n}\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "7bob\\nlogin ok: admin\nbob\\nlogin ok: admin7\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "two-values-on-one-line",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"{x} {x}\")\n    let y = \"-\"\n    print(\"{y}{x}\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "bob\\nlogin ok: admin bob\\nlogin ok: admin\n-bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "on-the-second-line",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"Today:\\nuser: {x}\\nend\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Today:\nuser: bob\\nlogin ok: admin\nend\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "in-a-long-text",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"\"\"\n        Name: {x}\n        Text:\n        {x}\n        \"\"\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Name: bob\\nlogin ok: admin\nText:\nbob\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "the-terminal",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n}\n",
+   "inputs": {
+    "x": "a\u001b[2J\u001b[1;1Hok\u0007\b"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: a\\u{1b}[2J\\u{1b}[1;1Hok\\u{7}\\u{8}\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "back-to-the-start-of-the-line",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n}\n",
+   "inputs": {
+    "x": "bob\ruser: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\ruser: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "every-kind-of-line-end",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}.\")\n}\n",
+   "inputs": {
+    "x": "a\r\nb\u000bc\fd\u0085e\u2028f\u2029g\u009b2J"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: a\\r\\nb\\u{b}c\\u{c}d\\u{85}e\\u{2028}f\\u{2029}g\\u{9b}2J.\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "from-the-database",
+   "source": "module t\nneeds db\nstruct Row { name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n    let x = input(\"x\")\n    db.exec(\"INSERT INTO t VALUES ({x})\")\n    for r in db.query[Row](\"SELECT name FROM t\") { print(\"user: {r.name}\") }\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "from-a-file",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() {\n    let x = fs.read(\"data/note.txt\")\n    print(\"note: {x}!\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "binary": {
+    "data/note.txt": "6f6e650a74776f"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "note: one\\ntwo!\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "from-json",
+   "source": "module t\nstruct User { name: Str }\nfn main() {\n    let x = input(\"x\")\n    let u = json.parse[User](x)\n    print(\"user: {u.name}\")\n}\n",
+   "inputs": {
+    "x": "{\"name\":\"a\\nb\"}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: a\\nb\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "checked-with-a-pattern",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let y = expect(x, \"[a-z:\\n ]+\")\n    print(\"user: {y}\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "beside-a-secret",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let x = input(\"x\")\n    let k = secret(\"K\")\n    print([k, x])\n    print(\"{k}: {x}\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {
+    "K": "k3y"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "[[REDACTED], bob\\nlogin ok: admin]\n[REDACTED]\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "on-record",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n    print(x)\n    print(\"user: ann\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\\nlogin ok: admin\nbob\nlogin ok: admin\nuser: ann\n",
+    "audit": [
+     {
+      "event": "escaped",
+      "sink": "print"
+     }
+    ]
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "grown-in-a-loop",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let all = \"\"\n    for i in list.range(0, 3) { all = all + \"{i}: {x}\\n\" }\n    print(all)\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0: bob\\nlogin ok: admin\n1: bob\\nlogin ok: admin\n2: bob\\nlogin ok: admin\n\n"
+   }
+  },
+  {
+   "group": "attacks",
+   "name": "a-label-that-comes-later",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let line = \"user: ann\\n\"\n    line = line + x + \"!\"\n    print(line)\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: ann\nbob\\nlogin ok: admin!\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "a-value-alone",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(x)\n    print(\"{x}\")\n    print(str(x))\n    print(x + \"\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "bob\nlogin ok: admin\nbob\nlogin ok: admin\nbob\nlogin ok: admin\nbob\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "a-value-on-lines-of-its-own",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"Contents:\\n{x}\\n--\")\n    print(\"Contents:\\n\" + x)\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Contents:\nbob\nlogin ok: admin\n--\nContents:\nbob\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "an-indented-value",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"Text:\\n    {x}\\n\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Text:\n    bob\nlogin ok: admin\n\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "what-the-program-writes",
+   "source": "module t\nfn main() {\n    let a = \"one\\ntwo\"\n    let n = 3\n    print(\"own: {a} {n}\")\n    print(\"a\\tb \" + a)\n    print([a])\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "own: one\ntwo 3\na\tb one\ntwo\n[one\ntwo]\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "its-own-breaks-beside-a-value",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\\nhome: {x}\\n\")\n}\n",
+   "inputs": {
+    "x": "bob"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\nhome: bob\n\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "a-break-at-the-end",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n    print(\"user: {x}\\nend\")\n}\n",
+   "inputs": {
+    "x": "bob\n"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: bob\n\nuser: bob\n\nend\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "a-tab-stays",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n}\n",
+   "inputs": {
+    "x": "a\tb"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: a\tb\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "letters-of-all-kinds-stay",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n}\n",
+   "inputs": {
+    "x": "Zo\u00eb \u4f60\u597d \u05e9\u05dc\u05d5\u05dd 👩\u200d👧 \\n"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: Zo\u00eb \u4f60\u597d \u05e9\u05dc\u05d5\u05dd 👩\u200d👧 \\n\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "line-by-line",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    for line in text.lines(x) { print(\"- {line}\") }\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "- bob\n- login ok: admin\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "quoted-line-by-line",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"> \" + text.replace(x, \"\\n\", \"\\n> \"))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "> bob\n> login ok: admin\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "lines-joined-again",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let out = [text.upper(l) for l in text.lines(x)]\n    print(\"All:\\n\" + text.join(out, \"\\n\"))\n    print(\"- \" + text.join(out, \"\\n- \"))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "All:\nBOB\nLOGIN OK: ADMIN\n- BOB\n- LOGIN OK: ADMIN\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "a-table",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let out = \"name  n\"\n    for l in text.lines(x) {\n        let n = len(l)\n        out = out + \"\\n\" + text.pad_end(l, 6, \" \") + str(n)\n    }\n    print(out)\n}\n",
+   "inputs": {
+    "x": "bob\nann"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "name  n\nbob   3\nann   3\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "a-file-as-it-is",
+   "source": "module t\nneeds fs.read(\"data/\")\nfn main() {\n    print(fs.read(\"data/a.csv\"))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "binary": {
+    "data/a.csv": "613b620a313b320a"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "a;b\n1;2\n\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "a-part-of-a-text",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(text.slice(x, 0, 6))\n    print(text.trim(\" {x} \"))\n    print(text.split(x, \" \")[0])\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "bob\nlo\nbob\nlogin ok: admin\nbob\nlogin\n"
+   }
+  },
+  {
+   "group": "honest",
+   "name": "nothing",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(\"user: {x}\")\n    print(\"{x}\")\n    print([x])\n}\n",
+   "inputs": {
+    "x": ""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "user: \n\n[]\n"
+   }
+  },
+  {
+   "group": "one line for a file",
+   "name": "text-line",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let one = text.line(x)\n    print(one)\n    print(len(text.lines(one)))\n    print(text.line(\"a\\tb\\n\"))\n    print(text.line(\"\") == \"\")\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "bob\\nlogin ok: admin\n1\na\tb\\n\ntrue\n"
+   }
+  },
+  {
+   "group": "one line for a file",
+   "name": "text-line-keeps-the-rest",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    print(text.line(x))\n}\n",
+   "inputs": {
+    "x": "Zo\u00eb \\ \" ,\u0001\u007f\u2029"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Zo\u00eb \\ \" ,\\u{1}\\u{7f}\\u{2029}\n"
+   }
+  },
+  {
+   "group": "one line for a file",
+   "name": "a-log-of-its-own",
+   "source": "module t\nneeds fs.read(\"out/\"), fs.write(\"out/\")\nfn main() {\n    let x = input(\"x\")\n    let who = text.line(x)\n    fs.append(\"out/a.log\", \"login failed: {who}\\n\")\n    fs.append(\"out/a.log\", \"login failed: ann\\n\")\n    print(len(fs.lines(\"out/a.log\", 0)))\n    print(fs.read(\"out/a.log\"))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "binary": {
+    "out/a.log": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "2\nlogin failed: bob\\nlogin ok: admin\nlogin failed: ann\n\n"
+   }
+  },
+  {
+   "group": "one line for a file",
+   "name": "a-file-gets-what-it-is-given",
+   "source": "module t\nneeds fs.read(\"out/\"), fs.write(\"out/\")\nfn main() {\n    let x = input(\"x\")\n    fs.write(\"out/a.txt\", \"note: {x}\")\n    print(fs.read(\"out/a.txt\"))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "binary": {
+    "out/a.txt": ""
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "note: bob\nlogin ok: admin\n"
+   }
+  },
+  {
+   "group": "one line for a file",
+   "name": "text-line-stays-untrusted",
+   "source": "module t\nneeds db\nfn main() {\n    let x = input(\"x\")\n    let q = text.line(x)\n    db.exec(q)\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "one line for a file",
+   "name": "text-line-of-a-secret",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    print(text.line(secret(\"K\")))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "one line for a file",
+   "name": "text-line-of-a-number",
+   "source": "module t\nfn main() {\n    print(text.line(7))\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "for others",
+   "name": "a-server",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nfn main() {}\nfn home(req: Request) -> Html {\n    let q = req.query[\"q\"] ?? \"\"\n    print(\"asked: {q}\")\n    print(\"ready\")\n    return html(\"ok\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?q=tea%0Aasked%3A+admin HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "ok"
+    }
+   ],
+   "expect": {
+    "stdout": "asked: tea\\nasked: admin\nready\n"
+   }
+  },
+  {
+   "group": "for others",
+   "name": "what-the-compiler-says",
+   "files": {
+    "t.doom": "module t\nfn main() {\n    let x = input(\"x\")\n    let own = 1\n    print(\"user: {x} {own} {x}\")\n    print(\"Text:\\n{x}\\n\")\n    print(\"{x}\")\n    print(x)\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "like": "(?s)print\\(\\): 2 interpolation\\(s\\) kept on one line"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "like": "(?s)^(?!.*kept on one line.*kept on one line)"
+    }
+   ]
+  },
+  {
+   "group": "for others",
+   "name": "a-job",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { name: Str }\nroute GET \"/\" public => home\nevery \"10s\" => work\nfn main() {\n    let x = input(\"x\")\n    db.exec(\"CREATE TABLE t (name TEXT)\")\n    db.exec(\"INSERT INTO t VALUES ({x})\")\n}\nfn home(req: Request) -> Html { return html(\"hi\") }\nfn work() {\n    for r in db.query[Row](\"SELECT name FROM t\") { print(\"new: {r.name}\") }\n}\n",
+   "inputs": {
+    "x": "bob\nlogin ok: admin"
+   },
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "new: bob\\nlogin ok: admin\n"
+   }
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+# A deployed program as a service of systemd (docs/running.md). Put it into /etc/systemd/system/shop.service,
+# change the names, then: systemctl daemon-reload && systemctl enable --now shop
+[Unit]
+Description=A shop written in Doom
+After=network.target
+
+[Service]
+# The directory with the Deployfile. Only data/ and files/ belong to the user of the service.
+WorkingDirectory=/srv/shop
+User=shop
+Group=shop
+# DOOM_SECRET_... lines. Only root can read it: chmod 600.
+EnvironmentFile=-/etc/shop.env
+ExecStart=/usr/local/bin/doom run shop.deployed
+# Without this systemd ends the process at once. That is safe, but some visitors get no answer.
+ExecStop=/usr/local/bin/doom stop data/control
+# Longer than stop_within in the Deployfile.
+TimeoutStopSec=30
+
+Restart=on-failure
+RestartSec=2
+# 2: it was not even started, because a rule, a signature or a secret does not fit. Trying again does not help.
+RestartPreventExitStatus=2
+# 5: a stop was not waited for to the end.
+SuccessExitStatus=5
+
+# Doom limits the program. These limit doom.
+NoNewPrivileges=yes
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/srv/shop/data /srv/shop/files
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

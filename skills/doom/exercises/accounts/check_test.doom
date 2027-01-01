@@ -1,0 +1,51 @@
+module check_test
+import main
+
+fn request(form: Map[Str], path: Map[Str]) -> Request {
+    return Request { method: "POST", path: path, query: map(), form: form, headers: map(), body: "" }
+}
+
+fn add(user: Str, label: Str, amount: Str) {
+    main.add(request(put(put(map(), "label", label), "amount", amount), map()), user)
+}
+
+fn seen(user: Str) -> Str { return str(main.home(request(map(), map()), user)) }
+
+fn remove(user: Str, id: Str) { main.remove(request(map(), put(map(), "id", id)), user) }
+
+// The id of the first expense on a page.
+fn id_on(shown: Str) -> Str {
+    let at = text.find(shown, "/remove/") else { return "" }
+    return text.slice(shown, at + 8, at + 44)
+}
+
+fn test_expenses_add_up() -> Bool {
+    main.main()
+    add("ann", "tea", "12.50")
+    add("ann", "jam", "0.05")
+    return text.contains(seen("ann"), "Total: 12.55") && text.contains(seen("ann"), "tea")
+}
+
+fn test_nobody_sees_or_removes_those_of_others() -> Bool {
+    main.main()
+    add("ann", "secret tea", "1")
+    let id = id_on(seen("ann"))
+    remove("bob", id)
+    let kept = text.contains(seen("ann"), "Total: 1.00")
+    let hidden = !text.contains(seen("bob"), "secret tea")
+    remove("ann", id)
+    return kept && hidden && text.contains(seen("ann"), "Total: 0.00")
+}
+
+fn test_what_is_no_amount_is_not_stored() -> Bool {
+    main.main()
+    for amount in ["", "x", "0", "-5", "99999999999999999999"] { add("ann", "bad", amount) }
+    remove("ann", "nonsense")
+    return !text.contains(seen("ann"), "bad") && text.contains(seen("ann"), "Total: 0.00")
+}
+
+fn test_a_label_is_only_text() -> Bool {
+    main.main()
+    add("ann", input("<script>steal()</script>"), "1")
+    return !text.contains(seen("ann"), "<script>")
+}

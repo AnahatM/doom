@@ -1,6 +1,7 @@
 //! Rules for what a capability parameter covers, shared by the checker, the runtime and the Doomfile.
 
-use crate::origin::{NetKey, Origin};
+use crate::mail::Relay;
+use crate::origin::{NetHeader, NetKey, Origin};
 use crate::{route, Cap, Manifest};
 
 /// `path` with `.`, empty components and inner `..` removed, using `/` between components.
@@ -78,6 +79,8 @@ pub fn unusable(cap: Cap, param: &str) -> Option<&'static str> {
         Cap::Net if Origin::parse(param).is_some() => None,
         Cap::Net => Some("write it as https://host or https://host:port, with nothing after it"),
         Cap::NetKey => NetKey::parse(param).err(),
+        Cap::Mail => Relay::parse(param).err(),
+        Cap::NetHeader => NetHeader::parse(param).err(),
         Cap::HttpServe if route::port(param).is_none() => Some("write it as a port, such as \"8080\""),
         _ => None,
     }
@@ -87,9 +90,15 @@ pub fn unusable(cap: Cap, param: &str) -> Option<&'static str> {
 pub fn covered(cap: Cap, wanted: &str, allowed: &[String]) -> bool {
     match cap {
         Cap::FsRead | Cap::FsWrite => literal_path_covered(wanted, allowed),
-        Cap::Db | Cap::Exec | Cap::HttpServe | Cap::Log | Cap::Net | Cap::NetKey | Cap::Secrets => {
-            allowed.iter().any(|a| a == wanted)
-        }
+        Cap::Db
+        | Cap::Exec
+        | Cap::HttpServe
+        | Cap::Log
+        | Cap::Mail
+        | Cap::Net
+        | Cap::NetHeader
+        | Cap::NetKey
+        | Cap::Secrets => allowed.iter().any(|a| a == wanted),
     }
 }
 

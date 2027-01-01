@@ -1,8 +1,12 @@
 //! The sealed container (SPEC.md sections 9.1 and 9.3).
 
+use crate::accounts::Keeper;
 use crate::html::{self, Piece};
-use crate::route::{Access, Route};
-use crate::{canonical, Builtin, Const, Function, Instr, Module, Program};
+use crate::job::{self, Job};
+use crate::migration::Migration;
+use crate::route::{Access, Live, Login, Route};
+use crate::tool::Tool;
+use crate::{canonical, Builtin, Cap, Const, Function, Instr, Module, Program};
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -28,8 +32,25 @@ pub const VERSION_CONTRACT: u64 = 8;
 /// The first version with `file`.
 pub const VERSION_FILES: u64 = 9;
 /// The first version with what expects less of other servers: `http.try_get`, `http.try_post`, `json.read`
-/// and `text.decimal`. The newest.
+/// and `text.decimal`.
 pub const VERSION_OUTSIDE: u64 = 9;
+/// The first version with dates, uploads and the later functions on files, texts and lists.
+pub const VERSION_LIBRARY_2: u64 = 10;
+/// The first version with jobs, which an older runtime would never run.
+pub const VERSION_SERVER: u64 = 10;
+/// The first version with migrations, which an older runtime would never run.
+pub const VERSION_DATA: u64 = 10;
+/// The first version with `text.url`, and with pages in which a value leaves out its attribute or stands in a
+/// `<meta>`.
+pub const VERSION_FORMS: u64 = 10;
+/// Live routes.
+pub const VERSION_LIVE: u64 = 10;
+
+/// The first version with accounts that the runtime keeps, `fresh` and e-mail.
+pub const VERSION_ACCOUNTS: u64 = 10;
+/// The first version with routes that take JSON of a type, tools for agents, `json.answer`, `json.schema`,
+/// `personal.*` and the capability `net.header`.
+pub const VERSION_CONNECTED: u64 = 10;
 
 /// The only signature algorithm of section 13.
 pub const ED25519: &str = "ed25519";
@@ -73,10 +94,10 @@ pub fn mac_hex(key: &[u8], canonical_body: &str) -> Option<String> {
     Some(hex(&mac.finalize().into_bytes()))
 }
 
-/// Whether a list of types mentions `Id`.
-fn has_id(c: &Const) -> bool {
-    let names_id = |t: &String| t.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == "Id");
-    matches!(c, Const::List(types) if types.iter().any(names_id))
+/// Whether a list of types mentions this one.
+fn has(c: &Const, ty: &str) -> bool {
+    let names = |t: &String| t.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == ty);
+    matches!(c, Const::List(types) if types.iter().any(names))
 }
 
 /// The oldest version whose runtimes do what this program needs.
@@ -91,16 +112,27 @@ fn version(p: &Program) -> u64 {
     let has_url = |c: &Const| match c {
         Const::List(parts) => {
             let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
-            html::scan(&parts).is_ok_and(|t| t.iter().any(|p| matches!(p, Piece::Url(_))))
+            html::scan(&parts).is_ok_and(|t| t.pieces.iter().any(|p| matches!(p, Piece::Url(_))))
         }
         _ => false,
     };
     let base = if p.modules.len() > 1 { VERSION_MODULES } else { VERSION };
+    let base = if p.routes.iter().any(|r| r.upload) { VERSION_LIBRARY_2 } else { base };
+    let base = if p.routes.iter().any(|r| r.live != Live::No) { VERSION_LIVE } else { base };
+    let connected = p.toolbox.is_some()
+        || p.routes.iter().any(|r| r.json.is_some() || r.aside)
+        || p.modules.iter().any(|m| m.manifest.contains_key(&Cap::NetHeader));
+    let accounts = p.login.as_ref().is_some_and(|l| l.keeper.accounts().is_some());
+    let newer = accounts || p.routes.iter().any(|r| r.fresh.is_some()) || !p.migrations.is_empty();
+    let base = if connected || newer { base.max(VERSION_CONNECTED) } else { base };
     let newest = calls().map(Builtin::since).fold(base, u64::max);
     let page = calls().any(|b| b == Builtin::Html) && p.consts.iter().any(has_url);
     // In the columns of a typed query, or in the shape of a JSON text.
     let typed = |b| matches!(b, Builtin::DbQueryTyped | Builtin::JsonBuild | Builtin::JsonParse);
-    if calls().any(typed) && p.consts.iter().any(has_id) {
+    let written = calls().any(|b| b == Builtin::JsonBuild) && p.consts.iter().any(|c| has(c, "Json"));
+    if !p.jobs.is_empty() || written {
+        newest.max(VERSION_CONNECTED)
+    } else if calls().any(typed) && p.consts.iter().any(|c| has(c, "Id")) {
         newest.max(VERSION_ID)
     } else if page || !p.routes.is_empty() || p.login.is_some() {
         newest.max(VERSION_LIBRARY)
@@ -154,11 +186,81 @@ fn route_json(r: &Route, p: &Program) -> Value {
     if r.shared {
         route["shared"] = json!(true);
     }
+    if r.upload {
+        route["upload"] = json!(true);
+    }
+    if let Some(seconds) = r.fresh {
+        route["fresh"] = json!(job::written(seconds));
+    }
+    if r.aside {
+        route["aside"] = json!(true);
+    }
+    if let Some(body) = &r.json {
+        route["json"] = json!(body.shape.texts());
+        if let Some(keeps) = body.keeps {
+            route["keeps"] = json!(full_name(keeps, p));
+        }
+    }
+    if r.live != Live::No {
+        route["live"] = r.live.time().map_or(json!(true), |time| json!(time));
+    }
     route
 }
 
-/// The `body` object for a program and its verdict.
-pub fn body_of(p: &Program, verdict: Value) -> Value {
+/// A log-in names the function that finds an account, or says `accounts` if the runtime keeps them.
+fn login_json(l: &Login, p: &Program) -> Value {
+    let mut login = json!({ "path": l.path.to_string(), "page": full_name(l.page, p) });
+    match &l.keeper {
+        Keeper::Program(account) => login["account"] = json!(full_name(*account, p)),
+        Keeper::Runtime(a) => {
+            login["accounts"] = json!(true);
+            if let Some(factor) = a.factor.name() {
+                login["second_factor"] = json!(factor);
+            }
+            if let Some(mail) = &a.mail {
+                login["mail"] = json!(mail.site);
+                if mail.open {
+                    login["open"] = json!(true);
+                }
+            }
+        }
+    }
+    login
+}
+
+/// A job says when it runs in exactly one way: `every` or `daily`.
+fn job_json(j: &Job, p: &Program) -> Value {
+    let mut job = json!({ "handler": full_name(j.handler, p) });
+    job[j.when.word()] = json!(j.when.time());
+    job
+}
+
+fn tool_json(t: &Tool, p: &Program) -> Value {
+    let mut tool = json!({
+        "name": t.name, "about": t.about, "handler": full_name(t.handler, p),
+        "takes": t.takes.shape.texts(), "notes": t.takes.about_texts(),
+    });
+    match t.guard() {
+        Some(guard) => tool["guard"] = json!(full_name(guard, p)),
+        None => tool["public"] = json!(true),
+    }
+    if let Some(keeps) = t.keeps {
+        tool["keeps"] = json!(full_name(keeps, p));
+    }
+    for (flag, is) in [("shared", t.shared), ("reads", t.reads), ("aside", t.aside)] {
+        if is {
+            tool[flag] = json!(true);
+        }
+    }
+    tool
+}
+
+/// The `body` object for a program and its verdict, which also gets the table of lines. There every version
+/// takes it, also the older runtimes.
+pub fn body_of(p: &Program, mut verdict: Value) -> Value {
+    if let Some(lines) = p.lines.json(p.functions.iter().map(|f| f.code.len())) {
+        verdict["lines"] = lines;
+    }
     let version = version(p);
     let packaged = version >= VERSION_MODULES;
     let manifest = |m: &Module| -> Map<String, Value> {
@@ -198,9 +300,18 @@ pub fn body_of(p: &Program, verdict: Value) -> Value {
         if !p.routes.is_empty() {
             body["routes"] = p.routes.iter().map(|r| route_json(r, p)).collect();
         }
+        if !p.migrations.is_empty() {
+            body["migrations"] = p.migrations.iter().map(Migration::json).collect();
+        }
         if let Some(l) = &p.login {
-            let (account, page) = (full_name(l.account, p), full_name(l.page, p));
-            body["login"] = json!({ "path": l.path.to_string(), "account": account, "page": page });
+            body["login"] = login_json(l, p);
+        }
+        if !p.jobs.is_empty() {
+            body["jobs"] = p.jobs.iter().map(|j| job_json(j, p)).collect();
+        }
+        if let Some(b) = &p.toolbox {
+            let tools: Vec<Value> = b.tools.iter().map(|t| tool_json(t, p)).collect();
+            body["tools"] = json!({ "server": b.server, "path": b.path.to_string(), "list": tools });
         }
         return body;
     };
@@ -227,8 +338,9 @@ pub fn seal_signed(body: Value, key: Option<&[u8]>, sign: impl FnOnce(&str) -> V
     if !signatures.is_empty() {
         artifact["signatures"] = json!(signatures);
     }
-    artifact["body"] = body;
-    canonical(&artifact)
+    // `body` comes first in the canonical form, and its text is there already.
+    let rest = canonical(&artifact)?;
+    Some(format!("{{\"body\":{text},{}", rest.strip_prefix('{')?))
 }
 
 #[cfg(test)]

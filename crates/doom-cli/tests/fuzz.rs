@@ -108,7 +108,9 @@ impl Pool {
         for piece in all().flat_map(|s| pieces(s)) {
             kinds[usize::from(kind(&piece))].insert(piece);
         }
-        for odd in ["é", "\u{202e}", "\u{0}", "\t", "\r", "@", "#", "//", "/*", "\"", "\\", "{{", "}}"] {
+        for odd in
+            ["é", "\u{202e}", "\u{0}", "\t", "\r", "@", "#", "//", "/*", "\"", "\"\"\"\n", "\\", "{{", "}}"]
+        {
             kinds[4].insert(odd.into());
         }
         let lines: BTreeSet<String> = all().flat_map(|s| s.lines()).map(String::from).collect();
@@ -157,8 +159,17 @@ fn mutate(rng: &mut Rng, source: &str, pool: &Pool) -> String {
             _ => {
                 // Deep nesting.
                 let n = if rng.one_in(200) { 200_000 } else { *rng.pick(&[3, 40, 90, 300]) };
-                let (open, close) =
-                    *rng.pick(&[("(", ")"), ("[", "]"), ("!", ""), ("-", ""), ("if true {", "}")]);
+                let (open, close) = *rng.pick(&[
+                    ("(", ")"),
+                    ("[", "]"),
+                    ("!", ""),
+                    ("-", ""),
+                    ("if true {", "}"),
+                    ("none ?? ", ""),
+                    ("if true { ", " } else { 1 }"),
+                    ("[", " for q in [1]]"),
+                    ("while true {", " break }"),
+                ]);
                 let piece = text[at].clone();
                 text[at] = format!("{}{piece}{}", open.repeat(n), close.repeat(n));
             }
@@ -200,7 +211,10 @@ fn formatted(
             return Err("formatting twice gives another text".into());
         }
     }
-    if compile(&neat) != *before {
+    // The lines are other ones, and nothing else.
+    let same = compile(&neat).map(|p| doom_code::Program { lines: Default::default(), ..p });
+    let before = before.clone().map(|p| doom_code::Program { lines: Default::default(), ..p });
+    if same != before {
         return Err("formatting changed the program".into());
     }
     Ok(())

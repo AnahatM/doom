@@ -16,12 +16,12 @@ SUBJECTS = {
     "Permissions": "B010 B011 B013 J006 J008 R020 R021",
     "Injection": "B020 B021 B022 R031 R033 R034",
     "Secrets and passwords": "B030 B032 B033 B034 B036 B041 R030 R035 R036 R038",
-    "Records of others": "B035 B042 R037 R041",
+    "Records of others": "B035 B042 B045 R037 R041 R044",
     "Requests": "B012 B031 R032",
     "Contracts": "B043 B044 R042 R043",
     "Values and limits": "R001 R002 R003 R010 R011 R012 R040",
     "Signing and deployment": "B014 B015 J001 J002 J003 J004 J005 J007 J009 J010 J011 J012",
-    "Trouble outside": "R050 R099",
+    "Trouble outside": "B046 R046 R050 R099",
 }
 CODES = {code: subject for subject, codes in SUBJECTS.items() for code in codes.split()}
 PHASES = {"B": ("Build errors", "build-errors", "Build", "<code>doom build</code> found a flaw or a mistake, and wrote no artifact. Exit code 1."),

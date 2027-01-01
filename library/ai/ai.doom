@@ -1,0 +1,85 @@
+// Asks a model of Anthropic over the Messages API. The key goes to this one server only, and neither this module
+// nor the program ever sees it.
+//
+// What a model answers is text from outside, like everything that comes over the network. An answer is `none` if
+// the service cannot be reached, is busy, does not answer within 30 seconds, or gave no whole answer.
+module ai
+needs net("https://api.anthropic.com"),
+    net.key("https://api.anthropic.com x-api-key: <ANTHROPIC_API_KEY>"),
+    net.header("https://api.anthropic.com anthropic-version: 2026-10-21")
+
+// More would not arrive within the time that a request has.
+pub const MOST_TOKENS = 8000
+
+struct Message { role: Str, content: Str }
+struct Format { type: Str, schema: Json }
+struct Output { format: Format }
+
+struct Question { model: Str, max_tokens: Int, system: Str, messages: List[Message] }
+struct FormQuestion {
+    model: Str,
+    max_tokens: Int,
+    system: Str,
+    messages: List[Message],
+    output_config: Output
+}
+
+struct Block { type: Str, text: Option[Str] }
+struct Reply { content: List[Block], stop_reason: Option[Str] }
+
+/// Asks for a text. `task` is what the model shall do, and `text` what it shall do that with. Tokens are the parts
+/// of words in which services count; `tokens` is the most that the answer may have, with what the model thinks.
+pub fn ask(model: Str, tokens: Int, task: Str, text: Str) -> Option[Str]
+    requires tokens > 0 && tokens <= MOST_TOKENS
+{
+    let messages = [Message { role: "user", content: text }]
+    let question = Question {
+        model: model,
+        max_tokens: tokens,
+        system: task,
+        messages: messages
+    }
+    let reply = send(json(question)) else { return none }
+    return some(text.join([block.text ?? "" for block in reply.content], ""))
+}
+
+/// Asks for JSON of a form that `json.schema[T]()` describes. Read the answer with `json.read[T]`.
+pub fn fill(model: Str, tokens: Int, task: Str, text: Str, form: Json) -> Option[Str]
+    requires tokens > 0 && tokens <= MOST_TOKENS
+{
+    let messages = [Message { role: "user", content: text }]
+    let question = FormQuestion {
+        model: model,
+        max_tokens: tokens,
+        system: task,
+        messages: messages,
+        output_config: Output { format: Format { type: "json_schema", schema: form } }
+    }
+    let reply = send(json(question)) else { return none }
+    // Before the last text there can be others, such as what the model says about its work.
+    let found = none
+    for block in reply.content {
+        if block.text != none { found = block.text }
+    }
+    return found
+}
+
+// Sends the question, and once more if the service was too busy or had a fault of its own.
+fn send(question: Json) -> Option[Reply] {
+    // The whole question at once, so that no part of it is forgotten.
+    let question = personal.refuse(question)
+    let answer = post(question) else { return none }
+    if answer.status == 429 || answer.status >= 500 {
+        let second = post(question) else { return none }
+        answer = second
+    }
+    if answer.status != 200 { return none }
+    let reply = json.read[Reply](answer.body) else { return none }
+    // Anything else is a refusal, or an answer that was cut off.
+    if reply.stop_reason != some("end_turn") { return none }
+    return some(reply)
+}
+
+fn post(question: Json) -> Option[Response] {
+    return http.try_post("https://api.anthropic.com/v1/messages", question)
+}

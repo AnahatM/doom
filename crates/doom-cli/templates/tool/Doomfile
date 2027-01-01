@@ -1,0 +1,9 @@
+[package]
+name = "NAME"
+version = "0.1.0"
+entry = "src/main.doom"
+
+# What this package may do, whatever its source says. Each of its modules also has to say 'needs'.
+[grants]
+"fs.read" = ["data/"]
+"fs.write" = ["out/"]

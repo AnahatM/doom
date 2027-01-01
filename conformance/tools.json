@@ -1,0 +1,1731 @@
+{
+ "about": "Tools that change or compare programs (SPEC.md sections 2.9 and 2.10): a repair leaves the rest of a program as it is, and a review misses nothing that got wider. Never use the keys for anything else; they are those of RFC 8032 section 7.1.",
+ "cases": [
+  {
+   "group": "repairs",
+   "name": "a-pattern-gets-a-line-of-its-own",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "case.doom",
+      "-o",
+      "case.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "case.doomed"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "group": "repairs",
+   "name": "a-pattern-in-a-long-text",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    print(len(db.query[R](\"\"\"\n        SELECT t FROM n\n        WHERE t LIKE '{w}%'\n        \"\"\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "case.doom",
+      "-o",
+      "case.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "case.doomed"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "group": "repairs",
+   "name": "a-pattern-after-a-change-on-its-line-before",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    w = \"ne\"\n    print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "case.doom",
+      "-o",
+      "case.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "case.doomed"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "group": "repairs",
+   "name": "texts-that-are-joined",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"old\"\n    print(len(db.query[R](\"SELECT t FROM n WHERE t = '\" + w + \"'\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "case.doom",
+      "-o",
+      "case.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "case.doomed"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "group": "repairs",
+   "name": "a-permission-that-nothing-uses",
+   "files": {
+    "case.doom": "module t\nneeds db, log\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    print(1)\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "case.doom",
+      "-o",
+      "case.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "case.doomed"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-after-a-change-in-the-same-line",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    w = \"ne\" print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    w = \"ne\" print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    w = \"ne\" print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-behind-a-semicolon",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    w = \"ne\"; print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    w = \"ne\"; print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    w = \"ne\"; print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-with-the-name-of-a-loop",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    for w in [\"ol\"] { print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))) }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    for w in [\"ol\"] { print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))) }\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    for w in [\"ol\"] { print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))) }\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-with-the-name-of-a-branch",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    if true { let w = \"ol\" print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))) }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    if true { let w = \"ol\" print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))) }\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    if true { let w = \"ol\" print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))) }\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-in-a-list-that-is-made",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    print([len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) for w in [\"ol\", \"ne\"]])\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    print([len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) for w in [\"ol\", \"ne\"]])\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    print([len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) for w in [\"ol\", \"ne\"]])\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-in-an-arm",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    match some(\"ol\") {\n        some(w) => print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))),\n        none => print(0),\n    }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    match some(\"ol\") {\n        some(w) => print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))),\n        none => print(0),\n    }\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    match some(\"ol\") {\n        some(w) => print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\"))),\n        none => print(0),\n    }\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-that-may-not-be-asked-for",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    if len(w) > 5 && len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) > 0 { print(1) }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    if len(w) > 5 && len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) > 0 { print(1) }\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    if len(w) > 5 && len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) > 0 { print(1) }\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-that-is-asked-for-again",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    while len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) > 0 { w = \"zz\" }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    while len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) > 0 { w = \"zz\" }\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    while len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")) > 0 { w = \"zz\" }\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-pattern-after-return",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    return\n    print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    return\n    print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    return\n    print(len(db.query[R](\"SELECT t FROM n WHERE t LIKE '%{w}%'\")))\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-text-with-a-quote-in-it",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    print(len(db.query[R](\"SELECT t FROM n WHERE t = 'it''s {w}'\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    print(len(db.query[R](\"SELECT t FROM n WHERE t = 'it''s {w}'\")))\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    print(len(db.query[R](\"SELECT t FROM n WHERE t = 'it''s {w}'\")))\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "the-name-of-a-table",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    db.exec(\"DELETE FROM 'x{w}'\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B021"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    db.exec(\"DELETE FROM 'x{w}'\")\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    db.exec(\"DELETE FROM 'x{w}'\")\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-default-of-a-table",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    db.exec(\"CREATE TABLE m (t TEXT DEFAULT '\" + w + \"')\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B020"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    db.exec(\"CREATE TABLE m (t TEXT DEFAULT '\" + w + \"')\")\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    db.exec(\"CREATE TABLE m (t TEXT DEFAULT '\" + w + \"')\")\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-repair-that-leads-to-something-new",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    respond(html(\"<b onclick='\" + w + \"'>x</b>\"))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B020"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    respond(html(\"<b onclick='\" + w + \"'>x</b>\"))\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = \"ol\"\n    respond(html(\"<b onclick='\" + w + \"'>x</b>\"))\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "repairs that would be wrong",
+   "name": "a-column-that-comes-from-outside",
+   "files": {
+    "case.doom": "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = input(\"w\")\n    print(len(db.query(\"SELECT \" + w + \" FROM n\")))\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "--fix",
+      "case.doom"
+     ],
+     "exit": 1,
+     "code": "B020"
+    },
+    {
+     "replace": [
+      "case.doom",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = input(\"w\")\n    print(len(db.query(\"SELECT \" + w + \" FROM n\")))\n}\n",
+      "module t\nneeds db\nstruct R { t: Str }\n\nfn main() {\n    db.exec(\"CREATE TABLE n (t TEXT)\")\n    for t in [\"old\", \"new\", \"x\"] { db.exec(\"INSERT INTO n VALUES ({t})\") }\n    let w = input(\"w\")\n    print(len(db.query(\"SELECT \" + w + \" FROM n\")))\n}\n"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "another-guard-under-another-name-of-the-hole",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{n}\" guard(anyone) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-new-page-for-everybody",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nroute GET \"/new\" public => home\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-new-page-behind-a-new-guard",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nroute GET \"/new\" guard(anyone) => mine\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-guard-that-does-something-else",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-page-that-takes-files",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) upload => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-query-without-the-owner",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) shared => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-query-with-another-condition",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user} OR owner = 'all'\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-statement-with-another-value",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {other})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "another-function-behind-a-page",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => start\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn start(req: Request) -> Html { return html(\"<p>Hi</p>\") }\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-page-that-reaches-what-only-others-could",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    wipe(user)\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-page-that-reaches-a-program",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    night()\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-function-two-steps-below-a-contract",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100000 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-contract-that-is-gone",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-pattern-for-another-text",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(other, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-wider-pattern",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z0-9]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-program-with-other-arguments",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"push\", \"--force\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-job-that-runs-more-often",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"10m\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 4
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "another-name-of-a-hole",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{number}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "a-page-for-the-same-people",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nroute GET \"/again\" guard(who) => mine\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "a-page-that-is-gone",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "a-narrower-pattern",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-f]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "another-text-of-a-page",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Good day</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "one-more-promise",
+   "files": {
+    "old.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n",
+    "new.doom": "module app\nneeds db, exec(\"git\"), http.serve(\"8080\")\n\nroute GET \"/\" public => home\nroute GET \"/mine/{id}\" guard(who) => mine\nroute POST \"/mine\" guard(who) => add\nroute POST \"/clean\" guard(boss) => clean\nevery \"1h\" => night\n\nstruct Row { text: Str }\n\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS n (owner TEXT, text TEXT)\") }\n\nfn home(req: Request) -> Html { return html(\"<p>Hello</p>\") }\n\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-who\"] }\n\nfn boss(req: Request) -> Option[Str] { return req.headers[\"x-boss\"] }\n\nfn anyone(req: Request) -> Option[Str] { return some(\"guest\") }\n\nfn mine(req: Request, user: Str) -> Json {\n    return json(db.query[Row](\"SELECT text FROM n WHERE owner = {user}\"))\n}\n\nfn add(req: Request, user: Str) -> Json {\n    let given = match req.form[\"a\"] { some(t) => t, none => \"\" }\n    let other = match req.form[\"b\"] { some(t) => t, none => \"\" }\n    let word = expect(given, \"[a-z]+\")\n    db.exec(\"INSERT INTO n VALUES ({user}, {given})\")\n    print(half(len(word)) + len(other))\n    return json(Row { text: word })\n}\n\nfn half(n: Int) -> Int\n    requires fits(n)\n    ensures result <= n\n    ensures result >= 0\n{\n    return n / 2\n}\n\nfn fits(n: Int) -> Bool { return n >= 0 && n < most() }\n\nfn most() -> Int { return 100 }\n\nfn clean(req: Request, user: Str) -> Answer {\n    wipe(user)\n    return redirect(\"/\")\n}\n\nfn wipe(user: Str) { db.exec(\"DELETE FROM n WHERE owner = {user}\") }\n\nfn night() { print(exec(\"git\", [\"status\"])) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old.doom",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "old.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "new.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "review",
+      "old.doomed",
+      "new.doomed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "rules-that-allow-more",
+   "files": {
+    "old/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\n",
+    "new/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\ndb = true\n",
+    "old/main.doom": "module main\nfn main() { print(1) }\n",
+    "new/main.doom": "module main\nfn main() { print(1) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "rules-that-allow-less",
+   "files": {
+    "old/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\ndb = true\n",
+    "new/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\n",
+    "old/main.doom": "module main\nfn main() { print(1) }\n",
+    "new/main.doom": "module main\nfn main() { print(1) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "another-key-in-the-same-file",
+   "files": {
+    "old/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\n[trust]\nkeys = [\"k.doomkey.pub\"]\n",
+    "new/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\n[trust]\nkeys = [\"k.doomkey.pub\"]\n",
+    "old/main.doom": "module main\nfn main() { print(1) }\n",
+    "new/main.doom": "module main\nfn main() { print(1) }\n",
+    "old/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "new/k.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "the-same-key",
+   "files": {
+    "old/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\n[trust]\nkeys = [\"k.doomkey.pub\"]\n",
+    "new/Doomfile": "[package]\nname = \"p\"\nversion = \"1\"\nentry = \"main.doom\"\n[grants]\n[trust]\nkeys = [\"k.doomkey.pub\"]\n",
+    "old/main.doom": "module main\nfn main() { print(1) }\n",
+    "new/main.doom": "module main\nfn main() { print(1) }\n",
+    "old/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "new/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "a-server-that-is-the-same",
+   "files": {
+    "old/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "new/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "old/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "new/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-server-that-allows-more",
+   "files": {
+    "old/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "new/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\nlog = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "old/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "new/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-server-with-a-higher-limit",
+   "files": {
+    "old/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "new/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 2000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "old/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "new/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "reviews without an alarm",
+   "name": "a-server-with-a-lower-limit",
+   "files": {
+    "old/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "new/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 500\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "old/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "new/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "reviews that ask a person",
+   "name": "a-server-that-counts-its-records",
+   "files": {
+    "old/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\n",
+    "new/Deployfile": "[server]\nkey = \"k.doomkey.pub\"\n[trust]\nkeys = [\"k.doomkey.pub\"]\n[grants]\ndb = true\n[limits]\nfuel = 1000\n[files]\nroot = \"site\"\nlog = \"effects.log\"\nnumbered_tables = true\n",
+    "old/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "new/k.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "review",
+      "old",
+      "new"
+     ],
+     "exit": 4
+    }
+   ]
+  }
+ ]
+}

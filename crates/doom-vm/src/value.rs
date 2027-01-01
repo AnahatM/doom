@@ -1,38 +1,49 @@
 //! Values, labels and the memory budget (SPEC.md section 5).
 
 use crate::doom::{doom, Doom, Res, FAULT, HEAP_LIMIT, LIST_LIMIT, TEXT_LIMIT};
+use crate::joints::{self, any_moves, on_their_lines, within, Made, Parts};
+use crate::room::Room;
+use crate::upload::Upload;
+use doom_code::label;
 use doom_code::limits;
 use doom_code::served::Kind;
 use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fmt::Write;
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
 
-/// A subset of {untrusted, secret, personal, who, visitor, number, checked, converted}.
+/// A set of the labels in `doom_code::label`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Label(u8);
+pub(crate) struct Label(label::Bits);
 
 impl Label {
     pub const NONE: Label = Label(0);
-    pub const U: Label = Label(1);
-    pub const S: Label = Label(2);
-    /// From a request of someone who signed in, for a route that is not `shared`. It may ask for
-    /// data of somebody else, so a query that uses it must also use a `WHO`.
-    pub const PERSONAL: Label = Label(4);
-    /// Says who is signed in.
-    pub const WHO: Label = Label(8);
-    /// Part of a request, also after a check made it trusted.
-    pub const VISITOR: Label = Label(16);
-    /// The number of a record. Whoever sees one can guess the others.
-    pub const NUMBER: Label = Label(32);
-    /// Text from outside that passed `expect`. It has the form that the author asked for, and is
-    /// still nothing that may run as code.
-    pub const CHECKED: Label = Label(64);
-    /// A number or id made from such text. It cannot be a command or an option, and it is still no
-    /// constant.
-    pub const CONVERTED: Label = Label(128);
+    pub const U: Label = Label(label::U);
+    pub const S: Label = Label(label::S);
+    pub const PERSONAL: Label = Label(label::PERSONAL);
+    pub const WHO: Label = Label(label::WHO);
+    pub const VISITOR: Label = Label(label::REQUEST);
+    pub const NUMBER: Label = Label(label::NUMBER);
+    pub const CHECKED: Label = Label(label::CHECKED);
+    pub const CONVERTED: Label = Label(label::CONVERTED);
+    pub const PRIVATE: Label = Label(label::PRIVATE);
+    pub const PARTED: Label = Label(label::PARTED);
+    pub const UNSURE: Label = Label(label::UNSURE);
+    pub const OWN: Label = Label(label::OWN);
+    pub const PERSON: Label = Label(label::PERSON);
+    /// What even the length of a text keeps.
+    pub const ALONE: Label = Label(label::PERSONAL | label::OWN);
+
+    /// What the functions of the log-in get: the name that somebody typed, and the forms of the runtime. That is about a
+    /// person, also before they are signed in.
+    pub const BEFORE: Label = Label(label::U | label::PRIVATE);
+
+    /// The request that a guard looks at. It is about whoever is let in, like all that they send. Who that is
+    /// becomes known only now, so it is not `PERSONAL`: a query of a guard cannot name them.
+    pub const ASKED: Label = Label(label::U | label::PERSON);
 
     pub fn join(self, other: Label) -> Label {
         Label(self.0 | other.0)
@@ -67,26 +78,55 @@ impl Label {
             self
         }
     }
-    /// The label of a number or id that was made from text.
+    /// The label of a number or id that was made from text. If the text held more than the name of a person, it says
+    /// nobody's name: `0{x}` with a visitor's x is the number x.
     pub fn converted(self) -> Label {
-        if self.outside() {
-            self.without(Self::U.join(Self::CHECKED)).join(Self::CONVERTED)
+        let more = self.about() == Self::PERSONAL.join(Self::WHO) || self.only(Self::UNSURE) != Self::NONE;
+        let whole = if more { self.derived() } else { self };
+        if whole.outside() {
+            whole.without(Self::U.join(Self::CHECKED)).join(Self::CONVERTED)
         } else {
-            self
+            whole
         }
     }
     /// The label of something that was made from parts. A changed name is not the name any more, so it
     /// does not say who is signed in. It is still about that person.
+    #[inline]
     pub fn derived(self) -> Label {
-        if self.only(Self::WHO) != Self::NONE {
-            self.without(Self::WHO).join(Self::PERSONAL)
-        } else {
-            self
-        }
+        Label(label::derived(self.0))
     }
-    /// What stays on a hash or a check code: it still says whose data it is about.
+    /// The label of a text of which the author says that others may read it.
+    pub fn shared(self) -> Label {
+        Label(label::shared(self.0))
+    }
+    /// The label of an answer that only depends on a name, such as whether it is another one or what stands under it
+    /// in a map. It is not the name, and whoever is signed in cannot choose it.
+    #[inline]
+    pub fn nameless(self) -> Label {
+        Label(label::nameless(self.0))
+    }
+    /// The label of a text that could be read as one with another name in it.
+    pub fn unsure(self) -> Label {
+        Label(label::unsure(self.0))
+    }
+    /// Whether it may not ask for data, because it could be that of somebody else.
+    pub fn doubtful(self) -> bool {
+        label::doubtful(self.0)
+    }
+    /// Whether there is a name in it.
+    pub fn names(self) -> bool {
+        self.only(Self::WHO.join(Self::UNSURE)) != Self::NONE
+    }
+    pub fn who(self) -> bool {
+        self.0 & Self::WHO.0 != 0
+    }
+    /// Whose data it is, for a question that uses it.
     pub fn about(self) -> Label {
         self.only(Self::PERSONAL.join(Self::WHO))
+    }
+    /// What stays on a hash or a check code: it still says whose data it is about.
+    pub fn kept(self) -> Label {
+        self.about().join(self.only(Self::PERSON.join(Self::UNSURE)))
     }
     /// Whether it could ask for data of someone else, and nothing says who is asking.
     pub fn anonymous(self) -> bool {
@@ -117,6 +157,8 @@ pub(crate) enum Data {
     Map(Rc<Map>),
     /// Built only by `file()`, as part of an answer.
     File(Rc<Content>),
+    /// Built only by the runtime, from a request with files.
+    Upload(Rc<Upload>),
 }
 
 /// A file that a visitor gets. Nothing tells a program what is in it.
@@ -134,7 +176,13 @@ pub(crate) struct Content {
 #[derive(Debug)]
 pub(crate) struct Text {
     text: String,
-    chars: usize,
+    /// At most `limits::TEXT`. It is small because most texts are.
+    chars: u32,
+    /// Whether it was joined from parts of the program and others. If not, the label of the value says about all of it
+    /// whether it came from outside.
+    joined: bool,
+    /// Where parts from outside could end a line, if it was joined and there are any.
+    parts: Parts,
     _charge: Charge,
 }
 
@@ -172,7 +220,12 @@ impl Map {
         self.entries.len()
     }
 
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &Value)> {
+    /// What decided which keys there are.
+    pub fn keys(&self) -> Label {
+        self.keys
+    }
+
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &Value)> {
         self.entries.iter().map(|e| (e.key.as_str(), &e.value))
     }
 
@@ -187,7 +240,27 @@ impl Text {
         &self.text
     }
     pub fn chars(&self) -> usize {
-        self.chars
+        self.chars as usize
+    }
+    /// `None` if it was not joined.
+    fn parts(&self) -> Option<&[(u32, u32)]> {
+        self.joined.then(|| joints::all(&self.parts))
+    }
+    /// Whether something that was made of it has to be remembered as joined. `was` is its own label.
+    fn differs(&self, was: Label, label: Label) -> bool {
+        self.joined || label.outside() && !was.outside()
+    }
+    /// Whether all of it is from outside, if this is its label.
+    pub fn whole(&self, label: Label) -> bool {
+        self.text.is_empty() || label.outside() && !self.joined
+    }
+    /// Whether nothing in it could end a line for somebody outside, if this is the label of the text.
+    pub fn still(&self, label: Label) -> bool {
+        if self.joined {
+            self.parts.is_none()
+        } else {
+            !label.outside() || !any_moves(&self.text)
+        }
     }
 }
 
@@ -203,56 +276,125 @@ impl List {
 /// Accounts for the memory values hold, so that a program dooms before the process runs out.
 #[derive(Debug, Clone)]
 pub(crate) struct Heap {
-    live: Rc<Cell<usize>>,
+    live: Rc<Live>,
+}
+
+/// What one machine uses. It takes memory from the others in pieces, because asking for each value would
+/// make the threads wait for each other.
+#[derive(Debug)]
+struct Live {
+    used: Cell<usize>,
+    /// Never less than `used`.
+    taken: Cell<usize>,
+    /// The memory of all machines of one process. The limit is for all of them together.
+    all: Room,
+}
+
+/// How much a machine takes, and keeps for its next values, at a time.
+const PIECE: usize = 256 * 1024;
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        self.all.give_back(self.taken.get());
+    }
 }
 
 /// Memory in use; given back when dropped.
 #[derive(Debug)]
 pub(crate) struct Charge {
     bytes: usize,
-    live: Rc<Cell<usize>>,
+    live: Rc<Live>,
 }
 
 impl Drop for Charge {
     fn drop(&mut self) {
-        self.live.set(self.live.get().saturating_sub(self.bytes));
+        let used = self.live.used.get().saturating_sub(self.bytes);
+        self.live.used.set(used);
+        let spare = self.live.taken.get().saturating_sub(used);
+        if spare > PIECE * 2 {
+            self.live.taken.set(used + PIECE);
+            self.live.all.give_back(spare - PIECE);
+        }
     }
 }
 
 impl Heap {
+    /// One that shares its limit with nobody.
     pub fn new() -> Self {
-        Heap { live: Rc::new(Cell::new(0)) }
+        Self::of(&Room::new(limits::HEAP))
+    }
+
+    pub fn of(all: &Room) -> Self {
+        Heap { live: Rc::new(Live { used: Cell::new(0), taken: Cell::new(0), all: all.clone() }) }
+    }
+
+    /// Bytes that values hold now.
+    pub fn used(&self) -> usize {
+        self.live.used.get()
     }
 
     pub fn charge(&self, bytes: usize) -> Res<Charge> {
-        let total = self.live.get().saturating_add(bytes).saturating_add(64);
-        if total > limits::HEAP {
-            return Err(HEAP_LIMIT);
+        let total = self.live.used.get().saturating_add(bytes).saturating_add(64);
+        let short = total.saturating_sub(self.live.taken.get());
+        if short > 0 {
+            // Near the limit, exactly what is needed.
+            let piece = short.max(PIECE);
+            let got = [piece, short].into_iter().find(|n| self.live.all.take(*n)).ok_or(HEAP_LIMIT)?;
+            self.live.taken.set(self.live.taken.get() + got);
         }
-        self.live.set(total);
+        self.live.used.set(total);
         Ok(Charge { bytes: bytes.saturating_add(64), live: self.live.clone() })
     }
 
     pub fn text(&self, text: String) -> Res<Rc<Text>> {
+        self.known(text, (false, None))
+    }
+
+    #[inline]
+    fn known(&self, text: String, known: (bool, Parts)) -> Res<Rc<Text>> {
         let chars = if text.is_ascii() { text.len() } else { text.chars().count() };
+        Ok(Rc::new(self.counted(text, chars, known)?))
+    }
+
+    /// The last ones are whether the text was joined, and its parts then.
+    #[inline(always)]
+    fn counted(&self, text: String, chars: usize, (joined, parts): (bool, Parts)) -> Res<Text> {
         if chars > limits::TEXT {
             return Err(TEXT_LIMIT);
         }
-        Ok(Rc::new(Text { _charge: self.charge(text.capacity())?, text, chars }))
+        let chars = u32::try_from(chars).map_err(|_| TEXT_LIMIT)?;
+        let charge = self.charge(text.capacity().saturating_add(joints::room(&parts)))?;
+        Ok(Text { text, chars, joined, parts, _charge: charge })
     }
 
-    /// The text that was built. Its characters are counted already. `before` is what `TextBuf::after` kept.
+    /// A Str that was made from `old` letter by letter, so that everything has kept its place. `label` can say more
+    /// than that of the old one, `was`.
+    pub fn as_before(&self, text: String, (old, was): (&Text, Label), label: Label) -> Res<Value> {
+        let known = (old.differs(was, label), old.parts.clone());
+        Ok(Value::new(Data::Str(self.known(text, known)?), label))
+    }
+
+    /// A Str from pieces that are all [`Text::still`]. `whole` says that all of it is from outside.
+    pub fn still(&self, text: String, whole: bool, label: Label) -> Res<Value> {
+        Ok(Value::new(Data::Str(self.known(text, (label.outside() && !whole, None))?), label))
+    }
+
+    /// A piece of a text, by its bytes.
+    pub fn piece(&self, (of, was): (&Text, Label), range: Range<usize>, label: Label) -> Res<Value> {
+        let text = of.text.get(range.clone()).ok_or(FAULT)?.to_string();
+        let known = (of.differs(was, label), within(&of.parts, range));
+        Ok(Value::new(Data::Str(self.known(text, known)?), label))
+    }
+
+    /// A Str from what was joined. `label` is that of all its pieces together.
+    pub fn joined(&self, buf: TextBuf, before: Option<Rc<Text>>, label: Label) -> Res<Value> {
+        let new = self.counted(buf.text, buf.chars, buf.made.known(label.outside()))?;
+        Ok(Value::new(Data::Str(instead(before, new)?), label))
+    }
+
+    /// Markup or JSON that was built. Its characters are counted already. `before` is what `TextBuf::after` kept.
     pub fn built(&self, buf: TextBuf, before: Option<Rc<Text>>) -> Res<Rc<Text>> {
-        let TextBuf { text, chars } = buf;
-        let new = Text { _charge: self.charge(text.capacity())?, text, chars };
-        if let Some(mut t) = before {
-            if let Some(own) = Rc::get_mut(&mut t) {
-                *own = new;
-                return Ok(t);
-            }
-            return Err(FAULT);
-        }
-        Ok(Rc::new(new))
+        instead(before, self.counted(buf.text, buf.chars, (false, None))?)
     }
 
     pub fn str(&self, text: String, label: Label) -> Res<Value> {
@@ -338,7 +480,9 @@ impl Heap {
             // The key was already there, so both its labels say why it is.
             Ok(at) => {
                 if let Some(e) = entries.get_mut(at) {
-                    *e = Entry { key: e.key.clone(), label: e.label.join(key.label), value };
+                    // Of two equal texts, the one that says more about its parts.
+                    let known = if text.joined { text } else { &e.key };
+                    *e = Entry { key: known.clone(), label: e.label.join(key.label), value };
                 }
             }
             Err(at) => entries.insert(at, Entry { key: text.clone(), label: key.label, value }),
@@ -346,13 +490,14 @@ impl Heap {
         self.map(entries, map.label)
     }
 
-    /// `map[key]`: a list holding the value, or an empty one. Either answer depends on every key.
+    /// `map[key]`: a list holding the value, or an empty one. Either answer depends on every key. A value that is found
+    /// by the name of a person is not that name.
     pub fn get(&self, map: &Map, label: Label, key: &Value) -> Res<Value> {
         let Data::Str(text) = &key.data else {
             return Err(doom("R004", "a map is indexed by a string"));
         };
         let found = map.find(text.as_str()).ok().and_then(|at| map.entries.get(at));
-        let label = label.join(map.keys).join(key.label);
+        let label = label.join(map.keys).join(key.label).nameless();
         self.list(found.map(|e| e.value.clone()).into_iter().collect(), label)
     }
 
@@ -364,6 +509,8 @@ impl Heap {
         self.list(keys, map.label)
     }
 }
+
+pub(crate) const NESTED: Doom = doom("R012", "values are nested too deeply");
 
 /// The joined labels of what a container holds, and the depth of the container.
 fn around<'v>(values: impl Iterator<Item = &'v Value>) -> Res<(Label, u32)> {
@@ -378,7 +525,7 @@ fn around<'v>(values: impl Iterator<Item = &'v Value>) -> Res<(Label, u32)> {
         });
     }
     if depth >= limits::NESTING {
-        return Err(doom("R012", "values are nested too deeply"));
+        return Err(NESTED);
     }
     Ok((inner, depth + 1))
 }
@@ -388,6 +535,17 @@ fn around<'v>(values: impl Iterator<Item = &'v Value>) -> Res<(Label, u32)> {
 pub(crate) struct TextBuf {
     text: String,
     chars: usize,
+    /// Which pieces came from outside. Only what is added with [`TextBuf::value`] and [`TextBuf::part`] counts, so this
+    /// says nothing about markup and JSON.
+    made: Made,
+}
+
+/// The new text, at the place of the one that it grew from.
+#[inline(always)]
+fn instead(before: Option<Rc<Text>>, new: Text) -> Res<Rc<Text>> {
+    let Some(mut t) = before else { return Ok(Rc::new(new)) };
+    *Rc::get_mut(&mut t).ok_or(FAULT)? = new;
+    Ok(t)
 }
 
 impl TextBuf {
@@ -397,12 +555,49 @@ impl TextBuf {
 
     /// Has room for `bytes` at once, so that a long text is not copied again as it grows.
     pub fn with_room(bytes: usize) -> TextBuf {
-        TextBuf { text: String::with_capacity(bytes.min(limits::TEXT)), chars: 0 }
+        TextBuf { text: String::with_capacity(bytes.min(limits::TEXT)), ..TextBuf::default() }
     }
 
-    /// Appends a text whose characters are counted already.
+    /// Appends markup or JSON, whose characters are counted already.
     pub fn text(&mut self, t: &Text) -> Res<()> {
-        self.add(&t.text, t.chars)
+        self.add(&t.text, t.chars())
+    }
+
+    /// Appends a text with this label.
+    pub fn whole(&mut self, t: &Text, label: Label) -> Res<()> {
+        let start = self.text.len();
+        self.add(&t.text, t.chars())?;
+        self.made.add(&self.text, start, t.parts(), label.outside());
+        Ok(())
+    }
+
+    /// Appends one character, `n` times.
+    pub fn many(&mut self, c: &str, n: usize, label: Label) -> Res<()> {
+        let start = self.text.len();
+        self.chars = self.chars.saturating_add(n);
+        if self.chars > limits::TEXT {
+            return Err(TEXT_LIMIT);
+        }
+        self.text.extend(std::iter::repeat_n(c, n));
+        self.made.add(&self.text, start, None, label.outside());
+        Ok(())
+    }
+
+    /// Appends a piece of a text with this label, by its bytes.
+    pub fn part(&mut self, t: &Text, range: Range<usize>, label: Label) -> Res<()> {
+        let start = self.text.len();
+        self.push(t.text.get(range.clone()).ok_or(FAULT)?)?;
+        let parts = within(&t.parts, range);
+        self.made.add(&self.text, start, t.joined.then(|| joints::all(&parts)), label.outside());
+        Ok(())
+    }
+
+    /// Appends something that no visitor wrote.
+    fn own(&mut self, s: &str) -> Res<()> {
+        let start = self.text.len();
+        self.push(s)?;
+        self.made.add(&self.text, start, None, false);
+        Ok(())
     }
 
     fn add(&mut self, s: &str, chars: usize) -> Res<()> {
@@ -416,32 +611,39 @@ impl TextBuf {
 
     /// Appends the text form of `v`; with `redact`, secret values become `[REDACTED]`.
     pub fn value(&mut self, v: &Value, redact: bool) -> Res<()> {
+        self.form(v, v.label, redact)
+    }
+
+    /// `label` is that of the value and of the lists around it.
+    fn form(&mut self, v: &Value, label: Label, redact: bool) -> Res<()> {
         if redact && v.label.secret() {
-            return self.push("[REDACTED]");
+            return self.own("[REDACTED]");
         }
         match &v.data {
-            Data::None => self.push("none"),
-            Data::Bool(true) => self.push("true"),
-            Data::Bool(false) => self.push("false"),
+            Data::None => self.own("none"),
+            Data::Bool(true) => self.own("true"),
+            Data::Bool(false) => self.own("false"),
             Data::Int(n) => {
                 let before = self.text.len();
                 write!(self.text, "{n}").map_err(|_| FAULT)?;
                 // Digits and a sign are one byte each.
-                self.add("", self.text.len() - before)
+                self.add("", self.text.len() - before)?;
+                self.made.add(&self.text, before, None, false);
+                Ok(())
             }
-            Data::Str(t) | Data::Html(t) | Data::Json(t) => self.text(t),
+            Data::Str(t) | Data::Html(t) | Data::Json(t) => self.whole(t, label),
             Data::List(l) => {
-                self.push("[")?;
+                self.own("[")?;
                 for (i, item) in l.items.iter().enumerate() {
                     if i > 0 {
-                        self.push(", ")?;
+                        self.own(", ")?;
                     }
-                    self.value(item, redact)?;
+                    self.form(item, label.join(item.label), redact)?;
                 }
-                self.push("]")
+                self.own("]")
             }
             Data::Map(_) => Err(doom("R004", "a map has no text form")),
-            Data::File(_) => Err(doom("R004", "a file has no text form")),
+            Data::File(_) | Data::Upload(_) => Err(doom("R004", "a file has no text form")),
         }
     }
 
@@ -476,19 +678,25 @@ impl TextBuf {
 
     /// Goes on writing behind `t`, for about `bytes` in all. If nobody else has this text, it grows instead of
     /// being copied. The second result keeps its share of the memory until the new text has its own.
-    pub fn after(mut t: Rc<Text>, bytes: usize) -> (TextBuf, Option<Rc<Text>>) {
+    pub fn after(mut t: Rc<Text>, bytes: usize, label: Label) -> (TextBuf, Option<Rc<Text>>) {
         if let Some(own) = Rc::get_mut(&mut t) {
-            let buf = TextBuf { text: std::mem::take(&mut own.text), chars: own.chars };
+            let made = Made::of(own.joined, own.parts.take(), label.outside(), &own.text);
+            let buf = TextBuf { chars: own.chars(), text: std::mem::take(&mut own.text), made };
             return (buf, Some(t));
         }
         let mut buf = TextBuf::with_room(bytes);
         buf.text.push_str(&t.text);
-        buf.chars = t.chars;
+        buf.chars = t.chars();
+        buf.made = Made::of(t.joined, t.parts.clone(), label.outside(), &t.text);
         (buf, None)
     }
 
     pub fn finish(self) -> String {
         self.text
+    }
+
+    pub fn len(&self) -> usize {
+        self.text.len()
     }
 }
 
@@ -524,10 +732,36 @@ impl Value {
         }
     }
 
+    /// The label of its text form. Nothing in that of a list shows where an item ends, so a name there needs a list of
+    /// its own.
+    pub fn as_text_label(&self) -> Label {
+        match &self.data {
+            Data::List(l) => match l.items.as_slice() {
+                [one] => self.label.join(one.as_text_label()),
+                _ => self.deep().unsure(),
+            },
+            _ => self.deep(),
+        }
+    }
+
     pub fn text_form(&self, redact: bool) -> Res<String> {
         let mut buf = TextBuf::default();
         buf.value(self, redact)?;
         Ok(buf.finish())
+    }
+
+    /// What `print` writes: the text form without secrets, in which nothing from outside leaves the line that it
+    /// shares with something else. Also says whether something had to be kept there. Markup and JSON have rules of
+    /// their own for what a value may do in them.
+    pub fn printed(&self) -> Res<(String, bool)> {
+        let mut buf = TextBuf::default();
+        buf.value(self, true)?;
+        if matches!(self.data, Data::Html(_) | Data::Json(_)) {
+            return Ok((buf.text, false));
+        }
+        let kept = on_their_lines(&buf.text, joints::all(&buf.made.known(false).1));
+        let changed = kept.is_some();
+        Ok((kept.unwrap_or(buf.text), changed))
     }
 
     /// The text of a Str, Html or Json, as something that can move.
@@ -613,8 +847,149 @@ pub(crate) fn equal(a: &Value, b: &Value) -> Res<bool> {
             }
             // Not by what is in them, which the program would learn with one question after the other.
             (Data::File(x), Data::File(y)) => x.path == y.path,
+            (Data::Upload(_), _) | (_, Data::Upload(_)) => {
+                return Err(doom("R004", "a file that a visitor sent cannot be compared"));
+            }
             _ => false,
         })
     }
     same(a, b, &mut { MAX_COMPARISONS })
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_machines_share_one_limit() {
+        let all = Room::new(limits::HEAP);
+        let (one, two) = (Heap::of(&all), Heap::of(&all));
+        let held = one.charge(limits::HEAP - 1_000_000).unwrap();
+        let more = two.charge(500_000).unwrap();
+        assert!(two.charge(600_000).is_err() && one.charge(600_000).is_err());
+        drop(held);
+        // What one machine gives back, another one can have.
+        let most = two.charge(limits::HEAP - 1_000_000 - PIECE).unwrap();
+        drop((more, most, one, two));
+        assert_eq!(all.taken(), 0);
+        // Alone, a machine can use it to the last byte.
+        let alone = Heap::of(&all);
+        let first = alone.charge(1_000).unwrap();
+        let rest = alone.charge(limits::HEAP - 1_000 - 128).unwrap();
+        assert!(alone.charge(0).is_err());
+        drop((first, rest));
+    }
+
+    #[test]
+    fn many_threads_never_take_too_much() {
+        let all = Room::new(limits::HEAP);
+        std::thread::scope(|s| {
+            for thread in 0..8 {
+                let all = &all;
+                s.spawn(move || {
+                    for n in 0..200 {
+                        let heap = Heap::of(all);
+                        let kept: Vec<_> =
+                            (0..40).filter_map(|i| heap.charge((n * 7 + i + thread) * 9_973).ok()).collect();
+                        assert!(all.taken() <= limits::HEAP);
+                        assert!(heap.used() >= kept.len() * 64);
+                    }
+                });
+            }
+        });
+        assert_eq!(all.taken(), 0);
+    }
+
+    /// Each rule for a label, for the facts that it is about.
+    #[test]
+    fn labels_say_what_they_are_about() {
+        let join = |all: &[Label]| all.iter().fold(Label::NONE, |l, other| l.join(*other));
+        let (u, who, personal) = (Label::U, Label::WHO, Label::PERSONAL);
+        for (from, to) in [
+            (join(&[u, who]), join(&[who, Label::CONVERTED])),
+            (join(&[u, personal]), join(&[personal, Label::CONVERTED])),
+            // With something else beside it, or in doubt, it is not the name any more, and still about that person.
+            (join(&[u, who, personal]), join(&[personal, Label::OWN, Label::CONVERTED])),
+            (join(&[u, Label::UNSURE]), join(&[personal, Label::OWN, Label::CONVERTED])),
+            (join(&[Label::CHECKED, who]), join(&[who, Label::CONVERTED])),
+            (who, who),
+        ] {
+            assert_eq!(from.converted(), to, "{from:?}");
+        }
+        let all = [
+            u,
+            Label::S,
+            personal,
+            who,
+            Label::VISITOR,
+            Label::NUMBER,
+            Label::CHECKED,
+            Label::PRIVATE,
+            Label::OWN,
+            Label::UNSURE,
+        ];
+        let those = |of: &dyn Fn(Label) -> bool| all.iter().filter(|l| of(**l)).copied().collect::<Vec<_>>();
+        assert_eq!(those(&Label::names), [who, Label::UNSURE]);
+        assert_eq!(those(&|l| l.kept() == l), [personal, who, Label::PRIVATE, Label::OWN, Label::UNSURE]);
+        assert_eq!(those(&|l| l.about() == l), [personal, who]);
+        assert_eq!(those(&Label::outside), [u, Label::CHECKED]);
+        assert_eq!(join(&all).kept(), join(&[personal, who, Label::PERSON, Label::UNSURE]));
+    }
+
+    /// What is found in a map says something about all of its keys and about the one that was asked for, and a key that
+    /// is there twice says why it is there.
+    #[test]
+    fn a_map_keeps_the_labels_of_its_keys() {
+        let h = Heap::new();
+        let text = |t: &str, l| h.str(t.into(), l).unwrap();
+        let map = |l| h.put(h.empty_map().unwrap(), &text("a", l), text("x", Label::NONE)).unwrap();
+        let get = |map: &Value, key: &Value| {
+            let Data::Map(m) = &map.data else { unreachable!() };
+            h.get(m, map.label, key).unwrap()
+        };
+        assert_eq!(get(&map(Label::NONE), &text("a", Label::NONE)).label, Label::NONE);
+        for key in ["a", "b"] {
+            assert_eq!(get(&map(Label::S), &text(key, Label::NONE)).label, Label::S, "{key}");
+            assert_eq!(get(&map(Label::NONE), &text(key, Label::U)).label, Label::U, "{key}");
+        }
+        for (one, other) in [(Label::S, Label::NONE), (Label::NONE, Label::S)] {
+            let twice = h.put(map(one), &text("a", other), text("y", Label::NONE)).unwrap();
+            assert_eq!(get(&twice, &text("b", Label::NONE)).label, Label::S);
+            let keys = h.keys(&twice).unwrap();
+            assert_eq!(keys.deep(), Label::S);
+        }
+        // Maps are the same if their keys and values are.
+        let of = |key: &str, value: &str| {
+            h.map_of([(key.into(), text(value, Label::NONE))].into(), Label::NONE).unwrap()
+        };
+        assert!(equal(&of("a", "x"), &of("a", "x")).unwrap());
+        assert!(!equal(&of("a", "x"), &of("b", "x")).unwrap());
+        assert!(!equal(&of("a", "x"), &of("a", "y")).unwrap());
+    }
+
+    #[test]
+    fn a_list_and_its_text_have_the_labels_of_the_items() {
+        let h = Heap::new();
+        let list = |inner, outer| h.list(vec![h.str("ann".into(), inner).unwrap()], outer).unwrap();
+        let (u, who) = (Label::U, Label::WHO);
+        // One name in a list of its own is still that name.
+        assert_eq!(list(who, u).as_text_label(), who.join(u));
+        assert_eq!(h.list(vec![list(who, u)], Label::S).unwrap().as_text_label(), who.join(u).join(Label::S));
+        let two = h.list(vec![h.str("ann".into(), who).unwrap(), Value::int(1, u)], Label::NONE).unwrap();
+        assert_eq!(two.as_text_label(), Label::UNSURE.join(u));
+        // Where an item was says so of the item as well.
+        let place = |l| crate::number::Number::read(&Value::int(0, l)).unwrap();
+        let Data::List(items) = &list(Label::NONE, Label::NONE).data else { unreachable!() };
+        for l in [u, Label::S, Label::PERSONAL] {
+            assert_eq!(place(l).item(items, Label::NONE).unwrap().label, l);
+            assert_eq!(place(Label::NONE).item(items, l).unwrap().label, l);
+        }
+    }
+
+    /// Nobody can ask for more room at once than a text can have.
+    #[test]
+    fn a_text_begins_with_little_room() {
+        assert!(TextBuf::with_room(usize::MAX).text.capacity() <= 2 * limits::TEXT);
+    }
 }

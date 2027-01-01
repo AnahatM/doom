@@ -1,6 +1,6 @@
 //! Tokens (SPEC.md section 3).
 
-use crate::{StrLit, SyntaxError};
+use crate::{slips, SyntaxError};
 use std::ops::Range;
 
 /// Longest text one string literal may hold, in Unicode scalar values. Same as the runtime limit.
@@ -10,7 +10,7 @@ const KEYWORDS: [&str; 19] = [
     "module", "needs", "fn", "let", "if", "else", "while", "return", "true", "false", "struct", "match",
     "for", "in", "with", "some", "none", "import", "pub",
 ];
-const PUNCT2: [&str; 8] = ["==", "!=", "<=", ">=", "&&", "||", "->", "=>"];
+const PUNCT2: [&str; 9] = ["==", "!=", "<=", ">=", "&&", "||", "->", "=>", "??"];
 const PUNCT1: [&str; 19] =
     ["(", ")", "{", "}", "[", "]", ",", ".", "=", "<", ">", "+", "-", "*", "/", "%", "!", ";", ":"];
 
@@ -19,9 +19,42 @@ pub(crate) enum Tok {
     Ident(String),
     Kw(&'static str),
     Int(i64),
-    Str(StrLit),
+    Str(Box<Text>),
     P(&'static str),
     Eof,
+}
+
+/// A string: `lits[0] {holes[0]} lits[1] ... lits[n]`. Lines are counted from the one with the opening
+/// quotes, so that a string that moved to another place in the file is still the same.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Text {
+    pub lits: Vec<String>,
+    pub holes: Vec<Hole>,
+    /// The line of the first character.
+    pub down: u32,
+    /// Where each line after the first begins: the part, and the byte in it.
+    pub starts: Vec<(usize, usize)>,
+}
+
+/// `{name}` or `{name.field.field}`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Hole {
+    pub names: Vec<String>,
+    pub down: u32,
+}
+
+impl Text {
+    fn new(down: u32) -> Text {
+        Text { lits: vec![String::new()], holes: Vec::new(), down, starts: Vec::new() }
+    }
+
+    /// The text of a plain literal, or `None` if the string has holes.
+    pub fn plain(&self) -> Option<&str> {
+        match (self.lits.as_slice(), self.holes.is_empty()) {
+            ([only], true) => Some(only),
+            _ => None,
+        }
+    }
 }
 
 impl Tok {
@@ -161,57 +194,156 @@ impl<'a> Lexer<'a> {
                 return Ok(Tok::P(p));
             }
         }
-        self.err(format!("unexpected character {c:?}"))
+        let advice = slips::character(self.rest).map_or(String::new(), |advice| format!("; {advice}"));
+        self.err(format!("unexpected character {c:?}{advice}"))
     }
 
     /// The rest of a string literal, after its opening quote.
     fn string(&mut self) -> Result<Tok, SyntaxError> {
-        let (mut lits, mut holes, mut buf) = (Vec::new(), Vec::new(), String::new());
-        let mut len = 0usize;
+        if self.rest.starts_with("\"\"") {
+            self.take(2);
+            return self.long_string();
+        }
+        let mut text = Text::new(0);
+        let mut len = 0;
         loop {
-            let Some(c) = self.rest.chars().next().filter(|c| !matches!(c, '\n' | '\r')) else {
-                return self.err("unterminated string");
-            };
-            self.take(c.len_utf8());
-            let next = self.rest.chars().next();
-            match c {
-                '"' => {
-                    lits.push(buf);
-                    return Ok(Tok::Str(StrLit { lits, holes }));
-                }
-                '\\' => {
-                    buf.push(match next {
-                        Some('n') => '\n',
-                        Some('t') => '\t',
-                        Some('"') => '"',
-                        Some('\\') => '\\',
-                        _ => return self.err("unknown escape in string; use \\n \\t \\\" or \\\\"),
-                    });
+            self.plain(&mut text, &mut len)?;
+            match self.rest.chars().next() {
+                None | Some('\n' | '\r') => return self.err("unterminated string"),
+                Some('"') => {
                     self.take(1);
+                    return Ok(Tok::Str(Box::new(text)));
                 }
-                '{' if next == Some('{') => {
-                    buf.push('{');
-                    self.take(1);
-                }
-                '{' => {
-                    let n = ident_len(self.rest);
-                    if n == 0 || !self.rest[n..].starts_with('}') {
-                        return self.err("interpolation must be {identifier}; write {{ for a literal brace");
-                    }
-                    holes.push(self.take(n).to_string());
-                    self.take(1);
-                    lits.push(std::mem::take(&mut buf));
-                }
-                '}' if next == Some('}') => {
-                    buf.push('}');
-                    self.take(1);
-                }
-                '}' => return self.err("single '}' in string; write }} for a literal brace"),
-                _ => buf.push(c),
+                Some(c) => self.character(c, &mut text, 0, &mut len)?,
             }
-            len += 1;
-            if len > MAX_STRING {
-                return self.err("string literal is too long");
+        }
+    }
+
+    /// The rest of a long string, after its opening quotes. The line that ends it says how far the text is
+    /// indented.
+    fn long_string(&mut self) -> Result<Tok, SyntaxError> {
+        let Some((after, below)) = self.rest.split_once('\n').filter(|(after, _)| after.trim().is_empty())
+        else {
+            return self.err(
+                "a long string begins with \"\"\" at the end of a line, and its text stands on the lines below",
+            );
+        };
+        let mut lines = below.split_inclusive('\n');
+        let mut text_lines = Vec::new();
+        let indent = loop {
+            let Some(line) = lines.next() else {
+                return self.err("this long string has no end; a line that begins with \"\"\" ends it");
+            };
+            let text = line.trim_start_matches([' ', '\t']);
+            if text.starts_with("\"\"\"") {
+                break line.get(..line.len() - text.len()).unwrap_or_default();
+            }
+            text_lines.push(line);
+        };
+        self.take(after.len() + 1);
+        self.line += 1;
+        let mut text = Text::new(1);
+        let mut len = 0;
+        for (n, line) in text_lines.into_iter().enumerate() {
+            if n > 0 {
+                self.add('\n', &mut text, &mut len)?;
+                let part = text.lits.len() - 1;
+                text.starts.push((part, text.lits.last().map_or(0, String::len)));
+            }
+            let blank = line.trim().is_empty();
+            let shown = line.trim_end_matches('\n').trim_end_matches('\r');
+            let shown = match shown.strip_prefix(indent) {
+                Some(shown) => shown,
+                None if blank => "",
+                None => {
+                    return self
+                        .err("this line of a long string stands further left than the \"\"\" that ends it")
+                }
+            };
+            // The rest of the file is not part of this line.
+            let mut inside = Lexer { rest: shown, line: self.line };
+            loop {
+                inside.plain(&mut text, &mut len)?;
+                let Some(c) = inside.rest.chars().next() else { break };
+                if inside.rest.starts_with("\"\"\"") {
+                    return inside
+                        .err("the \"\"\" that ends a long string stands at the beginning of a line");
+                }
+                inside.character(c, &mut text, n as u32 + 1, &mut len)?;
+            }
+            self.take(line.len());
+            self.line += 1;
+        }
+        self.take(indent.len() + 3);
+        Ok(Tok::Str(Box::new(text)))
+    }
+
+    /// Everything up to the next character that means something in a string.
+    fn plain(&mut self, text: &mut Text, len: &mut usize) -> Result<(), SyntaxError> {
+        let end = self.rest.bytes().position(|b| matches!(b, b'"' | b'\\' | b'{' | b'}' | b'\n' | b'\r'));
+        let plain = self.take(end.unwrap_or(self.rest.len()));
+        self.counted(plain.chars().count(), len)?;
+        text.lits.last_mut().into_iter().for_each(|lit| lit.push_str(plain));
+        Ok(())
+    }
+
+    fn add(&self, c: char, text: &mut Text, len: &mut usize) -> Result<(), SyntaxError> {
+        self.counted(1, len)?;
+        text.lits.last_mut().into_iter().for_each(|lit| lit.push(c));
+        Ok(())
+    }
+
+    fn counted(&self, more: usize, len: &mut usize) -> Result<(), SyntaxError> {
+        *len += more;
+        if *len > MAX_STRING {
+            return self.err("string literal is too long");
+        }
+        Ok(())
+    }
+
+    /// The next character of a string, which is `c`, with what an escape or a hole needs after it.
+    fn character(&mut self, c: char, text: &mut Text, down: u32, len: &mut usize) -> Result<(), SyntaxError> {
+        self.take(c.len_utf8());
+        let next = self.rest.chars().next();
+        let c = match c {
+            '\\' => match next {
+                Some('n') => '\n',
+                Some('t') => '\t',
+                Some('"') => '"',
+                Some('\\') => '\\',
+                _ => return self.err("unknown escape in string; use \\n \\t \\\" or \\\\"),
+            },
+            '{' if next != Some('{') => {
+                text.holes.push(Hole { names: self.hole()?, down });
+                text.lits.push(String::new());
+                return Ok(());
+            }
+            '}' if next != Some('}') => {
+                return self.err("single '}' in string; write }} for a literal brace");
+            }
+            '{' | '}' => c,
+            _ => return self.add(c, text, len),
+        };
+        self.take(1);
+        self.add(c, text, len)
+    }
+
+    /// `name}` or `name.field}`, after the opening brace.
+    fn hole(&mut self) -> Result<Vec<String>, SyntaxError> {
+        let mut names = Vec::new();
+        loop {
+            let n = ident_len(self.rest);
+            let after = self.rest.get(n..).and_then(|rest| rest.chars().next());
+            if n == 0 || !matches!(after, Some('.' | '}')) {
+                return self.err(
+                    "a hole holds a variable or a field of one, as in {user} or {user.name}; give anything else a \
+                     name with 'let' first, and write {{ for a literal brace",
+                );
+            }
+            names.push(self.take(n).to_string());
+            self.take(1);
+            if after == Some('}') {
+                return Ok(names);
             }
         }
     }
@@ -231,9 +363,9 @@ mod tests {
 
     #[test]
     fn strings_split_into_parts_and_holes() {
-        let Tok::Str(s) = &toks(r#""a{x}{y}{{b}}\n""#)[0] else { panic!() };
+        let Tok::Str(s) = &toks(r#""a{x}{y.z}{{b}}\n""#)[0] else { panic!() };
         assert_eq!(s.lits, ["a", "", "{b}\n"]);
-        assert_eq!(s.holes, ["x", "y"]);
+        assert_eq!(s.holes.iter().map(|h| h.names.join(".")).collect::<Vec<_>>(), ["x", "y.z"]);
         assert_eq!(s.plain(), None);
         let Tok::Str(s) = &toks(r#""""#)[0] else { panic!() };
         assert_eq!(s.plain(), Some(""));
@@ -248,11 +380,48 @@ mod tests {
             r#""{}""#,
             r#""{1a}""#,
             r#""{a b}""#,
+            r#""{a.}""#,
+            r#""{.a}""#,
+            r#""{a..b}""#,
+            r#""{a.1}""#,
+            r#""{a[0]}""#,
+            r#""{f(a)}""#,
             r#""}""#,
             r#""{a""#,
             "\"a\\",
         ] {
             error(src);
+        }
+    }
+
+    #[test]
+    fn long_strings_lose_their_indentation() {
+        let one = |src: &str| match &toks(src)[0] {
+            Tok::Str(s) => s.clone(),
+            other => panic!("{other:?}"),
+        };
+        let s = one("\"\"\"\r\n    <a href=\"/\">\r\n\r\n      {x.y}\\n\r\n    \t{{\n   \n    \"\"\") b");
+        assert_eq!(s.lits, ["<a href=\"/\">\n\n  ", "\n\n\t{\n"]);
+        assert_eq!((s.holes[0].down, s.down), (3, 1));
+        assert_eq!(s.starts, [(0, 13), (0, 14), (1, 2), (1, 5)]);
+        assert_eq!(one("\"\"\"\n\"\"\"").plain(), Some(""));
+        assert_eq!(one("\"\"\"  \n\n  \"\"\"").plain(), Some(""));
+        assert_eq!(one("\"\"\"\n a\n\"\"\"").plain(), Some(" a"));
+        assert_eq!(one("\"\"\"\na \"\" \\\"\\\"\\\" \"\n\"\"\"").plain(), Some("a \"\" \"\"\" \""));
+        let lines: Vec<u32> = lex("a \"\"\"\n b\n \"\"\" c\nd").unwrap().toks.iter().map(|t| t.1).collect();
+        assert_eq!(lines, [1, 1, 3, 4, 4]);
+        for (src, line) in [
+            ("\"\"\"a\n\"\"\"", 1),
+            ("\"\"\"", 1),
+            ("\n\"\"\"\na\n", 2),
+            ("\"\"\"\n  a\n b\n  \"\"\"", 3),
+            ("\"\"\"\n\ta\n  \"\"\"", 2),
+            ("\"\"\"\na\"\"\"\n\"\"\"", 2),
+            ("\"\"\"\na\n{b c}\n\"\"\"", 3),
+            ("\"\"\"\na\n}\n\"\"\"", 3),
+            ("\"\"\"\na\\\nb\n\"\"\"", 2),
+        ] {
+            assert_eq!(error(src).line, line, "{src}");
         }
     }
 

@@ -54,7 +54,7 @@ fn a_file_is_sent_as_it_is() {
     let answer = answers(&dir, consts, code).unwrap();
     let head = String::from_utf8(answer.bytes(false, false)).unwrap();
     assert!(
-        head.contains("\r\nContent-Disposition: attachment\r\nContent-Type: text/plain; charset=utf-8\r\n")
+        head.contains("\r\nContent-Disposition: attachment; filename=\"notes.txt\"\r\nContent-Type: text/plain; charset=utf-8\r\n")
     );
     assert!(head.ends_with("\r\nContent-Length: 5\r\n\r\n"), "{head}");
 }
@@ -169,4 +169,25 @@ fn a_file_over_a_limit_is_refused() {
         zeros.set_len(size).unwrap();
         assert_eq!(answers(&dir, consts.clone(), code.clone()).err(), end, "{size}");
     }
+}
+
+#[test]
+fn a_file_that_has_to_wait_is_on_record() {
+    let dir = Dir::new("served-record");
+    fs::File::create(dir.0.join("data/a.zip")).unwrap().set_len(limits::FILE as u64).unwrap();
+    let (consts, code) = file("data/a.zip");
+    with(&dir, consts, code, |m, main| {
+        let answers: Vec<Answer> = (0..17)
+            .map(|_| {
+                m.heap = crate::value::Heap::new();
+                m.fuel = limits::FUEL;
+                let answer = m.call(main, Vec::new()).unwrap();
+                let answer = m.reply(&answer).unwrap();
+                m.with_room(answer).unwrap()
+            })
+            .collect();
+        assert_eq!(answers.last().unwrap().status, 503);
+        let events = m.recorded().concat();
+        assert_eq!(events.matches("too many files at once").count(), 1, "{events}");
+    });
 }

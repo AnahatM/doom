@@ -2,7 +2,7 @@
 //! is reused, nothing is followed, and anything unusual in a response ends the request.
 
 use crate::doom::{doom, Doom, Res, TEXT_LIMIT};
-use crate::wire::{failure, Source, Timed, BROKEN, MALFORMED, SLOW, UNPROVEN};
+use crate::wire::{failure, Ends, Source, Timed, BROKEN, MALFORMED, SLOW, UNPROVEN};
 use doom_code::limits;
 use doom_code::origin::{public, Origin};
 use rustls::pki_types::ServerName;
@@ -27,7 +27,7 @@ const NOTICES: usize = 8;
 /// too large (R012) have others, because they are limits of the program.
 pub(crate) const FAILED: &str = "R050";
 const PRIVATE: Doom = doom("R020", "this name leads to a private address");
-const UNREACHABLE: Doom = doom("R050", "the server could not be reached");
+pub(crate) const UNREACHABLE: Doom = doom("R050", "the server could not be reached");
 const ENCODED: Doom = doom("R050", "the response is compressed, which was not asked for");
 
 pub(crate) struct Request<'a> {
@@ -64,7 +64,8 @@ impl Client {
         Self::trusting(RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() })
     }
 
-    fn trusting(roots: RootCertStore) -> Res<Self> {
+    /// One that trusts nobody but these authorities.
+    pub fn trusting(roots: RootCertStore) -> Res<Self> {
         let config = ClientConfig::builder_with_provider(cryptography())
             .with_safe_default_protocol_versions()
             .map_err(|_| doom("R099", "TLS is not available"))?
@@ -74,45 +75,61 @@ impl Client {
     }
 
     /// Sends the request and returns the address that answered with its reply.
-    pub fn send(&self, request: &Request) -> Res<(IpAddr, Reply)> {
+    /// It gives up soon after `ends` was set.
+    pub fn send(&self, request: &Request, ends: Ends) -> Res<(IpAddr, Reply)> {
         let until = Instant::now() + WHOLE;
         let addresses = resolve(request.origin)?;
-        self.send_to(&addresses, request, until)
+        self.send_to(&addresses, request, until, ends)
     }
 
-    fn send_to(&self, addresses: &[SocketAddr], request: &Request, until: Instant) -> Res<(IpAddr, Reply)> {
-        let connect = (Instant::now() + CONNECT).min(until);
-        let mut failed = UNREACHABLE;
-        for address in addresses {
-            let left = connect.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Err(SLOW);
-            }
-            match TcpStream::connect_timeout(address, left) {
-                Ok(stream) => {
-                    let reply = self.exchange(Timed { stream, until }, request)?;
-                    return Ok((address.ip(), reply));
-                }
-                Err(e) if e.kind() == ErrorKind::TimedOut => failed = SLOW,
-                Err(_) => failed = UNREACHABLE,
-            }
-        }
-        Err(failed)
+    fn send_to(
+        &self,
+        addresses: &[SocketAddr],
+        request: &Request,
+        until: Instant,
+        ends: Ends,
+    ) -> Res<(IpAddr, Reply)> {
+        let (address, mut stream) = connect(addresses, until)?;
+        stream.ends = Some(ends);
+        Ok((address, self.exchange(stream, request)?))
     }
 
     fn exchange(&self, stream: Timed, request: &Request) -> Res<Reply> {
         if !request.origin.secure {
             return talk(stream, request);
         }
-        let name = ServerName::try_from(request.origin.host.clone()).map_err(|_| UNPROVEN)?;
-        let connection = ClientConnection::new(self.0.clone(), name).map_err(|_| UNPROVEN)?;
-        talk(StreamOwned::new(connection, stream), request)
+        talk(self.secured(&request.origin.host, stream)?, request)
     }
+
+    /// The same connection, encrypted, once the server has proved that it is `host`.
+    pub fn secured(&self, host: &str, stream: Timed) -> Res<StreamOwned<ClientConnection, Timed>> {
+        let name = ServerName::try_from(host.to_string()).map_err(|_| UNPROVEN)?;
+        let connection = ClientConnection::new(self.0.clone(), name).map_err(|_| UNPROVEN)?;
+        Ok(StreamOwned::new(connection, stream))
+    }
+}
+
+/// Connects to the first of these addresses that answers, and says which one it was.
+pub(crate) fn connect(addresses: &[SocketAddr], until: Instant) -> Res<(IpAddr, Timed)> {
+    let connect = (Instant::now() + CONNECT).min(until);
+    let mut failed = UNREACHABLE;
+    for address in addresses {
+        let left = connect.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(SLOW);
+        }
+        match TcpStream::connect_timeout(address, left) {
+            Ok(stream) => return Ok((address.ip(), Timed { stream, until, ends: None })),
+            Err(e) if e.kind() == ErrorKind::TimedOut => failed = SLOW,
+            Err(_) => failed = UNREACHABLE,
+        }
+    }
+    Err(failed)
 }
 
 /// The addresses of a server. A name must not lead to the machine itself or its private network,
 /// not even with one of several addresses; an address that the grant names is taken as it is.
-fn resolve(origin: &Origin) -> Res<Vec<SocketAddr>> {
+pub(crate) fn resolve(origin: &Origin) -> Res<Vec<SocketAddr>> {
     if let Some(address) = origin.address() {
         return Ok(vec![SocketAddr::new(address, origin.port)]);
     }

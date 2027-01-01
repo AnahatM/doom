@@ -6,6 +6,7 @@ use crate::doomfile::Doomfile;
 use crate::finding::Finding;
 use crate::package::Package;
 use crate::property::Wish;
+use crate::Extent;
 use doom_check::Alone;
 use doom_syntax::Function;
 use std::collections::HashSet;
@@ -45,12 +46,18 @@ pub(super) fn promised(
             m.functions.retain(called);
             m.routes.clear();
             m.logins.clear();
+            m.jobs.clear();
+            m.migrations.clear();
+            m.toolboxes.clear();
+            m.tools.clear();
             m.needs.clear();
         }
         let mut files = package.files.clone();
         modules.swap(0, at);
         files.swap(0, at);
-        let Ok(sealed) = compile(&Package { modules, files }, rules, false, None, &[]) else { continue };
+        let Ok(sealed) = compile(&Package { modules, files }, rules, Extent::Part, None, &[]) else {
+            continue;
+        };
         ready.push(Ready {
             file: file.path.clone(),
             line: f.line,
@@ -61,6 +68,7 @@ pub(super) fn promised(
             program: sealed.judged,
             passed,
             began: Some(began),
+            trace: None,
         });
     }
     Ok(ready)

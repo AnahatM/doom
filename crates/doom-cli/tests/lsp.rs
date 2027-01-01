@@ -260,7 +260,7 @@ fn questions_about_names() {
         (&split[0]["label"], &split[0]["textEdit"]["range"]["start"]["character"]),
         (&json!("text.split"), &json!(4))
     );
-    assert_eq!(labels(e.at("textDocument/completion", &app, 2, 6)).len(), 9);
+    assert_eq!(labels(e.at("textDocument/completion", &app, 2, 6)).len(), 11);
     // Layout, and none for what does not parse.
     let layout = |e: &mut Editor| {
         e.ask("textDocument/formatting", json!({ "textDocument": { "uri": app }, "options": {} }))["result"]
@@ -274,6 +274,51 @@ fn questions_about_names() {
     e.change(&app, "module app\nfn main() { nothing() }\n");
     while codes(&e.found(&app)) != [(2, "B003")] {}
     assert!(hover(&mut e, 1, 1).contains("**B003:"));
+    assert_eq!(e.end(), 0);
+}
+
+#[test]
+fn enums_and_constants_have_places_and_names() {
+    let b = Bench::new("lsp enums");
+    b.write("shop.doom", "module shop\npub enum Kind { New, Old }\nenum Own { A }\npub const TOP = 9\n");
+    let mut e = Editor::started(&b);
+    let app = uri(&b, "app.doom");
+    let text = "module app\nimport shop\n\nconst LIMIT = 3\n// Where an order is.\nenum State { Open, Paid(Int) }\n\nfn main() {\n    match State.Paid(LIMIT) {\n        Open => {}\n        Paid(day) => {\n            print(day)\n        }\n    }\n    print(shop.TOP)\n}\n";
+    e.open(&app, text);
+    let r = e.ask("textDocument/documentSymbol", json!({ "textDocument": { "uri": app } }))["result"].clone();
+    let names: Vec<_> = r.as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["LIMIT", "State", "main"]);
+    assert_eq!(r[1]["children"][1]["detail"], "Paid(Int)");
+    let line = |v: Value| v["range"]["start"]["line"].as_u64();
+    assert_eq!(line(e.at("textDocument/definition", &app, 8, 12)), Some(5));
+    assert_eq!(line(e.at("textDocument/definition", &app, 8, 22)), Some(3));
+    assert_eq!(line(e.at("textDocument/definition", &app, 11, 19)), Some(10));
+    assert_eq!(line(e.at("textDocument/definition", &app, 14, 17)), Some(3));
+    let hover = e.at("textDocument/hover", &app, 8, 12);
+    assert!(hover["contents"]["value"].as_str().unwrap().contains("Where an order is."));
+    let labels = |v: Value| -> Vec<String> {
+        v.as_array().unwrap().iter().map(|i| i["label"].as_str().unwrap().into()).collect()
+    };
+    e.change(&app, &text.replace("shop.TOP", "shop.").replace("print(day)", "State."));
+    assert_eq!(labels(e.at("textDocument/completion", &app, 11, 18)), ["State.Open", "State.Paid"]);
+    let shop = [
+        "shop.Kind",
+        "shop.Kind.New",
+        "shop.Kind.Old",
+        "shop.Kind.name",
+        "shop.Kind.parse",
+        "shop.Kind.all",
+        "shop.TOP",
+    ];
+    assert_eq!(labels(e.at("textDocument/completion", &app, 14, 15)), shop);
+    // A module offers what it passes on as its own.
+    b.write("shop.doom", "module shop\npub import goods\nimport other\n");
+    b.write("goods.doom", "module goods\npub import shop\n// What there is.\npub fn all() { }\nfn own() { }\npub const TOP = 9\n");
+    b.write("other.doom", "module other\npub fn hidden() { }\n");
+    assert_eq!(labels(e.at("textDocument/completion", &app, 14, 15)), ["shop.all", "shop.TOP"]);
+    e.change(&app, text);
+    let place = e.at("textDocument/definition", &app, 14, 17);
+    assert_eq!((place["uri"].clone(), line(place)), (uri(&b, "goods.doom").into(), Some(5)));
     assert_eq!(e.end(), 0);
 }
 
@@ -400,6 +445,22 @@ fn contracts_are_explained_and_judged() {
     // In the body `result` is a name like any other.
     e.change(&app, &text.replace("return have - n", "res"));
     assert_eq!(labels(e.at("textDocument/completion", &app, 6, 7)), ["respond"]);
+    // The words of loops, lists and structs, in the places where they mean something.
+    let inside = "module app\n\nstruct R { a: Int }\n    keeps a > 0\n\nfn main() {\n    let n = 0\n    for x in [1]\n        invariant n <= done\n    {\n        n = n + 1\n    }\n    check all x in [n]: x > 0\n    print(R { a: n }.a)\n}\n";
+    e.change(&app, inside);
+    for (line, character, what) in [
+        (3, 6, "R043"),
+        (8, 10, "after each one"),
+        (8, 24, "rounds are over"),
+        (12, 6, "holds at this place"),
+        (12, 11, "every item"),
+    ] {
+        let said = hover(&mut e, line, character);
+        assert!(said.contains(what), "{line}:{character}: {said}");
+    }
+    assert!(hover(&mut e, 13, 10).contains("keeps a > 0"));
+    e.change(&app, &inside.replace("n <= done", "n <= do"));
+    assert_eq!(labels(e.at("textDocument/completion", &app, 8, 25)), ["done"]);
     // Both errors have a page to read.
     let wrong = text.replace("print(less(have, 5))", "print(less(3, 5))");
     for (text, line, code) in
@@ -418,4 +479,49 @@ fn contracts_are_explained_and_judged() {
         assert!(page.ends_with(&format!("docs/errors.md#{}", code.to_lowercase())), "{page}");
     }
     assert_eq!(e.end(), 0);
+}
+
+#[test]
+fn a_repair_is_offered_where_it_is_shown() {
+    let b = Bench::new("lsp-repair");
+    let mut e = Editor::started(&b);
+    let uri = "file:///nowhere/a.doom";
+    let uri = if cfg!(windows) { uri.replace("///", "///c:/") } else { uri.into() };
+    let folder = b.dir.to_string_lossy().replace('\\', "/");
+    let here = format!("file://{}{folder}/a.doom", if cfg!(windows) { "/" } else { "" });
+    let text = "module a\nfn main() {\n    let n = input(\"\u{1f600}\") respond(html(\"<p>\" + n))\n}\n";
+    let ask = |e: &mut Editor, uri: &str, line: u32| {
+        let range =
+            json!({ "start": { "line": line, "character": 0 }, "end": { "line": line, "character": 0 } });
+        let params =
+            json!({ "textDocument": { "uri": uri }, "range": range, "context": { "diagnostics": [] } });
+        e.ask("textDocument/codeAction", params)["result"].clone()
+    };
+    e.open(&here, text);
+    assert_eq!(e.found(&here), [(3, "B020".to_string())]);
+    let offered = ask(&mut e, &here, 2);
+    let edit = &offered[0]["edit"]["changes"][&here][0];
+    assert_eq!(edit["newText"], "\"<p>{n}\"", "{offered}");
+    // Columns count as editors do: the picture is two units.
+    assert_eq!(edit["range"]["start"], json!({ "line": 2, "character": 37 }), "{offered}");
+    assert_eq!((offered[0]["kind"].as_str(), ask(&mut e, &here, 0)), (Some("quickfix"), json!([])));
+    assert_eq!(ask(&mut e, &uri, 2), json!([]));
+}
+
+/// What `///` says is there wherever somebody looks at a name.
+#[test]
+fn descriptions_are_shown() {
+    let b = Bench::new("lsp-descriptions");
+    let mut e = Editor::started(&b);
+    let app = uri(&b, "app.doom");
+    let text = "module app\n/// What was ordered.\nstruct Order {\n    /// In cents.\n    total: Int\n}\n\
+                /// Adds up.\nfn sum(o: Order) -> Int { return o.total }\nfn main() { print(sum(Order { total: 1 })) }\n";
+    e.open(&app, text);
+    let hover = |e: &mut Editor, line, character| {
+        e.at("textDocument/hover", &app, line, character)["contents"]["value"].as_str().unwrap().to_string()
+    };
+    assert!(hover(&mut e, 7, 11).contains("What was ordered."));
+    assert!(hover(&mut e, 7, 36).contains("Order.total: Int"));
+    assert!(hover(&mut e, 7, 36).contains("In cents."));
+    assert!(hover(&mut e, 8, 19).contains("Adds up."));
 }

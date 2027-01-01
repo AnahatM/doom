@@ -1,0 +1,44 @@
+module main
+import board
+import ui
+needs db, http.serve("8080")
+
+// "live": the page changes without a reload, with a small script of Doom.
+route GET "/" public live => home
+route POST "/" public live => add
+
+// How the tables came to be what they are. Each of these runs once for a database, before `main`. One that ran
+// is never changed: write the next one below.
+migrate "001 messages" {
+    db.exec("""
+        CREATE TABLE messages (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL
+        )
+        """)
+}
+
+fn main() {}
+
+pub fn home(req: Request) -> Html { return board_page(message()) }
+
+// The form, and also what is checked when it comes back.
+fn message() -> ui.Form {
+    return ui.form("/", "Send", [
+        ui.field("name", "Name") with { most: 40, fill: "name" },
+        ui.area("text", "Message") with { most: 500 }
+    ])
+}
+
+fn board_page(form: ui.Form) -> Html {
+    let rows = [ui.row([ui.strong(m.name), ui.say(m.text), ui.time(m.at)]) for m in board.latest(50)]
+    let head = ui.head([ui.col("Name"), ui.col("Message"), ui.col("Sent") with { phone: false }]) with { empty: "Nobody has written yet." }
+    return ui.view(ui.site("NAME"), "NAME", [ui.split([ui.table(head, rows)], [ui.card("Write something", [ui.show(form)])])])
+}
+
+pub fn add(req: Request) -> Answer {
+    let form = ui.filled(message(), req.form)
+    if !form.ok { return page(board_page(form)) }
+    board.add(ui.value(form, "name"), ui.value(form, "text"))
+    // A reload of the page then does not send the message again.
+    return redirect("/")
+}

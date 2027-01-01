@@ -3,11 +3,12 @@
 For [Doom](https://github.com/AnahatM/doom), a programming language in which known security flaws do not compile.
 
 - **Colours** for `.doom`, `Doomfile` and `Deployfile`, with the values inside strings
-- **Errors while you type**, each with its fix and a link to the page that explains it
+- **Errors while you type**, each with its fix and a link to the page that explains it, and a quick fix where there is one right answer
 - **Names**: what a built-in, a capability or your own function does, where it is defined, an outline, and completion
 - **Repairs**: a mark where the compiler bound a value in a query, escaped it in a page or hid a secret
 - **One layout** with `doom fmt`, on every save
 - **Commands**: *Doom: Build*, *Doom: Run tests*, *Doom: Explain an error code*
+- **Icons** for programs, sealed programs, the `Doomfile` and keys, unless your icon theme has its own. Sealed programs open as JSON that cannot be changed, because a change would break the seal
 - **Snippets**: `module`, `fn`, `route`, `routelogin`, `login`, `query`, `match`, `test`, `teststop` and more
 
 ## Set it up

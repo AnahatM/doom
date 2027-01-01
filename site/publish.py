@@ -15,6 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import HERE, OUT, REPO, ROOT
 
 BRANCH = "refs/heads/site"
+# One version and one digest, so that nobody else decides what builds the compiler that visitors run.
+IMAGE = "rust:1.94.1-bookworm@sha256:6ae102bdbf528294bc79ad6e1fae682f6f7c2a6e6621506ba959f9685b308a55"
 README = f"""# The web site, built
 
 The files of https://doom.anahatmudgal.com, made by `site/publish.py` on the branch `main` of {REPO}. Change them there. This
@@ -43,8 +45,15 @@ def git(*words, **more):
 def build(folder):
     """The compiler for this computer, the one for the browser, and the pages."""
     run("cargo", "build", "--release")
-    run("docker", "run", "--rm", "-v", f"{ROOT}:/source:ro", "-v", f"{folder}:/made", "rust:latest", "sh", "-c", COMPILER)
+    run("docker", "run", "--rm", "-v", f"{ROOT}:/source:ro", "-v", f"{folder}:/made", IMAGE, "sh", "-c", COMPILER)
     run(sys.executable, os.path.join(HERE, "build.py"), "--wasm", os.path.join(folder, "doom.wasm"))
+
+def published(remote):
+    """Stops unless what is built here is in the public history of main. Nobody could make the site again otherwise."""
+    if git("status", "--porcelain"): sys.exit("There are changes that are not committed. Commit them first, or build without --push")
+    git("fetch", "--quiet", remote, "refs/heads/main")
+    known = subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", "FETCH_HEAD"], cwd=ROOT).returncode
+    if known: sys.exit(f"HEAD is not in main of {remote}. Push it there first, or build without --push")
 
 def push(folder, remote):
     """One commit with site/out as public/, made beside the working tree, which stays as it is."""
@@ -64,8 +73,7 @@ def main():
     ap.add_argument("--push", action="store_true", help="put the site on the branch that the host serves")
     ap.add_argument("--remote", default="origin", help="where to push to")
     a = ap.parse_args()
-    # What is public has to be in the history of main, or nobody could make it again.
-    if a.push and git("status", "--porcelain"): sys.exit("There are changes that are not committed. Commit them first, or build without --push")
+    if a.push: published(a.remote)
     with tempfile.TemporaryDirectory() as folder:
         build(folder)
         if a.push: push(folder, a.remote)

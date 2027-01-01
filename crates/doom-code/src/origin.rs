@@ -1,5 +1,6 @@
 //! Where a request goes, and which key goes with it (SPEC.md section 14.4).
 
+use crate::flaws::names_credential;
 use crate::url::{fill, UrlPart};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -72,7 +73,7 @@ impl Origin {
 
 /// A host name in lower case, or an IPv4 address in its usual form. Other spellings of an address,
 /// such as `127.1` or `0x7f000001`, are refused because systems disagree on what they mean.
-fn name(host: &str) -> Option<String> {
+pub(crate) fn name(host: &str) -> Option<String> {
     let label = |l: &str| {
         (1..=63).contains(&l.len())
             && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
@@ -191,6 +192,45 @@ const RESERVED: [&str; 16] = [
     "user-agent",
 ];
 
+/// Whether an author can have a header of this name sent. `form` says how the whole is written.
+fn free(header: &str, form: &'static str) -> Result<(), &'static str> {
+    if header.is_empty() || !header.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+        return Err(form);
+    }
+    if RESERVED.contains(&header.to_ascii_lowercase().as_str()) {
+        return Err("this header is set by the runtime");
+    }
+    Ok(())
+}
+
+/// A grant of `net.header`: `https://api.example.com Api-Version: 2`. The runtime adds the header to every
+/// request of the module to that origin. Its value stands in the program for everybody to read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetHeader {
+    pub origin: Origin,
+    pub header: String,
+    pub value: String,
+}
+
+impl NetHeader {
+    pub fn parse(grant: &str) -> Result<Self, &'static str> {
+        const FORM: &str = "write it as \"https://host Header-Name: value\"";
+        let (origin, rest) = grant.split_once(' ').ok_or(FORM)?;
+        let origin = Origin::parse(origin).ok_or(FORM)?;
+        let (header, value) = rest.split_once(": ").ok_or(FORM)?;
+        free(header, FORM)?;
+        if names_credential(header) {
+            return Err("a header that proves who calls belongs into net.key, with the name of a secret");
+        }
+        // `<NAME>` would look like a secret that is filled in.
+        let plain = value.bytes().all(|b| (b' '..=b'~').contains(&b) && b != b'<' && b != b'>');
+        if !plain || value.trim() != value || value.is_empty() {
+            return Err(FORM);
+        }
+        Ok(NetHeader { origin, header: header.into(), value: value.into() })
+    }
+}
+
 impl NetKey {
     pub fn parse(grant: &str) -> Result<Self, &'static str> {
         const FORM: &str = "write it as \"https://host Header-Name: <SECRET_NAME>\"";
@@ -201,12 +241,7 @@ impl NetKey {
             .split_once('<')
             .ok_or("the key itself must not be written here; name it, as in <API_KEY>")?;
         let (secret, after) = rest.split_once('>').ok_or(FORM)?;
-        if header.is_empty() || !header.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-            return Err(FORM);
-        }
-        if RESERVED.contains(&header.to_ascii_lowercase().as_str()) {
-            return Err("this header is set by the runtime");
-        }
+        free(header, FORM)?;
         if secret.is_empty() || !secret.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
             return Err(FORM);
         }
@@ -422,6 +457,32 @@ mod tests {
     }
 
     #[test]
+    fn fixed_headers() {
+        let made = NetHeader::parse("https://api.example.com Api-Version: 2026-10-21").unwrap();
+        assert_eq!((made.header.as_str(), made.value.as_str()), ("Api-Version", "2026-10-21"));
+        assert_eq!(made.origin.host, "api.example.com");
+        assert!(NetHeader::parse("http://a.example X-Y: a: b").is_ok());
+        for bad in [
+            "",
+            "https://a.example",
+            "https://a.example X-Y",
+            "https://a.example X-Y:a",
+            "https://a.example X-Y: ",
+            "https://a.example X-Y:  a",
+            "https://a.example X-Y: a\r\nZ: b",
+            "https://a.example X-Y: <KEY>",
+            "https://a.example/x X-Y: a",
+            "https://a.example Host: b.example",
+            "https://a.example Content-Length: 1",
+            "https://a.example Authorization: x",
+            "https://a.example X-Api-Key: x",
+            "https://a.example X Y: a",
+        ] {
+            assert!(NetHeader::parse(bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
     fn private_addresses() {
         for yes in [
             "1.1.1.1",
@@ -482,5 +543,20 @@ mod tests {
         ] {
             assert!(!public(no.parse().unwrap()), "{no}");
         }
+    }
+
+    #[test]
+    fn a_name_and_a_key_have_one_form() {
+        let long = |last: usize| format!("{}{}", "a.".repeat(100), "b".repeat(last));
+        assert!(name(&long(53)).is_some() && name(&long(54)).is_none());
+        let why = |grant: &str| NetKey::parse(grant).err();
+        let form = why("https://a.example");
+        assert!(form.is_some());
+        for bad in
+            ["Key: <A-B>", "Key: <A B>", "Key: a\u{1}<A>", "Key: \u{e9}<A>", "Key: <A>\u{1}", "Key: a>b<A>"]
+        {
+            assert_eq!(why(&format!("https://a.example {bad}")), form, "{bad:?}");
+        }
+        assert_eq!(why("https://a.example Key: a <A_1> b"), None);
     }
 }

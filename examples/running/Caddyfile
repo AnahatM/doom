@@ -1,0 +1,8 @@
+# Caddy before a program in Doom (docs/running.md). It gets a certificate by itself, sets X-Forwarded-For and
+# X-Forwarded-Proto, and ignores those that a visitor sends.
+www.example.com {
+	request_body {
+		max_size 4MB
+	}
+	reverse_proxy 127.0.0.1:8080
+}

@@ -43,6 +43,22 @@ for (const list of document.querySelectorAll("[role=tablist]")) {
   });
 }
 
+/** Three windows, one behind the other. A button or a window brings itself to the front. */
+function deck(stage) {
+  const windows = [...stage.querySelectorAll("picture")];
+  const buttons = [...document.querySelectorAll("[data-window]")];
+  const front = (chosen) => {
+    windows.forEach((w, i) => (w.dataset.at = (i - chosen + windows.length) % windows.length));
+    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === chosen)));
+  };
+  buttons.forEach((button, i) => button.addEventListener("click", () => {
+    front(i);
+    // On a telephone the buttons are below the windows.
+    stage.scrollIntoView({ block: "nearest" });
+  }));
+  windows.forEach((window, i) => window.addEventListener("click", () => front(i)));
+}
+
 /** Plays the hand-written bytecode, one instruction at a time. The page shows its last step without this. */
 function machine(rig) {
   const steps = [...rig.querySelectorAll(".tape li")];
@@ -126,9 +142,8 @@ async function tryIt() {
     const marks = answer.ok ? answer.hardened : answer.findings;
     const lines = new Set(marks.map((m) => m.line));
     const kind = answer.ok ? "mended" : "wrong";
-    paint.innerHTML = code.value
-      .split("\n")
-      .map((line, i) => `<span class="line${lines.has(i + 1) ? ` ${kind}` : ""}">${coloured(line) || " "}</span>`)
+    paint.innerHTML = coloured(code.value)
+      .map((line, i) => `<span class="line${lines.has(i + 1) ? ` ${kind}` : ""}">${line || " "}</span>`)
       .join("");
 
     const result = answer.ok ? "Sealed" : "Refused";
@@ -220,9 +235,11 @@ async function tryIt() {
   }
 }
 
-for (const block of document.querySelectorAll("code.doom, #install, #shell, #power")) colour(block);
+// Each gets its colours shortly before it is seen, also in a tab that is closed at first.
+for (const block of document.querySelectorAll("code.doom, #install, #shell, #power")) near(block, colour, "900px");
 
 if ($("#rig")) machine($("#rig"));
+deck($(".deck"));
 
 // The light and the stone are drawn by the graphics card, and what they need is loaded when the page can already be read.
 let strike = () => {};

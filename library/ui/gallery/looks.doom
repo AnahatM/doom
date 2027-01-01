@@ -1,0 +1,60 @@
+// The look that a visitor chose. It is a part of the address, such as Dark.Teal.Side, because a page without a script has no
+// other place to keep it.
+module looks
+import ui
+
+pub struct Chosen { text: Str, theme: ui.Theme, accent: ui.Accent, face: ui.Face, layout: ui.Layout, tight: Bool, soft: Bool }
+
+pub fn read(text: Str) -> Chosen {
+    let look = Chosen {
+        text: text,
+        theme: ui.Theme.Auto,
+        accent: ui.Accent.Own,
+        face: ui.Face.Plain,
+        layout: ui.Layout.Top,
+        tight: false,
+        soft: false
+    }
+    for word in text.split(text, ".") {
+        look = look with {
+            theme: ui.Theme.parse(word) ?? look.theme,
+            accent: ui.Accent.parse(word) ?? look.accent,
+            face: ui.Face.parse(word) ?? look.face,
+            layout: ui.Layout.parse(word) ?? look.layout,
+            tight: look.tight || word == "Tight",
+            soft: look.soft || word == "Soft"
+        }
+    }
+    return look
+}
+
+// The same from the form on each page. What it does not know becomes the usual look.
+pub fn from_form(form: Map[Str]) -> Str {
+    let theme = ui.Theme.parse(form["theme"] ?? "") ?? ui.Theme.Auto
+    let accent = ui.Accent.parse(form["accent"] ?? "") ?? ui.Accent.Own
+    let face = ui.Face.parse(form["face"] ?? "") ?? ui.Face.Plain
+    let words = [ui.Theme.name(theme), ui.Accent.name(accent), ui.Face.name(face)]
+    for name in ["layout", "corners", "density"] {
+        let word = form[name] ?? ""
+        if list.contains(["Side", "Soft", "Tight"], word) { words = push(words, word) }
+    }
+    return text.join(words, ".")
+}
+
+pub fn chooser(look: Chosen, part: Str) -> Html {
+    let corners = if look.soft { "Soft" } else { "Square" }
+    let density = if look.tight { "Tight" } else { "Roomy" }
+    return ui.show(ui.search("/look", "Show", [
+        ui.hidden("part", part),
+        choice("theme", "Theme", [ui.Theme.name(one) for one in ui.Theme.all()], ui.Theme.name(look.theme)),
+        choice("accent", "Accent", [ui.Accent.name(one) for one in ui.Accent.all()], ui.Accent.name(look.accent)),
+        choice("face", "Headings", [ui.Face.name(one) for one in ui.Face.all()], ui.Face.name(look.face)),
+        choice("layout", "Navigation", [ui.Layout.name(one) for one in ui.Layout.all()], ui.Layout.name(look.layout)),
+        choice("corners", "Corners", ["Square", "Soft"], corners),
+        choice("density", "Density", ["Roomy", "Tight"], density)
+    ]) with { id: "look" })
+}
+
+fn choice(name: Str, label: Str, names: List[Str], chosen: Str) -> ui.Field {
+    return ui.choice(name, label, [ui.option(one, one) for one in names]) with { value: chosen }
+}

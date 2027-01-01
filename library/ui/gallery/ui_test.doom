@@ -1,0 +1,225 @@
+// Tests of the library. The first ones hold for every part: whatever text somebody puts into it, in any place, stays text.
+module ui_test
+import ui
+
+const MARK = "Qq7"
+
+// The page writes these five characters in another way, and nothing else of a text.
+fn escaped(x: Str) -> Str {
+    let x = text.replace(text.replace(text.replace(x, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+    return text.replace(text.replace(x, "\"", "&quot;"), "'", "&#x27;")
+}
+
+// Whether a part with the text x is the part with a harmless word, in which x stands instead.
+fn stays(x: Str, made: Html, marked: Html) -> Bool { return str(made) == text.replace(str(marked), MARK, escaped(x)) }
+
+fn words_with(x: Str) -> Html {
+    return ui.stack([
+        ui.p(x), ui.typed("l{x}"), ui.say(x), ui.quiet(x), ui.strong(x), ui.code(x), ui.code_block(x), ui.link("/", x),
+        ui.badge(ui.Tone.Good, x), ui.notice(ui.Tone.Bad, x, [ui.p(x)]), ui.empty(x, x, []), ui.steps([x, x, x], 1), ui.progress(x, 1, 2),
+        ui.stat(x, x, x), ui.facts([ui.fact(x, ui.say(x))]), ui.card("c{x}", []), ui.section(x, []), ui.heading(x, []), ui.more(x, [])
+    ])
+}
+
+fn test_any_text_stays_text_in_the_parts(x: Str) -> Bool { return stays(x, words_with(x), words_with(MARK)) }
+
+fn layers_with(x: Str) -> Html {
+    return ui.stack([
+        ui.go(ui.Look.Main, "/", x), ui.post(ui.Look.Calm, "/", x), ui.menu("m", x, []), ui.dialog(ui.Look.Second, "d", x, x, []),
+        ui.confirm(ui.Look.Danger, "c", "/", x, x, x), ui.close("c", x), ui.tip("t", x, x), ui.panels("p", x, [ui.panel(x, []), ui.panel(x, [])]),
+        ui.tabs([ui.to("/", x) with { note: "n{x}" }], ""), ui.path([ui.to("/", x)])
+    ])
+}
+
+fn test_any_text_stays_text_in_buttons_and_layers(x: Str) -> Bool { return stays(x, layers_with(x), layers_with(MARK)) }
+
+fn view_with(x: Str) -> Html {
+    let name = "n{x}"
+    return ui.view(ui.site(name) with { lang: x, description: "d{x}", account: "/a", user: "Ann", nav: [ui.to("/", x)], lead: "l{x}", toast: "t{x}", path: [ui.to("/", x)] }, "t{x}", [])
+}
+
+fn test_any_text_stays_text_in_a_whole_page(x: Str) -> Bool { return stays(x, view_with(x), view_with(MARK)) }
+
+fn table_with(x: Str) -> Html {
+    let head = ui.head([ui.col("c{x}"), ui.num("n{x}")]) with { title: "t{x}", empty: "e{x}", foot: [ui.row([ui.say(x)])] }
+    return ui.stack([ui.table(head, []), ui.table(head, [ui.row([ui.say(x), ui.say(x)])])])
+}
+
+fn test_any_text_stays_text_in_a_table(x: Str) -> Bool { return stays(x, table_with(x), table_with(MARK)) }
+
+fn chart_with(x: Str) -> Html {
+    let names = ["n{x}", "m{x}"]
+    // The length of a name decides how many fit below a chart, so these are always shown.
+    let points = [ui.points(x, [3, 4])]
+    let unit = ui.Measure.Money(x)
+    return ui.charts(2, [
+        ui.bars(x, unit, points), ui.stacked(x, unit, names, points), ui.donut(x, unit, points), ui.heat(x, unit, names, points)
+    ])
+}
+
+fn test_any_text_stays_text_in_a_chart(x: Str) -> Bool { return stays(x, chart_with(x), chart_with(MARK)) }
+
+fn form_with(x: Str) -> Html {
+    let options = [ui.option("o{x}", x), ui.option("p", x)]
+    let fields = [
+        ui.field("a", x) with { value: x, hint: "h{x}", example: "e{x}", fill: "f{x}" }, ui.area("b", x) with { value: x },
+        ui.choice("c", x, options) with { value: "p" }, ui.choice("d", x, options) with { kind: ui.Kind.Radios, value: "p" },
+        ui.check("e", x), ui.hidden("f", x), ui.field("g", x) with { kind: ui.Kind.Money, value: x }
+    ]
+    return ui.show(ui.wrong(ui.form("/", "s{x}", fields) with { id: "f" }, "a", "w{x}"))
+}
+
+fn test_any_text_stays_text_in_a_form(x: Str) -> Bool { return stays(x, form_with(x), form_with(MARK)) }
+
+// What a field does not have is not on the page at all.
+fn test_empty_attributes_are_left_out() -> Bool {
+    let shown = str(ui.show(ui.form("/", "Send", [ui.field("a", "A") with { required: false }])))
+    return len([word for word in ["placeholder", "autocomplete", "minlength", "aria-invalid", "required"] if text.contains(shown, word)]) == 0
+}
+
+fn test_what_was_typed_comes_back(x: Str) -> Bool {
+    let form = ui.form("/", "Send", [ui.area("a", "A")])
+    let sent = ui.show(ui.filled(form, put(map(), "a", x)))
+    return text.contains(str(sent), escaped(text.trim(x)))
+}
+
+fn test_a_person_has_a_name(x: Str) -> Bool {
+    let name = escaped(x)
+    return text.ends_with(str(ui.person(x)), "</span>{name}</span>") && len(ui.avatar(x)) > 0
+}
+
+// Addresses
+
+fn test_an_address_that_runs_leads_nowhere() -> Bool {
+    return ui.link("javascript:alert(1)", "x") == html("<a href=\"about:invalid\">x</a>")
+}
+
+fn test_a_value_stays_one_part_of_an_address() -> Bool {
+    let part = "../b?c=1"
+    return ui.link(text.url("/orders/{part}"), "x") == html("<a href=\"/orders/..%2Fb%3Fc%3D1\">x</a>")
+}
+
+// Numbers and days
+
+fn test_every_number_can_be_written(n: Int) -> Bool { return text.replace(ui.count(n), ",", "") == str(n) }
+
+fn test_an_amount_has_all_its_digits(n: Int) -> Bool
+    requires n > 99 || (n < -99 && n > -9223372036854775807)
+{
+    return text.replace(text.replace(ui.money(n, ""), ",", ""), ".", "") == str(n)
+}
+
+fn test_small_amounts() -> Bool {
+    return [ui.money(0, "€"), ui.money(5, "€"), ui.money(-5, "€"), ui.money(123450, "€"), ui.count(1000007)] == ["€0.00", "€0.05", "-€0.05", "€1,234.50", "1,000,007"]
+}
+
+fn test_days() -> Bool {
+    let letters = ui.words() with { months: "A B C D E F G H I J K L" }
+    let shown = [ui.iso_day(ms) for ms in [0, -1, 951782400000, 1798639500000, 253402300799999, -62135596800000, -62135596800001]]
+    return shown == ["1970-01-01", "1969-12-31", "2000-02-29", "2026-12-30", "9999-12-31", "0001-01-01", ""] && ui.day(1798639500000) == "30 Dec 2026" && ui.day_in(letters, 1798639500000) == "30 L 2026"
+}
+
+fn read(day: Str) -> ui.Form {
+    return ui.filled(ui.form("/", "Send", [ui.field("day", "Day") with { kind: ui.Kind.Date }]), put(map(), "day", day))
+}
+
+fn test_a_day_comes_back(n: Int) -> Bool
+    requires n >= -719162 && n < 2932897
+{
+    let ms = n * 86400000
+    return ui.number_of(read(ui.iso_day(ms)), "day") == ms
+}
+
+fn test_days_that_do_not_exist() -> Bool {
+    let bad = [day for day in ["2026-02-29", "2026-13-01", "2026-00-10", "1-1-1", "2026-1-01", "20x6-01-01", "-026-01-01"] if read(day).ok]
+    return len(bad) == 0 && read("2028-02-29").ok
+}
+
+// Any moment can be shown, also one that makes no sense.
+fn test_moments(ms: Int, now: Int) -> Bool { return len(ui.time(ms)) > 0 && len(ui.ago(ms, now)) > 0 }
+
+// Forms
+
+fn order() -> ui.Form {
+    return ui.form("/", "Send", [
+        ui.field("name", "Name") with { most: 10 },
+        ui.field("email", "Email") with { kind: ui.Kind.Email, required: false },
+        ui.number("grams", "Grams", 50, 2000),
+        ui.field("limit", "Limit") with { kind: ui.Kind.Money, required: false, least: 100, most: 5000 },
+        ui.choice("tea", "Tea", [ui.option("a", "Assam"), ui.option("b", "Oolong")])
+    ])
+}
+
+fn sent(name: Str, grams: Str, limit: Str, tea: Str) -> ui.Form {
+    let given = put(put(put(put(map(), "name", name), "grams", grams), "limit", limit), "tea", tea)
+    return ui.filled(order(), put(given, "admin", "yes"))
+}
+
+fn test_a_good_form() -> Bool {
+    let form = sent(" Ann ", "120", "12.5", "a")
+    return form.ok && ui.value(form, "name") == "Ann" && ui.number_of(form, "grams") == 120 && ui.number_of(form, "limit") == 1250
+}
+
+fn test_a_field_that_nobody_asked_for_is_left_out() -> Bool { return ui.value(sent("Ann", "120", "", "a"), "admin") == "" }
+
+fn test_a_search_begins_with_its_own_values() -> Bool {
+    let form = ui.search("/", "Show", [ui.choice("units", "Units", [ui.option("c", "°C"), ui.option("f", "°F")]) with { value: "c" }])
+    return ui.value(ui.filled(form, map()), "units") == "c" && ui.value(ui.filled(form, put(map(), "units", "f")), "units") == "f"
+}
+
+fn test_what_does_not_fit() -> Bool {
+    let bad = [
+        sent("", "120", "", "a"), sent("Ann Lee Smith", "120", "", "a"), sent("Ann", "49", "", "a"), sent("Ann", "2001", "", "a"),
+        sent("Ann", "1e2", "", "a"), sent("Ann", "100.4", "", "a"), sent("Ann", "", "", "a"), sent("Ann", "120", "0.99", "a"),
+        sent("Ann", "120", "12.345", "a"), sent("Ann", "120", "", "c"), sent("Ann", "120", "", "")
+    ]
+    let passed = [1 for form in bad if form.ok || len(form.errors) != 1]
+    return len(passed) == 0
+}
+
+// Whatever is sent, nothing stops the program, and what is accepted is within its limits.
+fn test_any_form(name: Str, grams: Str, limit: Str, tea: Str) -> Bool {
+    let form = sent(name, grams, limit, tea)
+    let grams = ui.number_of(form, "grams")
+    return len(ui.show(form)) > 0 && (!form.ok || (grams >= 50 && grams <= 2000 && list.contains(["a", "b"], ui.value(form, "tea"))))
+}
+
+fn test_addresses_of_people(x: Str) -> Bool {
+    let fields = [ui.field("email", "Email") with { kind: ui.Kind.Email }]
+    let good = ui.filled(ui.form("/", "Send", fields), put(map(), "email", "ann@example.com"))
+    let bad = ui.filled(ui.form("/", "Send", fields), put(map(), "email", "{x} {x}"))
+    return good.ok && !bad.ok
+}
+
+// A password that somebody sent is never on the next page, and an empty one is noticed.
+fn test_a_password_does_not_come_back(x: Str) -> Bool
+    requires x != ""
+{
+    let fields = [ui.field("password", "Password") with { kind: ui.Kind.Password }]
+    let form = ui.filled(ui.form("/", "Send", fields), put(map(), "password", x))
+    let empty = ui.filled(ui.form("/", "Send", fields), map())
+    return form.ok && !empty.ok && ui.show(form) == ui.show(ui.form("/", "Send", fields))
+}
+
+// Tables and charts
+
+fn test_pages_of_a_table(at: Int, count: Int) -> Bool
+    requires at >= 1 && count >= 1 && at <= count && count < 1000000000
+{
+    return (len(ui.pages("/a?page=", at, count)) == 0) == (count == 1)
+}
+
+fn test_any_numbers_can_be_drawn(a: List[Int], b: List[Int]) -> Bool {
+    let unit = ui.Measure.Money("€")
+    let points = push([ui.point("x", n) for n in list.slice(a, 0, len(a))], ui.points("y", b))
+    let all = [
+        ui.bars("t", unit, points), ui.columns("t", unit, points), ui.lines("t", unit, ["a", "b"], points), ui.filled_line("t", unit, points),
+        ui.stacked("t", unit, ["a", "b", "c"], points), ui.donut("t", unit, points), ui.heat("t", unit, ["a", "b"], points)
+    ]
+    return len(ui.charts(2, all)) > 0 && len(ui.spark("s", a)) > 0
+}
+
+fn test_charts_of_nothing() -> Bool {
+    let unit = ui.Measure.Plain
+    return len(ui.charts(1, [ui.columns("t", unit, []), ui.lines("t", unit, [], []), ui.donut("t", unit, []), ui.bars("t", unit, [])])) > 0
+}

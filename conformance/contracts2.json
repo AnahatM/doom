@@ -1,0 +1,2407 @@
+{
+ "about": "Contracts on loops, lists, statements and structs (SPEC.md section 6.9). $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "invariant",
+   "name": "holds-in-every-round",
+   "source": "module t\nfn total(l: List[Int], most: Int) -> Int {\n    let sum = 0\n    for x in l\n        invariant sum <= done * most\n    {\n        sum = sum + x\n    }\n    return sum\n}\nfn main() { print(total([3, int(input(\"n\")), 2], 5)) }\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "10\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "broken-in-the-middle",
+   "source": "module t\nfn total(l: List[Int], most: Int) -> Int {\n    let sum = 0\n    for x in l\n        invariant sum <= done * most\n    {\n        sum = sum + x\n    }\n    return sum\n}\nfn main() { print(total([3, int(input(\"n\")), 2], 5)) }\n",
+   "inputs": {
+    "n": "9"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "of-a-while",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let i = n\n    while i < 3\n        invariant i <= 3\n    {\n        print(i)\n        i = i + 2\n    }\n    print(\"end {i}\")\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\nend 3\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "broken-by-the-last-round",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let i = n\n    while i < 3\n        invariant i <= 3\n    {\n        print(i)\n        i = i + 2\n    }\n    print(\"end {i}\")\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "0\n2\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "before-the-first-round",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let i = n\n    while i < 3\n        invariant i <= 3\n    {\n        print(i)\n        i = i + 2\n    }\n    print(\"end {i}\")\n}\n",
+   "inputs": {
+    "n": "4"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "is-looked-at-without-a-round",
+   "source": "module t\nfn f(l: List[Int], n: Int) {\n    for x in l\n        invariant n > 0\n    {\n        print(x)\n    }\n    print(\"over\")\n}\nfn main() { f([], int(input(\"n\"))) }\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "over\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "broken-without-a-round",
+   "source": "module t\nfn f(l: List[Int], n: Int) {\n    for x in l\n        invariant n > 0\n    {\n        print(x)\n    }\n    print(\"over\")\n}\nfn main() { f([], int(input(\"n\"))) }\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "return-leaves-the-loop",
+   "source": "module t\nfn f(l: List[Int]) -> Int {\n    let seen = 0\n    for x in l\n        invariant seen == done\n    {\n        if x == 2 {\n            seen = 100\n            return seen\n        }\n        seen = seen + 1\n    }\n    return seen\n}\nfn main() { print(f([1, int(input(\"n\")), 3])) }\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "100\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "done-counts-the-rounds-of-a-map",
+   "source": "module t\nfn main() {\n    let n = 0\n    for k, v in put(put(map(), \"a\", 1), \"b\", 2)\n        invariant n == done && done <= 2\n    {\n        n = n + 1\n        print(\"{k}{v}\")\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a1\nb2\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "several-in-order",
+   "source": "module t\nfn main() {\n    let i = 0\n    while i < 2\n        invariant i >= 0\n        invariant 10 / (i + 1) > 1\n    {\n        i = i + 1\n    }\n    print(i)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "a-calculation-in-it-can-stop",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let i = 0\n    while i < 2\n        invariant 10 / (n - i) > -100\n    {\n        i = i + 1\n    }\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R003"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "of-a-loop-in-a-loop",
+   "source": "module t\nfn main() {\n    let t = 0\n    for i in list.range(0, 3)\n        invariant t == done * 2\n    {\n        for j in [1, 2]\n            invariant t == i * 2 + done\n        {\n            t = t + 1\n        }\n    }\n    print(t)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "6\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "of-the-inner-loop-is-broken",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let t = 0\n    for i in list.range(0, 3)\n        invariant t <= 100\n    {\n        for j in [1, 2]\n            invariant t == i * 2 + done\n        {\n            t = t + n\n        }\n    }\n    print(t)\n}\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "calls-helpers",
+   "source": "module t\nfn small(n: Int) -> Bool { return n < 10 }\nfn main() {\n    let i = 0\n    while i < 9\n        invariant small(i)\n    {\n        i = i + 1\n    }\n    print(i)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "9\n"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "prints",
+   "source": "module t\nfn main() {\n    let i = 0\n    while i < 9\n        invariant print(i) == print(i)\n    {\n        i = i + 1\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "changes-the-database",
+   "source": "module t\nneeds db\nfn main() {\n    for i in [1]\n        invariant db.exec(\"DELETE FROM t\") == 0\n    { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "calls-the-function-around-it",
+   "source": "module t\nfn f(n: Int) -> Int {\n    let i = 0\n    while i < n\n        invariant f(i) >= 0\n    {\n        i = i + 1\n    }\n    return i\n}\nfn main() { print(f(2)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "is-a-number",
+   "source": "module t\nfn main() {\n    for i in [1]\n        invariant 1\n    { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "does-not-know-the-item",
+   "source": "module t\nfn main() {\n    for i in [1]\n        invariant i > 0\n    { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "does-not-know-a-later-variable",
+   "source": "module t\nfn main() {\n    let i = 0\n    while i < 1\n        invariant k > 0\n    {\n        let k = 1\n        i = i + 1\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "done-is-already-a-variable",
+   "source": "module t\nfn main() {\n    let done = 0\n    for i in [1]\n        invariant done == 0\n    { }\n    print(done)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "done-has-no-meaning-in-a-while",
+   "source": "module t\nfn main() {\n    let i = 0\n    while i < 1\n        invariant done == i\n    {\n        i = i + 1\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "done-has-no-meaning-in-the-body",
+   "source": "module t\nfn main() {\n    for i in [1]\n        invariant done >= 0\n    {\n        print(done)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "invariant-never-holds",
+   "source": "module t\nfn main() {\n    let i = 0\n    while i < 3\n        invariant i > 0\n    {\n        i = i + 1\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "behind-the-body",
+   "source": "module t\nfn main() {\n    let i = 0\n    while i < 3 {\n        i = i + 1\n    } invariant i > 0\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "of-an-if",
+   "source": "module t\nfn main() {\n    if true invariant true { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "invariant-without-a-condition",
+   "source": "module t\nfn main() {\n    for i in [1] invariant { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "about-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let k = secret(\"KEY\")\n    for i in [1]\n        invariant len(k) > 3\n    { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "about-a-password-that-the-loop-collects",
+   "source": "module t\nfn main() {\n    let t = \"\"\n    for i in [1, 2]\n        invariant t != \"x\"\n    {\n        t = t + input(\"password\")\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "invariant",
+   "name": "costs-fuel",
+   "source": "module t\nfn main() {\n    let l = list.range(0, 2000)\n    for x in l\n        invariant all y in l: y >= 0\n    { }\n    print(\"end\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--fuel",
+    "100000"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "ends",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let steps = 0\n    while n != 1 && n != 0\n        decreases n\n    {\n        n = n - 2\n        steps = steps + 1\n    }\n    print(steps)\n}\n",
+   "inputs": {
+    "n": "7"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "below-zero",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let steps = 0\n    while n != 1 && n != 0\n        decreases n\n    {\n        n = n - 2\n        steps = steps + 1\n    }\n    print(steps)\n}\n",
+   "inputs": {
+    "n": "-4"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "counts-down",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while n > 0\n        decreases n\n    {\n        print(n)\n        if n != 3 { n = n - 1 }\n    }\n}\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n1\n"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "an-endless-loop-is-found-in-its-second-round",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while n > 0\n        decreases n\n    {\n        print(n)\n        if n != 3 { n = n - 1 }\n    }\n}\n",
+   "inputs": {
+    "n": "4"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "4\n3\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "grows",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while n > 0\n        decreases n\n    {\n        print(n)\n        n = n + int(input(\"m\"))\n    }\n}\n",
+   "inputs": {
+    "n": "5",
+    "m": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "5\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "grows-in-the-last-round",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let go = true\n    while go\n        decreases n\n    {\n        go = n > 1\n        n = if_last(n, go)\n    }\n    print(n)\n}\nfn if_last(n: Int, go: Bool) -> Int {\n    if go { return n - 1 }\n    return 99\n}\n",
+   "inputs": {
+    "n": "3"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "99\n"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "is-not-asked-for-without-a-round",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while n > 0\n        decreases n\n    {\n        n = n - 1\n    }\n    print(n)\n}\n",
+   "inputs": {
+    "n": "-9"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "-9\n"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "after-an-invariant",
+   "source": "module t\nfn main() {\n    let low = 0\n    let high = 100\n    while low < high\n        invariant low <= high\n        decreases high - low\n    {\n        let mid = (low + high) / 2\n        if mid * mid < int(input(\"n\")) { low = mid + 1 } else { high = mid }\n    }\n    print(low)\n}\n",
+   "inputs": {
+    "n": "144"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "12\n"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "the-smallest-number-ends-the-count",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while true\n        decreases n\n    {\n        n = n - 1\n    }\n}\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "can-overflow",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while n != 0\n        decreases n + 1\n    {\n        n = n / 2\n    }\n}\n",
+   "inputs": {
+    "n": "9223372036854775807"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R001"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "of-a-for",
+   "source": "module t\nfn main() {\n    for i in [1]\n        decreases 1\n    { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "twice",
+   "source": "module t\nfn main() {\n    let i = 9\n    while i > 0\n        decreases i\n        decreases i\n    { i = i - 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "before-an-invariant",
+   "source": "module t\nfn main() {\n    let i = 9\n    while i > 0\n        decreases i\n        invariant i >= 0\n    { i = i - 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "a-truth",
+   "source": "module t\nfn main() {\n    let i = 9\n    while i > 0\n        decreases i > 0\n    { i = i - 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "never",
+   "source": "module t\nfn main() {\n    let i = int(input(\"n\"))\n    while i > 0\n        decreases 0 - 1\n    { i = i - 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "decreases-has-an-effect",
+   "source": "module t\nfn main() {\n    let i = 9\n    while i > 0\n        decreases int(input(\"n\"))\n    { i = i - 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "decreases",
+   "name": "decreases-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let i = 9\n    while i > 0\n        decreases i + len(secret(\"KEY\"))\n    { i = i - 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "of-an-empty-list",
+   "source": "module t\nfn numbers() -> List[Int] { return json.parse[List[Int]](input(\"l\")) }\nfn main() {\n    let l = numbers()\n    print(all x in l: x > 0)\n    print(any x in l: x > 0)\n}\n",
+   "inputs": {
+    "l": "[]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nfalse\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "some-of-them",
+   "source": "module t\nfn numbers() -> List[Int] { return json.parse[List[Int]](input(\"l\")) }\nfn main() {\n    let l = numbers()\n    print(all x in l: x > 0)\n    print(any x in l: x > 0)\n}\n",
+   "inputs": {
+    "l": "[-1, 2]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "false\ntrue\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "every-one",
+   "source": "module t\nfn numbers() -> List[Int] { return json.parse[List[Int]](input(\"l\")) }\nfn main() {\n    let l = numbers()\n    print(all x in l: x > 0)\n    print(any x in l: x > 0)\n}\n",
+   "inputs": {
+    "l": "[1, 2]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\ntrue\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "none-of-them",
+   "source": "module t\nfn numbers() -> List[Int] { return json.parse[List[Int]](input(\"l\")) }\nfn main() {\n    let l = numbers()\n    print(all x in l: x > 0)\n    print(any x in l: x > 0)\n}\n",
+   "inputs": {
+    "l": "[-1, 0]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "false\nfalse\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "all-ends-at-the-first-that-fails",
+   "source": "module t\nfn seen(x: Int) -> Bool {\n    print(x)\n    return x > 1\n}\nfn main() {\n    print(all x in [1, 2, 3]: seen(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\nfalse\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "any-ends-at-the-first-that-fits",
+   "source": "module t\nfn seen(x: Int) -> Bool {\n    print(x)\n    return x > 1\n}\nfn main() {\n    print(any x in [1, 2, 3]: seen(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n2\ntrue\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "goes-as-far-as-it-can",
+   "source": "module t\nfn main() {\n    let l = [1, 2]\n    print(all x in l: x > 0 && len(l) == 3)\n    print((all x in l: x > 0) && len(l) == 2)\n    print(!(any x in l: x == 2) || true)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "false\ntrue\ntrue\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "inside-each-other",
+   "source": "module t\nfn main() {\n    let rows = [[1, 2], [3], []]\n    print(all row in rows: all x in row: x > 0)\n    print(any row in rows: any x in row: x == 3)\n    print(all row in rows: any x in row: x > 0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\ntrue\nfalse\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "in-ordinary-code",
+   "source": "module t\nstruct User { name: Str, admin: Bool }\nfn main() {\n    let users = [User { name: \"ann\", admin: true }, User { name: \"bob\", admin: false }]\n    let who = input(\"who\")\n    if any u in users: u.name == who && u.admin { print(\"yes\") } else { print(\"no\") }\n    let n = 0\n    while all u in users: len(u.name) > n { n = n + 1 }\n    print(n)\n}\n",
+   "inputs": {
+    "who": "ann"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "yes\n3\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "in-an-argument-and-a-list",
+   "source": "module t\nfn both(a: Bool, b: Bool) -> Str { return \"{a} {b}\" }\nfn main() {\n    print(both(all x in [1]: x == 1, any y in [1]: y == 2))\n    print([all x in [1]: x == 1, any y in [1]: y == 2])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true false\n[true, false]\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "the-item-is-gone-afterwards",
+   "source": "module t\nfn main() {\n    let ok = all x in [1]: x > 0\n    let x = 5\n    print(x)\n    print(any y in [x]: y == 5)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\ntrue\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "sorted-in-a-requires",
+   "source": "module t\nfn first(l: List[Int]) -> Int\n    requires len(l) > 0\n    requires all i in list.range(1, len(l)): l[i - 1] <= l[i]\n    ensures all x in l: result <= x\n{\n    return l[0]\n}\nfn main() { print(first(json.parse[List[Int]](input(\"l\")))) }\n",
+   "inputs": {
+    "l": "[1, 1, 4]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "not-sorted",
+   "source": "module t\nfn first(l: List[Int]) -> Int\n    requires len(l) > 0\n    requires all i in list.range(1, len(l)): l[i - 1] <= l[i]\n{\n    return l[0]\n}\nfn main() { print(first(json.parse[List[Int]](input(\"l\")))) }\n",
+   "inputs": {
+    "l": "[1, 5, 4]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "an-ensures-about-every-item",
+   "source": "module t\nfn positive(l: List[Int]) -> List[Int]\n    ensures all x in result: x > 0\n{\n    let out = []\n    for x in l {\n        if x != 0 { out = push(out, x) }\n    }\n    return out\n}\nfn main() {\n    print(positive([1, 0]))\n    print(positive([int(input(\"n\"))]))\n}\n",
+   "inputs": {
+    "n": "-1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "[1]\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "a-position-that-does-not-exist",
+   "source": "module t\nfn main() {\n    let l = json.parse[List[Int]](input(\"l\"))\n    print(all i in [0, 1]: l[i] > 0)\n}\n",
+   "inputs": {
+    "l": "[1]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R002"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "pays-for-each-item",
+   "source": "module t\nfn main() {\n    print(all x in list.range(0, 50000): x >= 0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--fuel",
+    "100000"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R010"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "of-a-map",
+   "source": "module t\nfn main() {\n    print(all x in map(): x > 0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "of-a-number",
+   "source": "module t\nfn main() {\n    print(any x in 5: x > 0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "all-any-is-no-condition",
+   "source": "module t\nfn main() {\n    print(all x in [1]: x)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "hides-a-variable",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(all x in [x]: x > 0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "outside-of-it",
+   "source": "module t\nfn main() {\n    print(all x in [1]: x > 0)\n    print(x)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "all-any-without-a-condition",
+   "source": "module t\nfn main() {\n    print(all x in [1])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "nobody-reads-the-answer",
+   "source": "module t\nfn main() {\n    all x in [1]: x > 0\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B041",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "about-secrets",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let keys = [secret(\"KEY\")]\n    if all k in keys: len(k) > 3 { print(\"long\") }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "a-secret-that-decides-between-items",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let k = secret(\"KEY\")\n    print(any c in [\"a\", \"b\"]: k == c)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "text-from-outside-stays-untrusted",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let h = input(\"h\")\n    if all x in [h]: x == \"a.example\" { net.send(h, \"x\") }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "all-any",
+   "name": "has-an-effect-in-a-contract",
+   "source": "module t\nfn f(l: List[Str])\n    requires all x in l: input(x) == \"\"\n{ }\nfn main() { f([]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "check",
+   "name": "holds",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    check n > 0\n    print(100 / n)\n}\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "20\n"
+   }
+  },
+  {
+   "group": "check",
+   "name": "does-not-hold",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    check n > 0\n    print(100 / n)\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "check",
+   "name": "what-was-before-stays",
+   "source": "module t\nfn main() {\n    print(\"before\")\n    check int(\"0\") == 1\n    print(\"after\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "before\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "check",
+   "name": "in-brackets-and-with-signs",
+   "source": "module t\nfn main() {\n    let n = 2\n    check (n + 1) * 2 == 6\n    check !(n == 3)\n    check -n < 0\n    check [n, 1] == [2, 1]\n    check some(n) != none\n    print(\"fine\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "fine\n"
+   }
+  },
+  {
+   "group": "check",
+   "name": "false-means-nothing-leads-here",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    if n > 0 { print(\"up\") } else { if n < 0 { print(\"down\") } else { check false } }\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "check",
+   "name": "false-is-no-error-where-nothing-leads",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    if n > 0 { print(\"up\") } else { if n < 1 { print(\"down\") } else { check false } }\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "down\n"
+   }
+  },
+  {
+   "group": "check",
+   "name": "check-never-holds",
+   "source": "module t\nfn main() {\n    let n = 1\n    check n > 2\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "check",
+   "name": "check-has-an-effect",
+   "source": "module t\nfn main() {\n    check input(\"a\") == \"\"\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "check",
+   "name": "check-is-no-condition",
+   "source": "module t\nfn main() {\n    check 1\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "check",
+   "name": "asks-itself",
+   "source": "module t\nfn f(n: Int) -> Int {\n    check f(n - 1) > 0\n    return n\n}\nfn main() { print(f(1)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "check",
+   "name": "check-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let k = secret(\"KEY\")\n    check k != \"admin\"\n    print(\"fine\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "check",
+   "name": "check-makes-nothing-trusted",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let h = input(\"h\")\n    check h == \"a.example\"\n    net.send(h, \"x\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "check",
+   "name": "does-not-protect-a-query-from-a-guess",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/{id}\" public => show\nfn show(req: Request) -> Html {\n    let id = match req.path[\"id\"] { some(t) => int(t), none => 0 }\n    check id > 0\n    for row in db.query(\"SELECT name FROM users WHERE user_id = {id}\") { }\n    return html(\"\")\n}\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042",
+    "at": "case.doom:7"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "holds-where-it-is-made",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let n = int(input(\"n\"))\n    print(Range { to: 5, from: n }.from)\n}\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "broken-where-it-is-made",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let n = int(input(\"n\"))\n    let r = Range { to: 5, from: n }\n    print(\"made\")\n}\n",
+   "inputs": {
+    "n": "6"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "the-second-promise",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let n = int(input(\"n\"))\n    let r = Range { to: 5, from: n }\n    print(\"made\")\n}\n",
+   "inputs": {
+    "n": "-1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "broken-by-with",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let r = Range { from: 1, to: 5 }\n    print(r.to)\n    let s = r with { to: int(input(\"n\")) }\n    print(s.to)\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "5\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "with-may-change-both",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let r = Range { from: 1, to: 5 } with { from: 8, to: 9 }\n    print(r.from + r.to)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "17\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "json-that-keeps-it",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    match json.read[Range](input(\"j\")) {\n        some(r) => print(r.to),\n        none => print(\"none\")\n    }\n    print(json.parse[Range](input(\"j\")).from)\n}\n",
+   "inputs": {
+    "j": "{\"from\":3,\"to\":7}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "7\n3\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "json-that-breaks-it",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    match json.read[Range](input(\"j\")) {\n        some(r) => print(r.to),\n        none => print(\"none\")\n    }\n    print(json.parse[Range](input(\"j\")).from)\n}\n",
+   "inputs": {
+    "j": "{\"from\":8,\"to\":7}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "none\n",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "json-of-the-wrong-form-ends-the-same-way",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    match json.read[Range](input(\"j\")) {\n        some(r) => print(r.to),\n        none => print(\"none\")\n    }\n    print(json.parse[Range](input(\"j\")).from)\n}\n",
+   "inputs": {
+    "j": "{\"from\":\"8\",\"to\":7}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "none\n",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "deep-inside-json",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Plan { name: Str, parts: List[Option[Range]], by: Map[Range] }\nfn main() {\n    match json.read[List[Plan]](input(\"j\")) {\n        some(all) => {\n            for p in all { print(len_of(p)) }\n        }\n        none => print(\"none\")\n    }\n}\nfn len_of(p: Plan) -> Int { return len(p.parts) + len(keys(p.by)) }\n",
+   "inputs": {
+    "j": "[{\"name\":\"a\",\"parts\":[{\"from\":0,\"to\":0},null],\"by\":{\"x\":{\"from\":1,\"to\":2}}}]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "broken-in-a-list-in-a-list",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Plan { name: Str, parts: List[Option[Range]], by: Map[Range] }\nfn main() {\n    match json.read[List[Plan]](input(\"j\")) {\n        some(all) => {\n            for p in all { print(len_of(p)) }\n        }\n        none => print(\"none\")\n    }\n}\nfn len_of(p: Plan) -> Int { return len(p.parts) + len(keys(p.by)) }\n",
+   "inputs": {
+    "j": "[{\"name\":\"a\",\"parts\":[null,{\"from\":1,\"to\":0}],\"by\":{}}]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "broken-in-a-map",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Plan { name: Str, parts: List[Option[Range]], by: Map[Range] }\nfn main() {\n    match json.read[List[Plan]](input(\"j\")) {\n        some(all) => {\n            for p in all { print(len_of(p)) }\n        }\n        none => print(\"none\")\n    }\n}\nfn len_of(p: Plan) -> Int { return len(p.parts) + len(keys(p.by)) }\n",
+   "inputs": {
+    "j": "[{\"name\":\"a\",\"parts\":[],\"by\":{\"y\":{\"from\":0,\"to\":1},\"x\":{\"from\":3,\"to\":2}}}]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "broken-in-the-last-of-many",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Plan { name: Str, parts: List[Option[Range]], by: Map[Range] }\nfn main() {\n    match json.read[List[Plan]](input(\"j\")) {\n        some(all) => {\n            for p in all { print(len_of(p)) }\n        }\n        none => print(\"none\")\n    }\n}\nfn len_of(p: Plan) -> Int { return len(p.parts) + len(keys(p.by)) }\n",
+   "inputs": {
+    "j": "[{\"name\":\"a\",\"parts\":[],\"by\":{}},{\"name\":\"b\",\"parts\":[{\"from\":-1,\"to\":0}],\"by\":{}}]"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "a-struct-that-holds-itself",
+   "source": "module t\nstruct Tree { size: Int, inner: List[Tree] }\n    keeps size > len(inner)\nfn main() {\n    print(match json.read[Tree](input(\"j\")) { some(t) => t.size, none => 0 })\n}\n",
+   "inputs": {
+    "j": "{\"size\":3,\"inner\":[{\"size\":2,\"inner\":[{\"size\":1,\"inner\":[]}]}]}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "broken-far-below",
+   "source": "module t\nstruct Tree { size: Int, inner: List[Tree] }\n    keeps size > len(inner)\nfn main() {\n    print(match json.read[Tree](input(\"j\")) { some(t) => t.size, none => 0 })\n}\n",
+   "inputs": {
+    "j": "{\"size\":3,\"inner\":[{\"size\":2,\"inner\":[{\"size\":0,\"inner\":[]}]}]}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "rows-that-keep-it",
+   "source": "module t\nneeds db\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    for r in db.query[Range](\"SELECT a, b FROM spans ORDER BY a\") { print(r.to) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "database": [
+    "CREATE TABLE spans (a INTEGER, b INTEGER)",
+    "INSERT INTO spans VALUES (1, 4), (2, 5)"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n5\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "a-row-that-somebody-changed",
+   "source": "module t\nneeds db\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    print(\"asked\")\n    for r in db.query[Range](\"SELECT a, b FROM spans ORDER BY a\") { print(r.to) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "database": [
+    "CREATE TABLE spans (a INTEGER, b INTEGER)",
+    "INSERT INTO spans VALUES (1, 4), (9, 5)"
+   ],
+   "expect": {
+    "exit": 3,
+    "stdout": "asked\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "no-rows-at-all",
+   "source": "module t\nneeds db\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    print(len(db.query[Range](\"SELECT a, b FROM spans\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "database": [
+    "CREATE TABLE spans (a INTEGER, b INTEGER)"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "from-another-module-with-a-private-helper",
+   "files": {
+    "main.doom": "module main\nimport shop\nfn main() {\n    let i = shop.Item { name: \"a\", cents: int(input(\"n\")) }\n    print(i.cents)\n    print(match json.read[shop.Item](input(\"j\")) { some(k) => k.cents, none => -1 })\n    let j = i with { cents: 0 - 5 + int(input(\"n\")) }\n    print(\"changed\")\n}\n",
+    "shop.doom": "module shop\npub struct Item { name: Str, cents: Int }\n    keeps fair(cents)\nfn fair(cents: Int) -> Bool { return cents >= 0 && cents <= 1000 }\n"
+   },
+   "inputs": {
+    "n": "4",
+    "j": "{\"name\":\"b\",\"cents\":1001}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "4\n-1\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "a-name-that-the-compiler-would-take",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn keeps_Range(n: Int) -> Int { return n + 1 }\nfn main() {\n    print(json.parse[Range](input(\"j\")).to)\n    print(keeps_Range(1))\n}\n",
+   "inputs": {
+    "j": "{\"from\":1,\"to\":2}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n2\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "in-a-struct-in-a-struct",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Trip { days: Range, name: Str }\n    keeps name != \"\" && days.to < 366\nfn main() {\n    let t = Trip { days: Range { from: 1, to: 9 }, name: input(\"n\") }\n    print(t.days.to)\n}\n",
+   "inputs": {
+    "n": "a"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "9\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "of-the-outer-struct",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Trip { days: Range, name: Str }\n    keeps name != \"\" && days.to < 366\nfn main() {\n    let t = Trip { days: Range { from: 1, to: 9 }, name: input(\"n\") }\n    print(t.days.to)\n}\n",
+   "inputs": {
+    "n": ""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "speaks-of-all-items",
+   "source": "module t\nstruct Cart { prices: List[Int] }\n    keeps all p in prices: p > 0\nfn main() {\n    let c = Cart { prices: [1, 2] }\n    print(match json.read[Cart](input(\"j\")) { some(d) => len(d.prices), none => 0 })\n}\n",
+   "inputs": {
+    "j": "{\"prices\":[1,0]}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "never-kept",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() { print(Range { from: 2, to: 1 }.to) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B043",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "an-unknown-field",
+   "source": "module t\nstruct R { a: Int }\n    keeps b > 0\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "keeps-is-no-condition",
+   "source": "module t\nstruct R { a: Int }\n    keeps a\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "keeps-has-an-effect",
+   "source": "module t\nstruct R { a: Int }\n    keeps time.now() > a\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "makes-a-value-of-its-own-struct",
+   "source": "module t\nstruct R { a: Int }\n    keeps f(a) > 0\nfn f(a: Int) -> Int { return R { a: a }.a }\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "changes-a-value-of-its-own-struct",
+   "source": "module t\nstruct R { a: Int, next: Option[R] }\n    keeps match next { some(r) => f(r) > 0, none => true }\nfn f(r: R) -> Int { return (r with { a: 1 }).a }\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "reads-a-value-of-its-own-struct",
+   "source": "module t\nstruct R { a: Str }\n    keeps match json.read[List[R]](a) { some(l) => true, none => true }\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "before-the-fields",
+   "source": "module t\nstruct R keeps a > 0 { a: Int }\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "a-secret-in-a-struct",
+   "source": "module t\nneeds secrets(\"KEY\")\nstruct Login { name: Str, key: Str }\n    keeps len(key) > 8\nfn main() {\n    let l = Login { name: \"a\", key: secret(\"KEY\") }\n    print(l.name)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "a-password-in-json",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute POST \"/\" public => show\nstruct Login { name: Str, password: Str }\n    keeps len(password) > 8\nfn show(req: Request) -> Html {\n    let l = json.parse[Login](req.body)\n    return html(\"\")\n}\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:7"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "beside-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nstruct Login { name: Str, key: Str }\n    keeps len(name) > 0\nfn main() {\n    let l = Login { name: \"a\", key: secret(\"KEY\") }\n    print(l.key)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "KEY": "abcdefghij"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "[REDACTED]\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "keeps-makes-nothing-trusted",
+   "source": "module t\nneeds net(\"a.example\")\nstruct To { host: Str }\n    keeps host == \"a.example\"\nfn main() {\n    let t = To { host: input(\"h\") }\n    net.send(t.host, \"x\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:7"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "a-visitor-who-breaks-it-stops-only-this-request",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public => show\nstruct Order { count: Int }\n    keeps count > 0 && count <= 10\nfn show(req: Request) -> Json {\n    return json(json.parse[Order](req.body))\n}\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"count\":3}",
+     "status": 200,
+     "body": "{\"count\":3}"
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"count\":0}",
+     "status": 500
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/json\r\nContent-Length: 13\r\nConnection: close\r\n\r\n{\"count\":\"3\"}",
+     "status": 500
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/json\r\nContent-Length: 12\r\nConnection: close\r\n\r\n{\"count\":10}",
+     "status": 200,
+     "body": "{\"count\":10}"
+    }
+   ],
+   "expect": {
+    "code": "R040"
+   }
+  },
+  {
+   "group": "words",
+   "name": "free-as-names",
+   "source": "module t\nstruct Words { invariant: Int, decreases: Int, keeps: Int, check: Int, all: Int, any: Int, done: Int }\nfn invariant(decreases: Int) -> Int { return decreases + 1 }\nfn check(all: Int, any: Int) -> Int { return all * any }\nfn main() {\n    let keeps = invariant(1)\n    let done = check(keeps, 3)\n    let check = [done, 1]\n    let all = check[0] - 1\n    let any = all\n    all = any + 1\n    let w = Words { invariant: 1, decreases: 2, keeps: keeps, check: check[1], all: all, any: any, done: done }\n    print(w.all + w.any + w.done)\n    print(all - any)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "17\n1\n"
+   }
+  },
+  {
+   "group": "words",
+   "name": "a-struct-followed-by-a-route-like-name",
+   "source": "module t\nstruct A { x: Int }\nstruct B { y: Int }\n    keeps y > 0\nfn route() -> Int { return B { y: 2 }.y }\nfn main() { print(route()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "words",
+   "name": "contracts-without-a-line-of-their-own",
+   "source": "module t\nstruct R { a: Int } keeps a > 0 fn main() { let i = 0 while i < 2 invariant i < 3 decreases 2 - i { i = i + 1 } check i == 2 print(R { a: i }.a) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "machine",
+   "name": "changes-before-a-check-stay",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (1)\")\n    print(len(db.query(\"SELECT n FROM t\")))\n    let n = int(input(\"n\"))\n    check n > 0\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "1\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "machine",
+   "name": "all-of-a-long-list",
+   "source": "module t\nfn main() {\n    let l = list.range(0, 60000)\n    print(any x in l: x == 59999)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\n"
+   }
+  },
+  {
+   "group": "machine",
+   "name": "a-check-in-a-handler-stops-only-the-request",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/{n}\" public => show\nfn show(req: Request) -> Html {\n    let n = match req.path[\"n\"] { some(n) => n, none => \"\" }\n    check n != \"two\"\n    return html(\"<p>{n}</p>\")\n}\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /one HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 200,
+     "body": "<p>one</p>"
+    },
+    {
+     "send": "GET /two HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /six HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 200,
+     "body": "<p>six</p>"
+    }
+   ],
+   "expect": {
+    "code": "R043"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "break-is-no-end-of-a-round",
+   "source": "module t\nfn count(l: List[Int]) -> Int {\n    let n = 0\n    for x in l\n        invariant n == done\n    {\n        if x == 2 {\n            n = 100\n            break\n        }\n        n = n + 1\n    }\n    return n\n}\nfn main() { print(count([1, int(input(\"n\")), 3])) }\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "100\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "break-is-not-reached",
+   "source": "module t\nfn count(l: List[Int]) -> Int {\n    let n = 0\n    for x in l\n        invariant n == done\n    {\n        if x == 2 {\n            n = 100\n            break\n        }\n        n = n + 1\n    }\n    return n\n}\nfn main() { print(count([1, int(input(\"n\")), 3])) }\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "continue-is-the-end-of-a-round",
+   "source": "module t\nfn count(l: List[Int]) -> Int {\n    let n = 0\n    for x in l\n        invariant n == done\n    {\n        if x == 2 { continue }\n        n = n + 1\n    }\n    return n\n}\nfn main() { print(count([1, int(input(\"n\")), 3])) }\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "continue-keeps-it",
+   "source": "module t\nfn count(l: List[Int]) -> Int {\n    let n = 0\n    for x in l\n        invariant n == done\n    {\n        if x == 2 {\n            n = next(n)\n            continue\n        }\n        n = n + 1\n    }\n    return n\n}\nfn main() { print(count([1, int(input(\"n\")), 3])) }\nfn next(n: Int) -> Int { return n + 1 }\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "an-endless-loop-that-a-break-ends",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while true\n        invariant n >= 0\n        decreases n\n    {\n        print(n)\n        if n == 1 { break }\n        n = n - 1\n    }\n    print(\"end {n}\")\n}\n",
+   "inputs": {
+    "n": "3"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n2\n1\nend 1\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "an-endless-loop-that-nothing-ends",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while true\n        invariant n >= 0\n        decreases n\n    {\n        print(n)\n        if n == 1 { break }\n        n = n - 1\n    }\n    print(\"end {n}\")\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "0\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "continue-without-progress",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    while n > 0\n        decreases n\n    {\n        print(n)\n        if n == 2 { continue }\n        n = n - 1\n    }\n    print(\"end\")\n}\n",
+   "inputs": {
+    "n": "3"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "3\n2\n",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "break-before-the-invariant-of-an-outer-loop",
+   "source": "module t\nfn main() {\n    let t = 0\n    for i in list.range(0, 3)\n        invariant t == done\n    {\n        while true\n            invariant t == i\n        {\n            t = t + 1\n            break\n        }\n    }\n    print(t)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "continue-in-the-inner-loop-counts-there",
+   "source": "module t\nfn main() {\n    let n = int(input(\"n\"))\n    let t = 0\n    for i in list.range(0, 2)\n        invariant t == done\n    {\n        for j in [1, n]\n            invariant t == i\n        {\n            if j == 2 {\n                t = t + 1\n                continue\n            }\n        }\n    }\n    print(t)\n}\n",
+   "inputs": {
+    "n": "2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "return-in-a-while-that-is-left-by-break-too",
+   "source": "module t\nfn find(l: List[Int], x: Int) -> Int\n    ensures result == -1 || l[result] == x\n{\n    let i = 0\n    while true\n        invariant i >= 0 && i <= len(l)\n    {\n        if i == len(l) { break }\n        if l[i] == x { return i }\n        i = i + 1\n    }\n    return -1\n}\nfn main() {\n    let n = int(input(\"n\"))\n    print(find([4, 5, 6], n))\n}\n",
+   "inputs": {
+    "n": "6"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "let-else-in-a-loop",
+   "source": "module t\nfn main() {\n    let sum = 0\n    for t in [\"1\", input(\"t\"), \"3\"]\n        invariant sum >= 0\n    {\n        let n = text.decimal(t, 0) else { continue }\n        sum = sum + n\n    }\n    print(sum)\n}\n",
+   "inputs": {
+    "t": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "let-else-that-breaks-the-invariant",
+   "source": "module t\nfn main() {\n    let sum = 0\n    for t in [\"1\", input(\"t\"), \"3\"]\n        invariant sum >= 0\n    {\n        let n = text.decimal(t, 0) else {\n            sum = -1\n            continue\n        }\n        sum = sum + n\n    }\n    print(sum)\n}\n",
+   "inputs": {
+    "t": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "break-in-a-map",
+   "source": "module t\nfn main() {\n    let n = 0\n    for k, v in put(put(put(map(), \"a\", 1), \"b\", 2), \"c\", 3)\n        invariant n == done\n    {\n        if k == \"b\" {\n            n = 7\n            break\n        }\n        n = n + 1\n    }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "7\n"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "a-promise-inside-of-a-variant",
+   "source": "module t\nenum State { Open, Paid(Int), Sent(Range) }\nstruct Range { from: Int, to: Int }\n    keeps from <= to\nfn main() {\n    let n = int(input(\"n\"))\n    let s = State.Sent(Range { from: 1, to: n })\n    print(match s { Open => 0, Paid(c) => c, Sent(r) => r.to })\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "what-a-variant-holds-keeps-its-promise",
+   "source": "module t\nenum State { Open, Paid(Int), Sent(Range) }\nstruct Range { from: Int, to: Int }\n    keeps from <= to\nfn width(s: State) -> Int\n    ensures result >= 0 || s != State.Open\n{\n    return match s { Open => 0, Paid(c) => 1, Sent(r) => r.to - r.from }\n}\nfn main() {\n    let n = int(input(\"n\"))\n    print(width(State.Sent(Range { from: 1, to: n })))\n}\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "in-requires-and-ensures",
+   "source": "module t\nenum State { Open, Paid(Int), Sent(Range) }\nstruct Range { from: Int, to: Int }\n    keeps from <= to\nfn pay(s: State, cents: Int) -> State\n    requires s == State.Open\n    ensures match result { Paid(c) => c == cents, Open => false, Sent(r) => false }\n{\n    if cents == 13 { return State.Paid(12) }\n    return State.Paid(cents)\n}\nfn main() {\n    let n = int(input(\"n\"))\n    let s = State.Open\n    if n > 100 { s = State.Paid(1) }\n    print(match pay(s, n) { Open => 0, Paid(c) => c, Sent(r) => 1 })\n}\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "the-wrong-state",
+   "source": "module t\nenum State { Open, Paid(Int), Sent(Range) }\nstruct Range { from: Int, to: Int }\n    keeps from <= to\nfn pay(s: State, cents: Int) -> State\n    requires s == State.Open\n    ensures match result { Paid(c) => c == cents, Open => false, Sent(r) => false }\n{\n    if cents == 13 { return State.Paid(12) }\n    return State.Paid(cents)\n}\nfn main() {\n    let n = int(input(\"n\"))\n    let s = State.Open\n    if n > 100 { s = State.Paid(1) }\n    print(match pay(s, n) { Open => 0, Paid(c) => c, Sent(r) => 1 })\n}\n",
+   "inputs": {
+    "n": "101"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "the-wrong-amount-in-a-variant",
+   "source": "module t\nenum State { Open, Paid(Int), Sent(Range) }\nstruct Range { from: Int, to: Int }\n    keeps from <= to\nfn pay(s: State, cents: Int) -> State\n    requires s == State.Open\n    ensures match result { Paid(c) => c == cents, Open => false, Sent(r) => false }\n{\n    if cents == 13 { return State.Paid(12) }\n    return State.Paid(cents)\n}\nfn main() {\n    let n = int(input(\"n\"))\n    let s = State.Open\n    if n > 100 { s = State.Paid(1) }\n    print(match pay(s, n) { Open => 0, Paid(c) => c, Sent(r) => 1 })\n}\n",
+   "inputs": {
+    "n": "13"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "a-struct-with-one",
+   "source": "module t\nenum Light { Red, Green }\nstruct Lamp { light: Light, cars: Int }\n    keeps light == Light.Red || cars > 0\nfn main() {\n    let light = Light.parse(input(\"l\")) ?? Light.Red\n    check Light.name(light) != \"Blue\"\n    let lamp = Lamp { light: light, cars: int(input(\"n\")) }\n    print(Light.name(lamp.light))\n}\n",
+   "inputs": {
+    "l": "Green",
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Green\n"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "a-struct-with-one-that-is-not-known",
+   "source": "module t\nenum Light { Red, Green }\nstruct Lamp { light: Light, cars: Int }\n    keeps light == Light.Red || cars > 0\nfn main() {\n    let light = Light.parse(input(\"l\")) ?? Light.Red\n    check Light.name(light) != \"Blue\"\n    let lamp = Lamp { light: light, cars: int(input(\"n\")) }\n    print(Light.name(lamp.light))\n}\n",
+   "inputs": {
+    "l": "Blue",
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Red\n"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "a-struct-with-the-wrong-one",
+   "source": "module t\nenum Light { Red, Green }\nstruct Lamp { light: Light, cars: Int }\n    keeps light == Light.Red || cars > 0\nfn main() {\n    let light = Light.parse(input(\"l\")) ?? Light.Red\n    check Light.name(light) != \"Blue\"\n    let lamp = Lamp { light: light, cars: int(input(\"n\")) }\n    print(Light.name(lamp.light))\n}\n",
+   "inputs": {
+    "l": "Green",
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "in-an-invariant",
+   "source": "module t\nenum Way { Up, Down }\nfn main() {\n    let way = Way.Up\n    let n = 0\n    for x in [1, 2, 3, 4]\n        invariant way == Way.Up || n > 0\n    {\n        n = if way == Way.Up { n + x } else { n - 1 }\n        if n > 2 { way = Way.Down }\n    }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "keeps-that-needs-its-own-struct-in-a-variant",
+   "source": "module t\nenum Box { None, Full(R) }\nstruct R { a: Int }\n    keeps f(a) > 0\nfn f(a: Int) -> Int { return match Box.Full(R { a: a }) { None => 0, Full(r) => r.a } }\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "enums",
+   "name": "a-variant-that-is-not-there",
+   "source": "module t\nenum State { Open, Paid(Int), Sent(Range) }\nstruct Range { from: Int, to: Int }\n    keeps from <= to\nfn f(s: State) requires s == State.Lost { }\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "made",
+   "name": "a-promise-in-every-item",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let n = int(input(\"n\"))\n    let all = [Range { from: 2, to: x } for x in [2, n, 4]]\n    print(len(all))\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "made",
+   "name": "the-items-keep-their-promise",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let n = int(input(\"n\"))\n    let rows = [Range { from: 2, to: x } for x in [2, n, 4] if x >= 2]\n    check all r in rows: r.from <= r.to\n    print(len(rows))\n}\n",
+   "inputs": {
+    "n": "1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "made",
+   "name": "in-a-condition",
+   "source": "module t\nfn positive(l: List[Int]) -> Int\n    ensures result == len([x for x in l if x > 0])\n    ensures result <= len(l)\n{\n    let n = 0\n    for x in l\n        invariant n == len([y for y in list.slice(l, 0, done) if y > 0])\n    {\n        if x > 0 { n = n + 1 }\n    }\n    return n\n}\nfn main() { print(positive([1, int(input(\"n\")), -3])) }\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "made",
+   "name": "in-a-condition-that-breaks",
+   "source": "module t\nfn positive(l: List[Int]) -> Int\n    ensures result == len([x for x in l if x > 0])\n{\n    let n = 0\n    for x in l { if x >= 0 { n = n + 1 } }\n    return n\n}\nfn main() { print(positive([1, int(input(\"n\")), -3])) }\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "made",
+   "name": "from-json",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Trip { days: List[Range], names: Map[Range] }\nfn main() {\n    let t = json.read[Trip](input(\"j\")) else {\n        print(\"no\")\n        return\n    }\n    let widths = [r.to - r.from for r in t.days]\n    check all w in widths: w >= 0\n    print(widths)\n}\n",
+   "inputs": {
+    "j": "{\"days\":[{\"from\":1,\"to\":2},{\"from\":3,\"to\":3}],\"names\":{}}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 0]\n"
+   }
+  },
+  {
+   "group": "made",
+   "name": "from-json-with-one-that-breaks-it",
+   "source": "module t\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nstruct Trip { days: List[Range], names: Map[Range] }\nfn main() {\n    let t = json.read[Trip](input(\"j\")) else {\n        print(\"no\")\n        return\n    }\n    print(len(t.days))\n}\n",
+   "inputs": {
+    "j": "{\"days\":[{\"from\":1,\"to\":2}],\"names\":{\"a\":{\"from\":4,\"to\":3}}}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "no\n"
+   }
+  },
+  {
+   "group": "made",
+   "name": "from-the-database",
+   "source": "module t\nneeds db\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let n = int(input(\"n\"))\n    db.exec(\"CREATE TABLE t (a INTEGER, b INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (1, 2)\")\n    db.exec(\"INSERT INTO t VALUES (3, {n})\")\n    print([r.to - r.from for r in db.query[Range](\"SELECT a AS \\\"from\\\", b AS \\\"to\\\" FROM t ORDER BY a\")])\n}\n",
+   "inputs": {
+    "n": "5"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 2]\n"
+   }
+  },
+  {
+   "group": "made",
+   "name": "from-the-database-with-a-row-that-breaks-it",
+   "source": "module t\nneeds db\nstruct Range { from: Int, to: Int }\n    keeps from <= to\n    keeps from >= 0\nfn main() {\n    let n = int(input(\"n\"))\n    db.exec(\"CREATE TABLE t (a INTEGER, b INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (1, 2)\")\n    db.exec(\"INSERT INTO t VALUES (3, {n})\")\n    print([r.to - r.from for r in db.query[Range](\"SELECT a AS \\\"from\\\", b AS \\\"to\\\" FROM t ORDER BY a\")])\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "constants-if-and-a-fallback",
+   "source": "module t\nconst MOST = 9\nconst NAME = \"ann\"\nfn f(a: Option[Int], b: Int, name: Str) -> Int\n    requires (a ?? 0) + b <= MOST\n    requires if b > 5 { name == NAME } else { true }\n    ensures result <= MOST\n    ensures \"{name}!\" != \"!\"\n{\n    return (a ?? 0) + b\n}\nfn main() {\n    let n = int(input(\"n\"))\n    print(f(some(n), 6, input(\"name\")))\n}\n",
+   "inputs": {
+    "n": "3",
+    "name": "ann"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "9\n"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "above-a-constant",
+   "source": "module t\nconst MOST = 9\nconst NAME = \"ann\"\nfn f(a: Option[Int], b: Int, name: Str) -> Int\n    requires (a ?? 0) + b <= MOST\n    requires if b > 5 { name == NAME } else { true }\n    ensures result <= MOST\n    ensures \"{name}!\" != \"!\"\n{\n    return (a ?? 0) + b\n}\nfn main() {\n    let n = int(input(\"n\"))\n    print(f(some(n), 6, input(\"name\")))\n}\n",
+   "inputs": {
+    "n": "4",
+    "name": "ann"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "the-other-side-of-an-if",
+   "source": "module t\nconst MOST = 9\nconst NAME = \"ann\"\nfn f(a: Option[Int], b: Int, name: Str) -> Int\n    requires (a ?? 0) + b <= MOST\n    requires if b > 5 { name == NAME } else { true }\n    ensures result <= MOST\n    ensures \"{name}!\" != \"!\"\n{\n    return (a ?? 0) + b\n}\nfn main() {\n    let n = int(input(\"n\"))\n    print(f(some(n), 6, input(\"name\")))\n}\n",
+   "inputs": {
+    "n": "3",
+    "name": "bob"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R042"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "a-constant-in-keeps-and-invariant",
+   "source": "module t\nconst MOST = 3\nstruct R { a: Int }\n    keeps a <= MOST\nfn main() {\n    let l = [0]\n    while len(l) < MOST\n        invariant len(l) <= MOST\n        decreases MOST - len(l)\n    {\n        l = push(l, R { a: len(l) }.a)\n    }\n    print(l)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[0, 1, 2]\n"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "a-text-of-several-lines",
+   "source": "module t\nfn main() {\n    let t = input(\"t\")\n    check t != \"\"\"\n        one\n        two\n        \"\"\"\n    print(\"ok\")\n}\n",
+   "inputs": {
+    "t": "one"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "ok\n"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "the-clock-in-an-item",
+   "source": "module t\nfn main() {\n    let l = [1]\n    check all x in [time.now() for y in l]: x > 0\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "an-effect-behind-a-fallback",
+   "source": "module t\nfn main() {\n    let a = some(1)\n    check (a ?? int(input(\"x\"))) > 0\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "an-effect-in-an-arm",
+   "source": "module t\nenum E { A, B }\nfn main() {\n    let e = E.A\n    check match e { A => true, B => input(\"x\") == \"\" }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "a-folder",
+   "source": "module t\nneeds fs.read(\"data\")\nfn main() {\n    check fs.exists(\"data/a\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "dates-only-calculate",
+   "source": "module t\nfn day(at: Int) -> Str\n    requires at >= 0 && at < 86400000000000\n    ensures time.parse(result) == some(at - at % 86400000)\n{\n    return time.day(at)\n}\nfn main() { print(day(int(input(\"n\")))) }\n",
+   "inputs": {
+    "n": "86400001"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1970-01-02\n"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "a-secret-in-an-item",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let key = secret(\"KEY\")\n    for x in [\"a\"]\n        invariant len([k for k in [\"b\"] if k == key]) == 0\n    { print(x) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "a-secret-in-an-arm",
+   "source": "module t\nneeds secrets(\"KEY\")\nenum Held { No, Yes(Str) }\nfn main() {\n    let h = Held.Yes(secret(\"KEY\"))\n    check match h { No => true, Yes(k) => k == \"a\" }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "conditions",
+   "name": "a-secret-decides-when-a-loop-is-left",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let key = secret(\"KEY\")\n    let n = 3\n    while n > 0\n        decreases n\n    {\n        if key == \"a\" { break }\n        n = n - 1\n    }\n    check n > 0\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:9"
+   }
+  },
+  {
+   "group": "jobs",
+   "name": "a-broken-check-undoes-only-the-job",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nevery \"10s\" => work\nstruct Row { n: Int }\n    keeps n >= 0\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (3)\")\n}\nfn home(req: Request) -> Html {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t\")\n        invariant n >= 0\n    { n = n + row.n }\n    return html(\"{n}\")\n}\nfn work() {\n    db.exec(\"UPDATE t SET n = n - 2\")\n    for row in db.query[Row](\"SELECT n + 2 AS n FROM t\") {\n        check row.n != 3\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--audit",
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "3"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "3",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R043"
+   }
+  },
+  {
+   "group": "jobs",
+   "name": "loops-with-contracts-in-a-job",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nevery \"10s\" => work\nstruct Row { n: Int }\n    keeps n >= 0\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t VALUES (3)\")\n}\nfn home(req: Request) -> Html {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t\")\n        invariant n >= 0\n    { n = n + row.n }\n    return html(\"{n}\")\n}\nfn work() {\n    let left = 4\n    while true\n        invariant left > 0\n        decreases left\n    {\n        db.exec(\"UPDATE t SET n = n + 1\")\n        left = left - 1\n        if left == 1 { break }\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--audit",
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "3"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "6",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "jobs",
+   "name": "a-loop-in-a-handler-that-does-not-end",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/{n}\" public => show\nfn show(req: Request) -> Html {\n    let n = text.decimal(req.path[\"n\"] ?? \"\", 0) ?? 0\n    let rounds = 0\n    while n != 0\n        invariant rounds >= 0\n        decreases n\n    {\n        n = n - 2\n        rounds = rounds + 1\n    }\n    return html(\"{rounds}\")\n}\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /6 HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 200,
+     "body": "3"
+    },
+    {
+     "send": "GET /5 HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /0 HTTP/1.1\r\nHost: localhost:$PORT\r\nConnection: close\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "code": "R043"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "a-loop-remembers-over-its-condition",
+   "source": "module t\nfn main() {\n    let o = some(1)\n    let n = 0\n    while (o ?? 1) + (o ?? 2) + n < 90\n        invariant (o ?? 3) + (none ?? o ?? 4) == 2\n        decreases 100 - (n + (o ?? 5) * 2)\n    {\n        n = n + 1\n        if n == 5 { break }\n    }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "without-contracts-too",
+   "source": "module t\nfn main() {\n    let o = some(1)\n    let n = 0\n    while (o ?? 1) + (o ?? 2) + n < 90 {\n        n = n + 1\n        if n == 5 { break }\n    }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "group": "leaving",
+   "name": "a-for-remembers-over-its-invariant",
+   "source": "module t\nfn main() {\n    let o = some(1)\n    let n = 0\n    for x in [1, 2, 3, 4, 5]\n        invariant (o ?? 3) + (none ?? o ?? 4) == 2\n        invariant all y in [n]: y == done\n    {\n        n = n + 1\n        if n == 4 { break }\n    }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n"
+   }
+  },
+  {
+   "group": "made",
+   "name": "a-part-of-a-page-in-a-condition",
+   "source": "module t\nenum Mood { Fine, Tired }\nfn main() {\n    let items = [html(\"<li>{x}</li>\") for x in [\"a\", \"b\"]]\n    check len(items) == 2\n    for m in Mood.all()\n        invariant all i in items: len(items) > 0\n    {\n        check any i in Mood.all(): i == m\n        print(Mood.name(m))\n    }\n    print(html(\"<ul>{items}</ul>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Fine\nTired\n<ul><li>a</li><li>b</li></ul>\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "the-inner-struct-comes-first",
+   "source": "module t\nstruct In { a: Int }\n    keeps a > 0\nstruct Out { inner: In }\n    keeps part(inner.a) < 50\nfn part(a: Int) -> Int\n    requires a > 0\n{\n    return 100 / a\n}\nfn main() {\n    print(match json.read[Out](input(\"j\")) { some(o) => o.inner.a, none => -1 })\n}\n",
+   "inputs": {
+    "j": "{\"inner\":{\"a\":0}}"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "-1\n"
+   }
+  },
+  {
+   "group": "keeps",
+   "name": "a-visitor-breaks-what-a-promise-calls",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public json => add\nstruct P { x: Int }\n    keeps good(x)\nfn good(x: Int) -> Bool\n    requires x > 0\n{\n    return 100 / x < 50\n}\nfn add(req: Request, p: P) -> Json { return json(p) }\nfn main() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\n{\"x\":5}",
+     "status": 200,
+     "body": "{\"x\":5}"
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\n{\"x\":1}",
+     "status": 400
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/json\r\nContent-Length: 8\r\nConnection: close\r\n\r\n{\"x\":-1}",
+     "status": 500
+    }
+   ],
+   "expect": {
+    "code": "R042"
+   }
+  }
+ ]
+}

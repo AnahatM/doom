@@ -62,7 +62,7 @@ around the program. A review has less to look for, and can spend its time on wha
 
 ## Is Doom ready for production?
 
-No. It is an early preview, and nobody outside the project has audited it. Use it to learn, to experiment and to try to break it.
+No. It is an early preview that has not been audited. Use it to learn, to experiment and to try to break it.
 [Known limits](security.md#known-limits) says what it does not do yet.
 
 ## Can I try it without installing anything?

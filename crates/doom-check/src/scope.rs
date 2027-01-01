@@ -1,14 +1,39 @@
 //! The modules of a package and what each name means in each of them (SPEC.md section 12).
 
+use crate::advice::{self, Advice};
 use crate::Report;
+use doom_code::accounts::FRAMES;
 use doom_code::Builtin;
-use doom_syntax::{Function, Module, Param, Struct, TypeExpr};
-use std::collections::{BTreeSet, HashMap};
+use doom_syntax::{Enum, Function, Module, Param, Struct, TypeExpr, Variant};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::sync::OnceLock;
 
 /// Position of `Response` among the structs of every package.
 pub(crate) const RESPONSE: usize = 0;
 /// Position of `Request`.
 pub(crate) const REQUEST: usize = 1;
+/// Position of `Time`.
+pub(crate) const TIME: usize = 2;
+
+/// Which page of the accounts a form of Doom is for. No module can be called `account`, so nobody has a type of this
+/// name.
+pub(crate) const ACCOUNT_PAGE: &str = "account.Page";
+/// Its position among the enums of every package.
+pub(crate) const PAGES: usize = 0;
+
+/// The enum behind [`ACCOUNT_PAGE`].
+pub(crate) fn account_page() -> &'static Enum {
+    static MADE: OnceLock<Enum> = OnceLock::new();
+    MADE.get_or_init(|| Enum {
+        name: "Page".into(),
+        public: true,
+        variants: FRAMES
+            .iter()
+            .map(|(name, _)| Variant { name: (*name).into(), values: Vec::new(), line: 0 })
+            .collect(),
+        line: 0,
+    })
+}
 
 /// The structs that every module can use without an import.
 pub(crate) fn prelude() -> Vec<Struct> {
@@ -17,11 +42,13 @@ pub(crate) fn prelude() -> Vec<Struct> {
         "Map[Str]" => plain("Map", Some(Box::new(plain("Str", None)))),
         name => plain(name, None),
     };
-    let field = |(name, t): (&str, &str)| Param { name: name.into(), ty: ty(t) };
+    let field = |(name, t): (&str, &str)| Param { name: name.into(), ty: ty(t), doc: String::new() };
     let made = |name: &str, fields: &[(&str, &str)]| Struct {
         name: name.into(),
         public: true,
         fields: fields.iter().copied().map(field).collect(),
+        keeps: Vec::new(),
+        doc: String::new(),
         line: 0,
     };
     let map = "Map[Str]";
@@ -39,11 +66,44 @@ pub(crate) fn prelude() -> Vec<Struct> {
                 ("body", "Str"),
             ],
         ),
+        // So does it with the parts of a moment.
+        made(
+            "Time",
+            &["year", "month", "day", "hour", "minute", "second", "weekday"].map(|name| (name, "Int")),
+        ),
     ]
 }
 
-const BUILT_IN_TYPES: [&str; 11] =
-    ["Int", "Bool", "Str", "Id", "Html", "Json", "Answer", "Unit", "List", "Map", "Option"];
+const BUILT_IN_TYPES: [&str; 12] =
+    ["Int", "Bool", "Str", "Id", "Html", "Json", "Answer", "Upload", "Unit", "List", "Map", "Option"];
+
+/// For each module, the others whose public names it passes on with `pub import`, directly or through one of
+/// these.
+pub fn passed_on(modules: &[Module]) -> Vec<Vec<usize>> {
+    let mut places: HashMap<&str, usize> = HashMap::new();
+    if modules.iter().any(|m| m.imports.iter().any(|i| i.public)) {
+        for (at, m) in modules.iter().enumerate() {
+            places.entry(&m.name).or_insert(at);
+        }
+    }
+    let direct = |at: usize| {
+        let imports = modules.get(at).into_iter().flat_map(|m| &m.imports).filter(|i| i.public);
+        imports.filter_map(|i| places.get(i.name.as_str()).copied())
+    };
+    let from = |at: usize| {
+        let mut found: Vec<usize> = Vec::new();
+        let mut seen = HashSet::from([at]);
+        let mut waiting: VecDeque<usize> = direct(at).collect();
+        while let Some(next) = waiting.pop_front() {
+            if seen.insert(next) {
+                found.push(next);
+                waiting.extend(direct(next));
+            }
+        }
+        found
+    };
+    (0..modules.len()).map(from).collect()
+}
 
 /// Every function and struct of the package has one position, whichever module it is in.
 pub(crate) struct Scope<'a> {
@@ -51,9 +111,11 @@ pub(crate) struct Scope<'a> {
     /// Each with the module it belongs to.
     pub functions: Vec<(usize, &'a Function)>,
     pub structs: Vec<(usize, &'a Struct)>,
+    pub enums: Vec<(usize, &'a Enum)>,
     /// How many of the structs, at the start, are built in.
     pub built_in: usize,
     names: Vec<Names<'a>>,
+    advice: Advice,
 }
 
 #[derive(Default)]
@@ -61,6 +123,17 @@ struct Names<'a> {
     imports: HashMap<&'a str, usize>,
     functions: HashMap<&'a str, usize>,
     structs: HashMap<&'a str, usize>,
+    enums: HashMap<&'a str, usize>,
+    consts: HashSet<&'a str>,
+    /// The modules whose public names this one passes on.
+    passed: Vec<usize>,
+}
+
+/// What the name of a type stands for: its position among those of its kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Named {
+    Struct(usize),
+    Enum(usize),
 }
 
 impl<'a> Scope<'a> {
@@ -70,23 +143,36 @@ impl<'a> Scope<'a> {
             modules,
             functions: Vec::new(),
             structs: prelude.iter().map(|s| (0, s)).collect(),
+            enums: vec![(0, account_page())],
             built_in: prelude.len(),
             names: Vec::new(),
+            advice: Advice::default(),
         };
-        for (at, module) in modules.iter().enumerate() {
+        let passed = passed_on(modules);
+        for ((at, module), passed) in modules.iter().enumerate().zip(passed) {
             report.module = at;
             let imports = scope.imports(module, report);
             let functions = scope.declare_functions(at, module, report);
             let structs = scope.declare_structs(at, module, report);
-            scope.names.push(Names { imports, functions, structs });
+            let enums = scope.declare_enums(at, module, &imports, &structs, report);
+            let consts = module.consts.iter().map(|c| c.name.as_str()).collect();
+            scope.passes(at, module, &passed, report);
+            scope.names.push(Names { imports, functions, structs, enums, consts, passed });
         }
         report.module = 0;
         let main = scope.names.first().and_then(|n| n.functions.get("main"));
         match main.and_then(|i| scope.functions.get(*i)) {
-            None => report.error(1, "B004", "no 'main' function"),
-            Some((_, f)) if !f.params.is_empty() => {
-                report.error(f.line, "B004", "'main' takes no parameters")
+            None => {
+                let msg =
+                    "no 'main' function; a program begins with fn main() { }, and a module of a package \
+                           is checked with its package: doom check, without a name";
+                report.error(1, "B004", msg);
             }
+            Some((_, f)) if !f.params.is_empty() => report.error(
+                f.line,
+                "B004",
+                "'main' takes no parameters; read what it is given with input(\"name\")",
+            ),
             Some((_, f)) if f.result.as_ref().is_some_and(|r| r.name != "Unit") => {
                 report.error(f.line, "B004", "'main' returns nothing");
             }
@@ -125,6 +211,33 @@ impl<'a> Scope<'a> {
             }
         }
         imports
+    }
+
+    /// Every name that a module offers has to mean one thing, whether it is its own or passed on.
+    fn passes(&self, at: usize, module: &'a Module, passed: &[usize], report: &mut Report) {
+        let Some(import) = module.imports.iter().find(|i| i.public) else { return };
+        let names = |m: &'a Module, all: bool| {
+            let functions = m.functions.iter().map(|f| (f.public, f.name.as_str()));
+            let types = m.structs.iter().map(|s| (s.public, s.name.as_str()));
+            let enums = m.enums.iter().map(|e| (e.public, e.name.as_str()));
+            let consts = m.consts.iter().map(|c| (c.public, c.name.as_str()));
+            let found = functions.chain(types).chain(enums).chain(consts);
+            found.filter(move |(public, _)| all || *public).map(|(_, name)| name)
+        };
+        let mut seen: HashMap<&str, usize> = names(module, true).map(|name| (name, at)).collect();
+        for (from, m) in passed.iter().filter_map(|from| Some((*from, self.modules.get(*from)?))) {
+            let line =
+                module.imports.iter().find(|i| i.public && i.name == m.name).map_or(import.line, |i| i.line);
+            for name in names(m, false) {
+                let other = *seen.entry(name).or_insert(from);
+                let Some(other) = self.modules.get(other).filter(|_| other != from) else { continue };
+                let msg = format!(
+                    "'{}.{name}' would mean two things, because '{}' and '{}' both have a '{name}'; rename one of them",
+                    module.name, other.name, m.name
+                );
+                report.error(line, "B005", msg);
+            }
+        }
     }
 
     fn declare_functions(
@@ -172,6 +285,35 @@ impl<'a> Scope<'a> {
         names
     }
 
+    fn declare_enums(
+        &mut self,
+        at: usize,
+        module: &'a Module,
+        imports: &HashMap<&'a str, usize>,
+        structs: &HashMap<&'a str, usize>,
+        report: &mut Report,
+    ) -> HashMap<&'a str, usize> {
+        let mut names = HashMap::new();
+        for e in &module.enums {
+            let name = e.name.as_str();
+            if BUILT_IN_TYPES.contains(&name) || self.prelude(name).is_some() {
+                report.error(e.line, "B005", format!("'{name}' is a built-in type"));
+            } else if structs.contains_key(name) || names.contains_key(name) {
+                report.error(e.line, "B005", format!("duplicate type '{name}'"));
+            } else if imports.contains_key(name) {
+                report.error(e.line, "B005", format!("'{name}' is an imported module"));
+            } else {
+                names.insert(name, self.enums.len());
+            }
+            let mut seen = BTreeSet::new();
+            for v in e.variants.iter().filter(|v| !seen.insert(v.name.as_str())) {
+                report.error(v.line, "B005", format!("duplicate variant '{}'", v.name));
+            }
+            self.enums.push((at, e));
+        }
+        names
+    }
+
     /// Sets aside modules that import none of the others left, or that none of them imports, until
     /// only cycles remain.
     fn refuse_cycles(&self, report: &mut Report) {
@@ -200,15 +342,36 @@ impl<'a> Scope<'a> {
         }
     }
 
-    /// Whether `name` is an imported module in module `at`.
-    pub fn is_import(&self, at: usize, name: &str) -> bool {
-        self.names.get(at).is_some_and(|n| n.imports.contains_key(name))
+    /// What `name` already means in all of module `at`, so that no variable can have it.
+    pub fn taken(&self, at: usize, name: &str) -> Option<&'static str> {
+        let names = self.names.get(at)?;
+        if names.imports.contains_key(name) {
+            Some("an imported module")
+        } else if names.enums.contains_key(name) {
+            Some("an enum")
+        } else if names.consts.contains(name) {
+            Some("a constant")
+        } else {
+            None
+        }
     }
 
     /// The function `name` means in module `at`, or why it means none.
     pub fn function(&self, at: usize, name: &str) -> Result<usize, String> {
+        self.find_function(at, name).map_err(|why| {
+            let own = self.names.get(at).into_iter().flat_map(|n| n.functions.keys().copied());
+            why.told("function", name, || self.advice.of(name, || advice::of_function(name, own)))
+        })
+    }
+
+    /// The same for whoever has no use for the reason.
+    pub fn known_function(&self, at: usize, name: &str) -> Option<usize> {
+        self.find_function(at, name).ok()
+    }
+
+    fn find_function(&self, at: usize, name: &str) -> Result<usize, Missing> {
         let public = |i: usize| self.functions.get(i).is_some_and(|f| f.1.public);
-        self.find(at, name, "function", |n| &n.functions, public)
+        self.find(at, name, |n| &n.functions, public)
     }
 
     fn prelude(&self, name: &str) -> Option<usize> {
@@ -217,34 +380,103 @@ impl<'a> Scope<'a> {
 
     /// The struct `name` means in module `at`, or why it means none.
     pub fn structure(&self, at: usize, name: &str) -> Result<usize, String> {
-        if let Some(i) = self.prelude(name) {
-            return Ok(i);
-        }
+        self.find_structure(at, name).map_err(|why| {
+            let own = |n: &Names<'a>| n.structs.keys().chain(n.enums.keys()).copied().collect::<Vec<_>>();
+            let own = self.names.get(at).into_iter().flat_map(own);
+            why.told("type", name, || self.advice.of(name, || advice::of_type(name, own)))
+        })
+    }
+
+    pub fn known_structure(&self, at: usize, name: &str) -> Option<usize> {
+        self.find_structure(at, name).ok()
+    }
+
+    fn find_structure(&self, at: usize, name: &str) -> Result<usize, Missing> {
         let public = |i: usize| self.structs.get(i).is_some_and(|s| s.1.public);
-        self.find(at, name, "type", |n| &n.structs, public)
+        self.prelude(name).map_or_else(|| self.find(at, name, |n| &n.structs, public), Ok)
+    }
+
+    pub fn known_enum(&self, at: usize, name: &str) -> Option<usize> {
+        self.find_enum(at, name).ok()
+    }
+
+    fn find_enum(&self, at: usize, name: &str) -> Result<usize, Missing> {
+        if name == ACCOUNT_PAGE {
+            return Ok(PAGES);
+        }
+        self.find(at, name, |n| &n.enums, |i| self.enums.get(i).is_some_and(|e| e.1.public))
+    }
+
+    /// The struct or enum `name` means in module `at`, or why it means none.
+    pub fn named(&self, at: usize, name: &str) -> Result<Named, String> {
+        match self.find_enum(at, name) {
+            Ok(found) => Ok(Named::Enum(found)),
+            Err(why @ Missing::Private) => Err(why.told("type", name, String::new)),
+            Err(_) => self.structure(at, name).map(Named::Struct),
+        }
+    }
+
+    /// The module that is written before a name of `owner` in module `at`: itself, or one that passes it on.
+    pub fn spelled(&self, at: usize, owner: usize) -> &'a str {
+        let imports = self.modules.get(at).into_iter().flat_map(|m| &m.imports);
+        let targets = imports.filter_map(|i| self.names.get(at)?.imports.get(i.name.as_str()).copied());
+        let mut passing =
+            targets.clone().filter(|to| self.names.get(*to).is_some_and(|n| n.passed.contains(&owner)));
+        let through = if targets.clone().any(|to| to == owner) { None } else { passing.next() };
+        self.modules.get(through.unwrap_or(owner)).map_or("?", |m| m.name.as_str())
     }
 
     fn find(
         &self,
         at: usize,
         name: &str,
-        kind: &str,
         of: impl for<'n> Fn(&'n Names<'a>) -> &'n HashMap<&'a str, usize>,
         public: impl Fn(usize) -> bool,
-    ) -> Result<usize, String> {
-        let unknown = || format!("unknown {kind} '{name}'");
-        let here = self.names.get(at).ok_or_else(unknown)?;
+    ) -> Result<usize, Missing> {
+        let here = self.names.get(at).ok_or(Missing::Here)?;
         let Some((module, name)) = name.split_once('.') else {
-            return of(here).get(name).copied().ok_or_else(unknown);
+            return of(here).get(name).copied().ok_or(Missing::Here);
         };
-        let there = here.imports.get(module).and_then(|to| self.names.get(*to));
-        let there = there.ok_or_else(|| format!("{}; no module '{module}' is imported here", unknown()))?;
+        let there = here.imports.get(module).and_then(|to| self.names.get(*to)).ok_or(Missing::Module)?;
         match of(there).get(name) {
             Some(i) if public(*i) => Ok(*i),
-            Some(_) => {
-                Err(format!("'{name}' is private to module '{module}'; only 'pub' names can be used here"))
+            Some(_) => Err(Missing::Private),
+            None => {
+                let passed = there.passed.iter().filter_map(|to| self.names.get(*to));
+                let mut found = passed.filter_map(|n| of(n).get(name).copied()).filter(|i| public(*i));
+                found.next().ok_or(Missing::There)
             }
-            None => Err(format!("module '{module}' has no {kind} '{name}'")),
+        }
+    }
+}
+
+/// Why a name means nothing.
+#[derive(Clone, Copy)]
+enum Missing {
+    Here,
+    /// The module before the dot was not imported.
+    Module,
+    /// The module has something of this name, and keeps it for itself.
+    Private,
+    /// The module has nothing of this name.
+    There,
+}
+
+impl Missing {
+    fn told(self, kind: &str, whole: &str, instead: impl FnOnce() -> String) -> String {
+        let (module, name) = whole.split_once('.').unwrap_or(("", whole));
+        match self {
+            Missing::Here => format!("unknown {kind} '{whole}'{}", instead()),
+            Missing::Module => match instead() {
+                nothing if nothing.is_empty() => {
+                    format!("unknown {kind} '{whole}'; no module '{module}' is imported here")
+                }
+                advice => format!("unknown {kind} '{whole}'{advice}"),
+            },
+            Missing::Private => {
+                format!("'{name}' is private to module '{module}'; only 'pub' names can be used here")
+            }
+            Missing::There => format!("module '{module}' has no {kind} '{name}'"),
         }
     }
 }

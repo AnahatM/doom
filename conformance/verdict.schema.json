@@ -33,7 +33,9 @@
           "fs.write",
           "http.serve",
           "log",
+          "mail",
           "net",
+          "net.header",
           "net.key",
           "secrets"
         ]
@@ -65,7 +67,9 @@
             "fs.write",
             "http.serve",
             "log",
+            "mail",
             "net",
+            "net.header",
             "net.key",
             "secrets"
           ]
@@ -76,6 +80,31 @@
             "type": "string"
           },
           "uniqueItems": true
+        }
+      }
+    },
+    "migrations": {
+      "type": "array",
+      "description": "Only for a program that has any: the statements that run once for a database, in this order.",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "statements"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "statements": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -132,6 +161,147 @@
               true
             ],
             "description": "The page shows the same records to everyone who is signed in."
+          },
+          "upload": {
+            "enum": [
+              true
+            ],
+            "description": "It takes a form with files."
+          },
+          "fresh": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*[smh]$",
+            "description": "Asks for the password again if it was given longer ago. Only with `login`."
+          },
+          "live": {
+            "description": "The page changes without a reload, with the script of the runtime: after a link or a form, or also after this time.",
+            "anyOf": [
+              {
+                "enum": [
+                  true
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]*[smhd]$"
+              }
+            ]
+          },
+          "aside": {
+            "enum": [
+              true
+            ],
+            "description": "It asks other servers beside the changes, and changes nothing here. Only for POST."
+          },
+          "keeps": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "The function that says whether what was sent keeps the promises of its type."
+          },
+          "json": {
+            "type": "array",
+            "description": "The type of the JSON that it takes, as section 14.1 writes it.",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "description": "Only for a server: what AI agents may call. Each tool has `public` or `guard`.",
+      "required": [
+        "server",
+        "path",
+        "list"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "list": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "about",
+              "handler",
+              "takes",
+              "notes"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "about": {
+                "type": "string",
+                "description": "What agents are told about it."
+              },
+              "handler": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "takes": {
+                "type": "array",
+                "description": "The arguments, as the type of a struct.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "notes": {
+                "type": "array",
+                "description": "For each struct its name, its description and those of its fields.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "public": {
+                "enum": [
+                  true
+                ],
+                "description": "Anyone may call."
+              },
+              "guard": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+                "description": "The function that says who is calling."
+              },
+              "shared": {
+                "enum": [
+                  true
+                ],
+                "description": "Everyone who is let in may see and change the same records."
+              },
+              "aside": {
+                "enum": [
+                  true
+                ],
+                "description": "It asks other servers beside the changes, and changes nothing here."
+              },
+              "keeps": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+                "description": "The function that says whether what was sent keeps the promises of its type."
+              },
+              "reads": {
+                "enum": [
+                  true
+                ],
+                "description": "It changes nothing."
+              }
+            }
           }
         }
       }
@@ -141,10 +311,21 @@
       "description": "Only for a server with the log-in of the runtime.",
       "required": [
         "path",
-        "account",
         "page"
       ],
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "account"
+          ]
+        },
+        {
+          "required": [
+            "accounts"
+          ]
+        }
+      ],
       "properties": {
         "path": {
           "type": "string",
@@ -159,6 +340,73 @@
           "type": "string",
           "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
           "description": "Makes the page around the form."
+        },
+        "accounts": {
+          "enum": [
+            true
+          ],
+          "description": "Doom keeps the accounts, in the place of `account`."
+        },
+        "second_factor": {
+          "enum": [
+            "allowed",
+            "required"
+          ],
+          "description": "Whether people can or must use codes from an app. Only with `accounts`."
+        },
+        "mail": {
+          "type": "string",
+          "pattern": "^https?://[^/]+$",
+          "description": "Where links by e-mail lead. Only with `accounts`."
+        },
+        "open": {
+          "enum": [
+            true
+          ],
+          "description": "Whoever asks for a link gets an account. Only with `mail`."
+        }
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "description": "Only for a server: what it does by itself. Each job has `every` or `daily`.",
+      "minItems": 1,
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": [
+          "handler"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "every"
+            ]
+          },
+          {
+            "required": [
+              "daily"
+            ]
+          }
+        ],
+        "properties": {
+          "every": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*[smhd]$",
+            "description": "The time from one run to the next."
+          },
+          "daily": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "description": "The time of the day in UTC."
+          },
+          "handler": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z_][A-Za-z0-9_]*$",
+            "description": "The function that runs."
+          }
         }
       }
     },
@@ -190,6 +438,32 @@
             "type": "string"
           },
           "uniqueItems": true
+        },
+        "lines": {
+          "type": "object",
+          "description": "Where the instructions stand in the source, for messages only.",
+          "required": [
+            "files",
+            "functions"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "functions": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
         },
         "hardening": {
           "type": "array",
@@ -267,7 +541,11 @@
               "kind": {
                 "enum": [
                   "requires",
-                  "ensures"
+                  "ensures",
+                  "invariant",
+                  "decreases",
+                  "check",
+                  "keeps"
                 ]
               },
               "proved": {

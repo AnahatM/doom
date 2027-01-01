@@ -279,9 +279,15 @@ fn matches(schema: &Value, v: &Value, at: &str) -> Result<(), String> {
             "minimum",
             "minProperties",
             "minItems",
+            "maxItems",
             "uniqueItems",
+            "oneOf",
         ];
         assert!(known.contains(&key.as_str()), "the test does not know the schema keyword {key}");
+    }
+    let alternatives = schema.get("oneOf").and_then(Value::as_array);
+    if alternatives.is_some_and(|all| all.iter().filter(|s| matches(s, v, at).is_ok()).count() != 1) {
+        return fail("not exactly one of the alternatives".into());
     }
     let kind = match v {
         Value::Null => "null",
@@ -310,6 +316,9 @@ fn matches(schema: &Value, v: &Value, at: &str) -> Result<(), String> {
     if let Some(items) = v.as_array() {
         if schema.get("minItems").is_some_and(|n| items.len() < n.as_u64().unwrap() as usize) {
             return fail("too few items".into());
+        }
+        if schema.get("maxItems").is_some_and(|n| items.len() > n.as_u64().unwrap() as usize) {
+            return fail("too many items".into());
         }
         for (i, item) in items.iter().enumerate() {
             if let Some(s) = schema.get("items") {
@@ -409,7 +418,10 @@ route GET "/" public => home
 route GET "/mine" login => mine
 route GET "/all" login shared => mine
 route GET "/api" guard(who) => mine
+every "10m" => tidy
+daily "03:00" => tidy
 fn main() { log("start") }
+fn tidy() { log("tidy") }
 fn account(name: Str) -> Option[Str] { return none }
 fn sign_in(form: Html) -> Html { return form }
 fn who(req: Request) -> Option[Str] { return none }
@@ -420,6 +432,11 @@ fn mine(req: Request, user: Str) -> Html { return html("{user}") }
     b.doom(&["build", "t.doom", "--verdict", "t.verdict.json"]).is(0, "");
     let v: Value = serde_json::from_str(&b.read("t.verdict.json")).unwrap();
     matches(&schema(), &v, "verdict").unwrap();
+    let jobs = json!([{ "every": "10m", "handler": "t.tidy" }, { "daily": "03:00", "handler": "t.tidy" }]);
+    assert_eq!(v["jobs"], jobs);
+    let mut both = v.clone();
+    both["jobs"][0]["daily"] = json!("03:00");
+    assert!(matches(&schema(), &both, "verdict").is_err());
     assert_eq!(v["login"], json!({ "path": "/login", "account": "t.account", "page": "t.sign_in" }));
     let access: Vec<_> = v["routes"]
         .as_array()
@@ -435,6 +452,33 @@ fn mine(req: Request, user: Str) -> Html { return html("{user}") }
     let shown = b.doom(&["inspect", "t.doomed"]);
     shown.is(0, "");
     assert!(shown.stdout.contains("login    {\"account\":\"t.account\""), "{}", shown.stdout);
+    b.write(
+        "u.doom",
+        r#"module u
+needs http.serve("8080")
+tools "/mcp"
+/// Says a word.
+tool word guard(who) shared reads => word
+/// Counts.
+tool count public aside => count
+route POST "/a" public aside json => a
+route POST "/b" public upload => b
+struct Item { name: Str }
+    keeps name != ""
+fn main() {}
+fn who(req: Request) -> Option[Str] { return none }
+fn word(user: Str) -> Str { return "x" }
+fn count(items: List[Item]) -> Str { return str(len(items)) }
+fn a(req: Request, item: Item) -> Json { return json(item) }
+fn b(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }
+"#,
+    );
+    b.doom(&["build", "u.doom", "--verdict", "u.verdict.json"]).is(0, "");
+    let v: Value = serde_json::from_str(&b.read("u.verdict.json")).unwrap();
+    matches(&schema(), &v, "verdict").unwrap();
+    assert_eq!(v["tools"]["list"][0]["guard"], "u.who");
+    let shown = b.doom(&["inspect", "u.doomed"]);
+    assert_eq!(shown.stdout.matches("\ntool     ").count(), 2, "{}", shown.stdout);
     // Every capability has its place in the schema.
     for key in
         [&schema()["properties"]["manifest"], &schema()["properties"]["modules"]["additionalProperties"]]

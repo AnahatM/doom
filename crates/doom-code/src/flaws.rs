@@ -51,6 +51,30 @@ const KEYS: [&str; 16] = [
 
 static KEY: LazyLock<Option<RegexSet>> = LazyLock::new(|| RegexSet::new(KEYS).ok());
 
+/// How a match of `KEYS` can begin, or for an address with a password, what stands in it. A text without any of these
+/// matches none of the patterns, which is far cheaper to see than to try them all.
+fn could_hold_key(text: &str) -> bool {
+    text.bytes().enumerate().any(|(at, byte)| {
+        let begins: &[&str] = match byte {
+            b'-' => &["-----BEGIN "],
+            b'A' => &["AKIA", "ASIA", "AIza"],
+            b'B' => &["Bearer ", "Basic "],
+            b'S' => &["SG."],
+            b'e' => &["eyJ"],
+            b'g' => &["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-"],
+            b'n' => &["npm_"],
+            b'r' => &["rk_live_", "rk_test_"],
+            b's' => &["sk_live_", "sk_test_", "sk-"],
+            b'x' => &["xox"],
+            b':' => &["://"],
+            b'$' => &["$argon2", "$2"],
+            _ => return false,
+        };
+        let rest = text.get(at..).unwrap_or_default();
+        begins.iter().any(|begin| rest.starts_with(begin))
+    })
+}
+
 /// Whether a variable, field or input with this name holds a secret, such as `db_password`,
 /// `apiKey` or `X-Auth-Token`. `password_label` and `tokens` do not.
 pub fn names_secret(name: &str) -> bool {
@@ -69,7 +93,7 @@ pub fn names_credential(name: &str) -> bool {
 /// Whether a text contains a key or a password in a well-known form.
 pub fn holds_key(text: &str) -> bool {
     // The shortest one is `x://u:p@`. Most texts of a program are shorter names of instructions.
-    if text.len() < 8 {
+    if text.len() < 8 || !could_hold_key(text) {
         return false;
     }
     // The patterns are constant and tested. If they ever failed to compile, refusing is safe.
@@ -181,6 +205,7 @@ pub fn runner(program: &str) -> Option<Runner> {
 }
 
 #[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
 
@@ -237,6 +262,93 @@ mod tests {
         ] {
             assert!(!holds_key(no), "{no}");
         }
+    }
+
+    /// Whatever a pattern matches has one of the beginnings. Each word of a pattern stands here, some with another
+    /// letter, and they are put together in every way that a small random generator finds.
+    #[test]
+    fn no_key_without_its_beginning() {
+        let words = [
+            "-----BEGIN ",
+            "RSA ",
+            "PRIVATE KEY",
+            "AKIA",
+            "ASIA",
+            "AIza",
+            "gh",
+            "p_",
+            "o_",
+            "u_",
+            "s_",
+            "r_",
+            "github",
+            "_pat_",
+            "gl",
+            "pat-",
+            "npm_",
+            "xox",
+            "b-",
+            "a",
+            "s",
+            "r",
+            "k_",
+            "live",
+            "test",
+            "_",
+            "sk-",
+            "S",
+            "G.",
+            "SG.",
+            "eyJ",
+            ".",
+            "x",
+            "://",
+            "u",
+            ":",
+            "@",
+            "Bearer",
+            "Basic",
+            " ",
+            "$argon2",
+            "id",
+            "$v=19",
+            "$m=1",
+            "$2",
+            "b",
+            "$",
+            "10",
+            "/",
+            "\u{e9}",
+            "k_live_",
+            "eyJ0123456789",
+            ".eyJ",
+            "x://u",
+            ":u@",
+            "$argon2id",
+            "$v=19$m=1",
+            "$2b$10$",
+        ];
+        let set = KEY.as_ref().unwrap();
+        let mut found = [0; KEYS.len()];
+        let mut seed = 1_u64;
+        let mut roll = |sides: usize| {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 33) as usize % sides
+        };
+        for _ in 0..400_000 {
+            let mut text = String::new();
+            for _ in 0..1 + roll(6) {
+                text.push_str(words[roll(words.len())]);
+                if roll(3) == 0 {
+                    text.push_str(&"0aB9".repeat(14)[..[8, 10, 16, 22, 43, 53][roll(6)]].to_uppercase());
+                }
+            }
+            for pattern in set.matches(&text) {
+                assert!(could_hold_key(&text), "{text:?} fits {}", KEYS[pattern]);
+                found[pattern] += 1;
+            }
+        }
+        assert!(found.iter().all(|n| *n > 0), "{found:?}");
     }
 
     #[test]

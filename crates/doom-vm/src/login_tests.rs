@@ -160,25 +160,31 @@ fn request(to: To, session: Option<&str>, form: &[(&str, &str)]) -> Request {
         target: "/mine?x=1".into(),
         session: session.map(String::from),
         known: None,
+        link: None,
+        live: None,
         path: [].into(),
         query: [].into(),
         form: form.iter().map(|(k, v)| field(k, v)).collect(),
+        files: Vec::new(),
         headers: [].into(),
         body: String::new(),
+        message: None,
+        network: None,
     }
 }
 
 const PASSWORD: &str = "correct horse battery";
 
 /// A server whose functions are given as bytecode, with the constants `consts`. The input `h` is the
-/// password hash of `PASSWORD`.
-fn with_login(account: Json, page: Json, show: Json, test: impl FnOnce(&mut Machine)) {
+/// password hash of `PASSWORD`. Returns the log.
+fn with_login(account: Json, page: Json, show: Json, test: impl FnOnce(&mut Machine)) -> String {
     let end = |code: Json| {
         let mut code = code.as_array().unwrap().clone();
         code.push(json!(["RET", 0, 0]));
         json!(code)
     };
     let sends = show.to_string().contains("net.send");
+    let asks = json!([account, page]).to_string().contains("personal.");
     let mut body = json!({
         "magic": "DOOMED", "version": 4, "module": "m", "verdict": {},
         "consts": [null, "h", "K", ["<h1>", "</h1>"], "CREATE TABLE t (n INT)", "https://evil.example", 303, 500, "/x"],
@@ -202,6 +208,9 @@ fn with_login(account: Json, page: Json, show: Json, test: impl FnOnce(&mut Mach
             }
         } }
     });
+    if asks {
+        body["version"] = json!(doom_code::VERSION_CONNECTED);
+    }
     // The judge refuses a capability that nothing uses.
     if sends {
         body["modules"]["m"]["manifest"]["net"] = json!(["ann.example"]);
@@ -218,6 +227,8 @@ fn with_login(account: Json, page: Json, show: Json, test: impl FnOnce(&mut Mach
     let mut m = machine(&judged, config, &mut out, &mut log);
     m.prepare().unwrap();
     test(&mut m);
+    drop(m);
+    String::from_utf8(log).unwrap()
 }
 
 /// Everyone has the account whose hash is the input `h`.
@@ -385,6 +396,26 @@ fn functions_of_the_log_in_are_checked_again() {
     assert_eq!(stopped(account(), elsewhere, To::LoginPage), "R004");
 }
 
+/// A name that somebody typed is about a person, also before they are signed in, and so are the forms.
+#[test]
+fn nothing_of_the_log_in_goes_to_a_model() {
+    let refused = |at: usize| json!([["LOAD", at, 0], ["CALLB", "personal.refuse", 1], ["POP", 0, 0]]);
+    let then = |code: Json, more: Json| {
+        json!([code.as_array().unwrap().clone(), more.as_array().unwrap().clone()].concat())
+    };
+    let form = [("name", "ann"), ("password", PASSWORD)];
+    let log = with_login(then(refused(0), account()), heading(0), heading(1), |m| {
+        assert_eq!(visit(m, &request(To::Login, None, &form)).0, 500);
+        m.report().unwrap();
+    });
+    assert!(log.contains("DOOMED[R044]"), "{log}");
+    let log = with_login(account(), then(refused(0), heading(0)), heading(1), |m| {
+        assert_eq!(visit(m, &request(To::LoginPage, None, &[])).0, 500);
+        m.report().unwrap();
+    });
+    assert!(log.contains("DOOMED[R044]"), "{log}");
+}
+
 #[test]
 fn answers_are_checked_again() {
     let listed =
@@ -456,4 +487,281 @@ fn a_wrong_name_and_a_wrong_password_look_the_same() {
         assert_eq!(other, wrong);
         assert!(log.contains("R040"), "{log}");
     });
+}
+
+const LIMITS: (Duration, Duration) = (IDLE, TOTAL);
+
+/// Saved at one time by the clock on the wall and read at another, by a process that began just now.
+fn restarted(logins: &Logins, now: Instant, saved: u64, read: u64) -> Logins {
+    let text = doom_code::canonical(&logins.saved(now, saved)).unwrap();
+    Logins::again(&[serde_json::from_str(&text).unwrap()], Instant::now(), read, LIMITS).unwrap()
+}
+
+/// Some day in 2026, in milliseconds.
+const DAY: u64 = 1_790_000_000_000;
+
+fn millis(d: Duration) -> u64 {
+    d.as_millis() as u64
+}
+
+#[test]
+fn a_restart_makes_no_session_longer() {
+    let (mut logins, begun) = (Logins::default(), Instant::now());
+    let key = digest(SESSION, &logins.start("ann", "hash", begun).unwrap());
+    let now = begun + MINUTE * 20;
+    logins.touch(&key, now, MINUTE);
+    let open = |away: Duration, more: Duration| {
+        let mut again = restarted(&logins, now + MINUTE, DAY, DAY + millis(away));
+        let at = Instant::now() + more;
+        let found = again.open(&key, at, IDLE, TOTAL);
+        matches!(found, Some(Ok(_))) && again.touch(&key, at, MINUTE).0
+    };
+    // More than this test can need on a busy computer.
+    let little = Duration::from_secs(45);
+    assert!(open(Duration::ZERO, Duration::ZERO));
+    // The time in which the server was not there counts as well.
+    assert!(open(IDLE - MINUTE - little, Duration::ZERO));
+    assert!(!open(IDLE - MINUTE, Duration::ZERO));
+    assert!(open(MINUTE * 9, MINUTE * 20 - little));
+    assert!(!open(MINUTE * 9, MINUTE * 20));
+    // After a restart the whole time still counts from the log-in.
+    let mut again = restarted(&logins, now, DAY, DAY);
+    let from = Instant::now();
+    let left = TOTAL - MINUTE * 20;
+    for n in 1..=(left.as_secs() / 60 / 25) as u32 {
+        assert!(again.touch(&key, from + MINUTE * 25 * n, MINUTE).0);
+    }
+    assert!(matches!(again.open(&key, from + left - little, IDLE * 2, TOTAL), Some(Ok(_))));
+    assert!(matches!(
+        again.open(&key, from + left + little, IDLE * 2, TOTAL),
+        Some(Err("open for too long"))
+    ));
+}
+
+/// A clock that was set back says that less time passed than did. So nobody knows how much it was.
+#[test]
+fn a_clock_that_goes_back_ends_every_session() {
+    let (mut logins, now) = (Logins::default(), Instant::now());
+    logins.start("ann", "hash", now).unwrap();
+    let cookie = logins.remember("ann", now).unwrap();
+    let (keys, _) = logins.admit("ann", Some("hash"), None, now).unwrap();
+    checked(&mut logins, &keys, now, Duration::ZERO, 20);
+    assert_eq!(restarted(&logins, now, DAY, DAY).sessions.len(), 1);
+    for back in [1, 60_000, DAY] {
+        let mut again = restarted(&logins, now, DAY, DAY - back);
+        assert!(again.sessions.is_empty(), "{back}");
+        // The browser stays known, and whoever guesses waits at least as long as before.
+        assert!(again.counted("ann", Some("hash"), Some(&cookie)).1);
+        assert!(again.admit("ann", Some("hash"), None, Instant::now()).is_none());
+    }
+    // One that is set back while the server runs changes nothing: what is saved is how long ago something was.
+    let later = now + MINUTE * 29;
+    assert!(restarted(&logins, later, DAY - 99_999, DAY - 99_999 + 120_000).sessions.is_empty());
+}
+
+#[test]
+fn a_restart_gives_no_new_tries() {
+    let (mut logins, now) = (Logins::default(), Instant::now());
+    let mut admitted = 0;
+    // A restart after each try.
+    for _ in 0..20 {
+        admitted += u32::from(logins.admit("ann", Some("hash"), None, now).is_some());
+        logins = restarted(&logins, now, DAY, DAY);
+    }
+    assert_eq!(admitted, TRIES);
+    // The same for a browser that is known.
+    let cookie = logins.remember("ann", now).unwrap();
+    for _ in 0..20 {
+        admitted += u32::from(logins.admit("ann", Some("hash"), Some(&cookie), now).is_some());
+        logins = restarted(&logins, now, DAY, DAY);
+    }
+    assert_eq!(admitted, TRIES * 2);
+    // After the wait there is one more, as without a restart.
+    let mut later = restarted(&logins, now, DAY, DAY + 61_000);
+    assert!(later.admit("ann", Some("hash"), None, Instant::now()).is_some());
+    assert!(later.admit("ann", Some("hash"), None, Instant::now()).is_none());
+}
+
+#[test]
+fn the_file_holds_nothing_that_opens_a_door() {
+    let (mut logins, now) = (Logins::default(), Instant::now());
+    let session = logins.start("ann", "$argon2id$stored", now).unwrap();
+    let known = logins.remember("ann", now).unwrap();
+    logins.admit("ann", Some("$argon2id$stored"), None, now).unwrap();
+    // Somebody typed a password where the name belongs. Not even its digest is kept.
+    logins.admit("correct horse battery", None, None, now).unwrap();
+    let text = logins.saved(now, DAY).to_string();
+    assert_eq!((logins.counts.len(), logins.saved(now, DAY)["counts"].as_array().unwrap().len()), (3, 2));
+    let typed = digest("name", "correct horse battery");
+    for secret in [session.as_str(), &known, "argon2id", "correct horse", &typed] {
+        assert!(!text.contains(secret), "{secret}");
+    }
+    assert!(
+        text.contains(&digest(SESSION, &session)) && text.contains(&digest("account", "$argon2id$stored"))
+    );
+}
+
+#[test]
+fn a_file_of_another_form_is_not_taken() {
+    let (mut logins, now) = (Logins::default(), Instant::now());
+    logins.start("ann", "hash", now).unwrap();
+    logins.remember("ann", now).unwrap();
+    logins.admit("ann", Some("hash"), None, now).unwrap();
+    let good = logins.saved(now, DAY);
+    let again = |from: &Json| Logins::again(std::slice::from_ref(from), now, DAY, LIMITS).is_some();
+    assert!(again(&good));
+    for key in ["saved", "sessions", "known", "counts"] {
+        for bad in [Json::Null, json!(-1), json!("x"), json!([1]), json!([[]]), json!([[1, 2, 3]])] {
+            let mut other = good.clone();
+            other[key] = bad;
+            assert!(!again(&other), "{key} {other}");
+        }
+    }
+    // A time after the one at which it was saved, and something that is no digest.
+    for (key, at, bad) in [
+        ("sessions", 3, json!(DAY + 1)),
+        ("sessions", 4, json!(DAY + 1)),
+        ("sessions", 0, json!("x")),
+        ("sessions", 2, json!("g".repeat(64))),
+        ("known", 2, json!(DAY + 1)),
+        ("counts", 1, json!(1u64 << 32)),
+    ] {
+        let mut other = good.clone();
+        other[key][0][at] = bad;
+        assert!(!again(&other), "{key} {at}");
+    }
+}
+
+/// Several machines read beside the first one, and one that breaks down is replaced.
+#[test]
+fn a_machine_that_breaks_down_is_replaced() {
+    use crate::queue::{self, Lanes, Queue};
+    use crate::serve::{read, Task, Visitor};
+    use std::sync::mpsc;
+    let dir = crate::tests::Dir::new("replaced");
+    let log = with_login(account(), heading(0), heading(1), |m| {
+        m.config.db = Some(dir.0.join("app.db"));
+        assert!(m.db().unwrap().beside_readers().unwrap());
+        let (double, reads, changes) = (m.double(), Lanes::new(2, 1), Queue::default());
+        let ask = |r: Request| {
+            let (send, receive) = mpsc::channel();
+            assert!(reads.push(Task::Read(Ok(r), Visitor::new(send, None))));
+            receive
+        };
+        let broken = || Request { target: "/broken".into(), ..request(To::Route(2), None, &[]) };
+        std::thread::scope(|s| {
+            for _ in 0..2 {
+                s.spawn(|| read(&double, 1, &reads, &changes));
+            }
+            for _ in 0..10 {
+                let (bad, good) = (ask(broken()), ask(request(To::LoginPage, None, &[])));
+                assert_eq!((bad.recv().unwrap().status, good.recv().unwrap().status), (500, 200));
+            }
+            // A request that could change something never belongs here, and ends the server.
+            let post = ask(Request { method: "POST".into(), ..request(To::Route(1), None, &[]) });
+            assert!(post.recv().is_err());
+            assert!(matches!(changes.pop(None), queue::Next::One(Task::Stop(FAULT))));
+            reads.close();
+        });
+    });
+    assert_eq!(log.matches("DOOMED[R099]").count(), 10, "{log}");
+}
+
+impl Logins {
+    /// Ten log-ins of one person on ten browsers that are not known.
+    pub(crate) fn each_browser_of(&mut self, name: &str, now: Instant) {
+        for _ in 0..EACH {
+            self.start(name, "hash", now).unwrap();
+            self.remember(name, now).unwrap();
+        }
+    }
+}
+
+/// What is written after each change leads to the same state as all of it written at once.
+#[test]
+fn changes_add_up_to_the_whole_state() {
+    let (mut logins, now) = (Logins::default(), Instant::now());
+    let mut states = vec![logins.saved(now, DAY)];
+    let (mut sessions, mut browsers) = (Vec::new(), Vec::new());
+    let names = ["ann", "bob", "eve"];
+    for n in 0..600u32 {
+        // Numbers that look like chance, and are the same each time.
+        let chance = |of: u32, step: u32| usize::try_from(n.wrapping_mul(step) / 7 % of).unwrap();
+        let (name, at) = (names[chance(3, 2_654_435_761)], now + Duration::from_secs(n.into()));
+        match chance(9, 1_640_531_527) {
+            0..3 => sessions.push(logins.start(name, "hash", at).unwrap()),
+            3 => browsers.push(logins.remember(name, at).unwrap()),
+            4 => drop(logins.close_all(name)),
+            5 => logins.forget_browsers(name),
+            6 => drop(sessions.pop().and_then(|s| logins.close(&digest(SESSION, &s)))),
+            7 => {
+                logins.touch(&digest(SESSION, sessions.first().map_or("", String::as_str)), at, MINUTE);
+            }
+            _ => {
+                let stored = (chance(2, 40_503) == 0).then_some("hash");
+                let (keys, _) = logins.counted(name, stored, browsers.last().map(String::as_str));
+                logins.count(&keys, at);
+                if stored.is_some() {
+                    logins.admit(name, stored, None, at);
+                }
+            }
+        }
+        // Several of them can be written together.
+        if chance(4, 77_777) != 0 {
+            states.push(logins.changes(at, DAY + u64::from(n) * 1_000));
+        }
+    }
+    let end = now + Duration::from_secs(600);
+    states.push(logins.changes(end, DAY + 600_000));
+    let read = |states: &[Json]| Logins::again(states, end, DAY + 600_000, LIMITS).unwrap();
+    let (one, all) = (read(&states), read(&[logins.saved(end, DAY + 600_000)]));
+    let seen = |l: &Logins| l.saved(end, DAY + 600_000);
+    let sorted = |mut found: Json| {
+        for key in ["sessions", "known", "counts"] {
+            found[key].as_array_mut().unwrap().sort_by_key(Json::to_string);
+        }
+        found
+    };
+    assert!(!all.sessions.is_empty() && !all.known.is_empty() && !all.counts.is_empty());
+    assert_eq!(sorted(seen(&one)), sorted(seen(&all)));
+}
+
+/// Whether a try is written, and how much, does not tell who has an account.
+#[test]
+fn a_try_without_an_account_is_written_like_one_with_it() {
+    let (mut logins, now) = (Logins::default(), Instant::now());
+    let mut length = |name: &str, stored: Option<&str>| {
+        logins.admit(name, stored, None, now);
+        assert!(!logins.firm());
+        let text = logins.changes(now, DAY).to_string();
+        assert!(!text.contains(name) && !text.contains(&digest("name", name)) || stored.is_some());
+        text.len()
+    };
+    for _ in 0..8 {
+        let (ann, nobody) = (length("ann", Some("hash")), length("correct horse", None));
+        assert!(ann.abs_diff(nobody) < 200, "{ann} {nobody}");
+    }
+}
+
+/// Nobody is refused because of many people who signed in before: their browsers are forgotten first.
+#[test]
+fn a_full_state_becomes_smaller() {
+    let (mut logins, now) = (Logins::default(), Instant::now());
+    for n in 0..200 {
+        logins.each_browser_of(&format!("person {n}"), now + Duration::from_secs(n));
+    }
+    let (keys, _) = logins.counted("ann", Some("hash"), None);
+    logins.count(&keys, now);
+    let long = |l: &Logins| l.saved(now, DAY).to_string().len();
+    let whole = long(&logins);
+    logins.fit(whole * 2);
+    assert_eq!(logins.known.len(), 2_000);
+    logins.fit(whole * 3 / 4);
+    assert!(long(&logins) <= whole * 3 / 4);
+    assert_eq!((logins.sessions.len(), logins.counts.len()), (2_000, 2));
+    let last = saved::who("person 199");
+    assert_eq!(logins.known.values().filter(|(who, _)| *who == last).count(), EACH);
+    logins.fit(100_000);
+    assert!(long(&logins) <= 100_000 && logins.known.is_empty() && logins.counts.len() == 2);
+    assert!(!logins.sessions.is_empty() && logins.sessions.values().all(|s| s.name != "person 0"));
 }

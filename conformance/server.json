@@ -2874,6 +2874,17 @@
    "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/orders/{id}\" guard(who) => show\nfn main() { db.exec(\"create table orders (id text primary key, owner text, item text)\")\n db.exec(\"insert into orders values ('a1b2c3d4-0000-4000-8000-000000000001', 'ann', 'tea'), ('a1b2c3d4-0000-4000-8000-000000000002', 'bob', 'jam')\") }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn ref(t: Str) -> Id { return match id.parse(t) { some(i) => i, none => id.new() } }\nstruct Order { id: Id, item: Str }\nfn show(req: Request, user: Str) -> Html {\n    let id = match req.path[\"id\"] { some(i) => ref(i), none => id.new() }\n    let t = match req.query[\"item\"] { some(i) => i, none => \"\" }\n    let x = \"{user}{t}\"\n    let page = html(\"\")\n    for o in db.query[Order](\"select id, item from orders where owner || item = {x}\") {\n        let item = o.item\n        page = html(\"{page}{item}\")\n    }\n    return page\n}\n",
    "inputs": {},
    "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "ownership",
+   "name": "person-beside-another-value",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/orders/{id}\" guard(who) => show\nfn main() { db.exec(\"create table orders (id text primary key, owner text, item text)\")\n db.exec(\"insert into orders values ('a1b2c3d4-0000-4000-8000-000000000001', 'ann', 'tea'), ('a1b2c3d4-0000-4000-8000-000000000002', 'bob', 'jam')\") }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn ref(t: Str) -> Id { return match id.parse(t) { some(i) => i, none => id.new() } }\nstruct Order { id: Id, item: Str }\nfn show(req: Request, user: Str) -> Html {\n    let id = match req.path[\"id\"] { some(i) => ref(i), none => id.new() }\n    let t = match req.query[\"item\"] { some(i) => i, none => \"\" }\n    let page = html(\"\")\n    for o in db.query[Order](\"select id, item from orders where owner = {user} and item = {t}\") {\n        let item = o.item\n        page = html(\"{page}{item}\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
    "visits": [
     {
      "send": "GET /orders/x?item=jam HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",

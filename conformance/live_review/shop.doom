@@ -1,0 +1,62 @@
+module main
+import ui
+needs db, http.serve("9851")
+route GET "/" public live "10s" => home
+route POST "/" public live => act
+route POST "/new" public => new
+route GET "/two" public live => two
+route GET "/x" public live => texts
+struct O { id: Id, name: Str, at: Int }
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS o (id TEXT PRIMARY KEY, name TEXT, at INTEGER)")
+    add("first")
+    add("second")
+    add("third")
+}
+fn add(n: Str) {
+    let id = id.new()
+    let t = time.now()
+    db.exec("INSERT INTO o VALUES ({id}, {n}, {t})")
+}
+fn all() -> List[O] { return db.query[O]("SELECT id, name, at FROM o ORDER BY at DESC, rowid DESC") }
+fn form() -> ui.Form {
+    let o = [ui.option(o.name, o.name) for o in all()]
+    return ui.form("/", "Delete it", [ui.choice("which", "Which order", o) with { kind: ui.Kind.Radios }, ui.choice("sel", "Which again", o)])
+}
+fn home(req: Request) -> Html { return show(form(), "") }
+fn show(f: ui.Form, t: Str) -> Html {
+    let now = time.now()
+    let rows = [ui.row([ui.say(o.name), ui.ago(o.at, now), ui.say(str(now)), html("<form method=\"post\" action=\"/\"><input type=\"hidden\" name=\"id\" value=\"{o.name}\"><button>Ship</button></form>")]) for o in all()]
+    return ui.view(ui.site("Shop") with { toast: t }, "Orders", [ui.table(ui.head([ui.col("a"), ui.col("b"), ui.col("d"), ui.col("c")]), rows), ui.show(f)])
+}
+fn act(req: Request) -> Html {
+    let w = req.form["which"] ?? ""
+    let s = req.form["sel"] ?? ""
+    let i = req.form["id"] ?? ""
+    return show(form(), "which={w} sel={s} id={i}")
+}
+fn new(req: Request) -> Answer {
+    add(req.form["name"] ?? "")
+    return redirect("/")
+}
+fn two(req: Request) -> Html {
+    let a = ui.filled(ui.form("/two", "A", [ui.field("name", "Your name")]), map())
+    let b = ui.filled(ui.form("/two", "B", [ui.field("name", "Card number")]), map())
+    return ui.view(ui.site("Shop"), "Two", [ui.show(a), ui.show(b)])
+}
+fn texts(req: Request) -> Html {
+    let x = req.query["x"] ?? ""
+    let o = [ui.option(x, x)]
+    let l = [ui.to(x, x) with { note: x }]
+    let kinds = [ui.Kind.Text, ui.Kind.Long, ui.Kind.Email, ui.Kind.Phone, ui.Kind.Web, ui.Kind.Password, ui.Kind.Search, ui.Kind.Number, ui.Kind.Money, ui.Kind.Date, ui.Kind.Choice, ui.Kind.Radios, ui.Kind.Check, ui.Kind.File, ui.Kind.Hidden]
+    let f = [ui.field("k{i}{x}", x) with { kind: kinds[i], value: x, hint: x, example: x, fill: x, accept: x, options: o } for i in list.range(0, len(kinds))]
+    let form = ui.wrong(ui.wrong(ui.form(x, x, f) with { id: x, back: x }, "", x), "k0{x}", x)
+    let c = [ui.point(x, 3)]
+    let body = [
+        ui.p(x), ui.link(x, x), ui.code_block(x), ui.section(x, [ui.say(x)]), ui.card_at(x, x, []), ui.stat(x, x, x), ui.badge(ui.Tone.Good, x), ui.notice(ui.Tone.Bad, x, []), ui.empty(x, x, []), ui.steps([x, x], 1), ui.progress(x, 1, 2), ui.person(x), ui.avatar(x),
+        ui.tabs(l, x), ui.panels(x, x, [ui.panel(x, [])]), ui.more(x, []), ui.go(ui.Look.Main, x, x), ui.post(ui.Look.Main, x, x), ui.menu(x, x, []), ui.dialog(ui.Look.Main, x, x, x, []), ui.confirm(ui.Look.Danger, x, x, x, x, x), ui.tip(x, x, x), ui.close(x, x), ui.pages(x, 2, 9), ui.spark(x, [1, 2]),
+        ui.table(ui.head([ui.col(x) with { sort: x }]) with { id: x, title: x, by: x, sorted: x, empty: x }, []), ui.show(form), ui.show(ui.filled(ui.search(x, x, f) with { id: x, back: x, typing: true }, put(map(), "k0{x}", x))),
+        ui.charts(2, [ui.bars(x, ui.Measure.Of(x), c), ui.columns(x, ui.Measure.Money(x), c), ui.donut(x, ui.Measure.Plain, c), ui.heat(x, ui.Measure.Of(x), [x], c), ui.stacked(x, ui.Measure.Of(x), [x], c), ui.lines(x, ui.Measure.Of(x), [x, x], c)])
+    ]
+    return ui.view(ui.site(x) with { home: x, lang: x, description: x, nav: l, here: x, user: x, account: x, path: l, lead: x, toast: x, once: x, foot: [ui.say(x)] }, x, body)
+}

@@ -1,0 +1,9 @@
+*.doomed
+*.doomkey
+*.doompack
+*.deployed
+*.sqlite
+*.sqlite-*
+*.sessions
+/out/
+/mail/

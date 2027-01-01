@@ -1,0 +1,936 @@
+{
+ "about": "What people missed when they wrote programs of some size (SPEC.md sections 7, 11.7, 14.8, 14.9 and 14.14). $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "lists",
+   "name": "join",
+   "source": "module t\nfn main() {\n    print(list.join([1, 2], [3]))\n    print(list.join([], [\"a\"]))\n    print(list.join([\"a\"], []))\n    let none_yet = []\n    print(len(list.join(none_yet, none_yet)))\n    let a = [1]\n    let b = list.join(a, a)\n    print(\"{a} {b}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 2, 3]\n[a]\n[a]\n0\n[1] [1, 1]\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "join-lists-of-structs",
+   "source": "module t\nstruct P { n: Int }\nfn main() {\n    let all = list.join([P { n: 1 }], [P { n: 2 }])\n    print(all[1].n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "join-of-two-types",
+   "source": "module t\nfn main() {\n    print(list.join([1], [\"a\"]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "join-a-list-and-an-item",
+   "source": "module t\nfn main() {\n    print(list.join([1], 2))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "join-too-many",
+   "source": "module t\nfn main() {\n    let most = list.range(0, 100000)\n    print(len(list.join(most, [])))\n    print(len(list.join(most, [1])))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": "100000\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "join-with-a-secret",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    print(len(list.join([\"a\"], [secret(\"KEY\")])))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "KEY": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "join-is-no-statement",
+   "source": "module t\nneeds db\nfn main() {\n    let parts = list.join([input(\"a\")], [\"b\"])\n    db.exec(parts[1])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "join-is-proved",
+   "source": "module t\nfn last(a: List[Int], b: List[Int]) -> Int\n    requires len(a) > 0\n{\n    let all = list.join(a, b)\n    check len(all) == len(a) + len(b)\n    return all[len(all) - 1]\n}\nfn main() {\n    print(last([1], [2]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "look-for-a-variant",
+   "source": "module t\nenum State { Open, Done, Late }\nenum Paid { No, Yes(Int) }\nfn main() {\n    let all = [State.Open, State.Late]\n    print(list.contains(all, State.Late))\n    print(list.contains(all, State.Done))\n    print(list.index(all, State.Late) ?? -1)\n    print(list.index(all, State.Done) ?? -1)\n    print(len(list.unique([State.Open, State.Done, State.Open])))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nfalse\n1\n-1\n2\n"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "look-for-a-variant-with-a-value",
+   "source": "module t\nenum State { Open, Done, Late }\nenum Paid { No, Yes(Int) }\nfn main() {\n    print(list.contains([Paid.Yes(1)], Paid.Yes(1)))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "index-of-a-variant-with-a-value",
+   "source": "module t\nenum State { Open, Done, Late }\nenum Paid { No, Yes(Int) }\nfn main() {\n    print(list.index([Paid.No], Paid.No) ?? -1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "lists",
+   "name": "look-for-a-variant-of-another-enum",
+   "source": "module t\nenum State { Open, Done, Late }\nenum Paid { No, Yes(Int) }\nfn main() {\n    print(list.contains([State.Open], Paid.No))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "pad-on-the-right",
+   "source": "module t\nfn main() {\n    print(\"[\" + text.pad_end(\"ab\", 5, \".\") + \"]\")\n    print(\"[\" + text.pad_end(\"ab\", 1, \".\") + \"]\")\n    print(\"[\" + text.pad_end(\"\", 2, \"\u00e9\") + \"]\")\n    print(\"[\" + text.pad(\"ab\", 5, \".\") + \"]\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[ab...]\n[ab]\n[\u00e9\u00e9]\n[...ab]\n"
+   }
+  },
+  {
+   "group": "texts",
+   "name": "pad-on-the-right-with-two",
+   "source": "module t\nfn main() {\n    print(text.pad_end(\"a\", 3, \"ab\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "pad-on-the-right-with-nothing",
+   "source": "module t\nfn main() {\n    print(text.pad_end(\"a\", 3, \"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "pad-on-the-right-less-than-nothing",
+   "source": "module t\nfn main() {\n    print(text.pad_end(\"a\", -1, \" \"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "pad-on-the-right-too-wide",
+   "source": "module t\nfn main() {\n    print(len(text.pad_end(\"a\", 9223372036854775807, \" \")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R012",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "texts",
+   "name": "pad-a-secret-on-the-right",
+   "source": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    print(text.pad_end(secret(\"KEY\"), 9, \" \"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "KEY": "k"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "dates",
+   "name": "day-and-month-without-a-zero",
+   "source": "module t\nfn main() {\n    let a = time.of(2026, 2, 3) ?? 0\n    let b = time.of(2026, 12, 31) ?? 0\n    print(time.format(a, \"d.M.YYYY\"))\n    print(time.format(b, \"d.M.YYYY\"))\n    print(time.format(a, \"ddd, d MMM YYYY\"))\n    print(time.format(a, \"DD.MM.YYYY\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3.2.2026\n31.12.2026\nTue, 3 Feb 2026\n03.02.2026\n"
+   }
+  },
+  {
+   "group": "dates",
+   "name": "their-length-is-not-known-before",
+   "source": "module t\nfn short(t: Int) -> Int\n    requires t >= 0 && t < 2000000000000\n{\n    let shown = time.format(t, \"d.M.YYYY\")\n    check len(shown) >= 8 && len(shown) <= 16\n    return len(shown)\n}\nfn main() {\n    print(short(1000000000000))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "8\n"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-of-every-kind",
+   "source": "module t\nconst DAYS = [\"Mon\", \"Tue\"]\nconst STEPS = [1, -5, 10]\nconst YES = [true]\nconst ONE = [\"{{x}}\",]\nfn main() {\n    for d in DAYS { print(d) }\n    print(\"{STEPS} {YES} {ONE}\")\n    print(DAYS[1])\n    print(list.sum(STEPS))\n    print(list.contains(DAYS, \"Tue\"))\n    let more = push(DAYS, \"Wed\")\n    print(len(more))\n    print(len(DAYS))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Mon\nTue\n[1, -5, 10] [true] [{x}]\nTue\n6\ntrue\n3\n2\n"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-of-another-module",
+   "files": {
+    "t.doom": "module t\nimport week\nfn main() {\n    print(week.DAYS[0])\n    print(len(list.join(week.DAYS, [\"Sun\"])))\n}\n",
+    "week.doom": "module week\npub const DAYS = [\"Mon\", \"Tue\"]\npub fn first() -> Str { return DAYS[0] }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Mon\n3\n"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-in-a-contract",
+   "source": "module t\nconst KNOWN = [\"EUR\", \"USD\"]\nfn f(c: Str) -> Str\n    requires list.contains(KNOWN, c)\n{ return c }\nfn main() {\n    print(f(\"USD\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "USD\n"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-in-a-contract-that-does-not-hold",
+   "source": "module t\nconst KNOWN = [\"EUR\", \"USD\"]\nfn f(c: Str) -> Str\n    requires list.contains(KNOWN, c)\n{ return c }\nfn main() {\n    print(f(input(\"c\")))\n}\n",
+   "inputs": {
+    "c": "XXX"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R042",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-in-a-page-is-escaped",
+   "source": "module t\nconst TAGS = [\"<b>\"]\nfn main() {\n    print(html(\"<p>{TAGS}</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>[&lt;b&gt;]</p>\n"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "empty-list",
+   "source": "module t\nenum S { A }\nconst A = 1\nconst B = []\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-in-a-list",
+   "source": "module t\nenum S { A }\nconst A = 1\nconst B = [[1]]\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-with-a-name",
+   "source": "module t\nenum S { A }\nconst A = 1\nconst B = [A]\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-with-a-hole",
+   "source": "module t\nenum S { A }\nconst A = 1\nconst B = [\"{x}\"]\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-with-a-calculation",
+   "source": "module t\nenum S { A }\nconst A = 1\nconst B = [1 + 2]\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-without-an-end",
+   "source": "module t\nenum S { A }\nconst A = 1\nconst B = [1\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-with-a-variant",
+   "source": "module t\nenum S { A }\nconst A = 1\nconst B = [S.A]\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-of-two-kinds",
+   "source": "module t\nconst B = [1, \"a\"]\nfn main() {\n    let x = B\n    print(list.sum(B))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-as-a-page",
+   "source": "module t\nconst PAGES = [\"<p>x</p>\"]\nfn main() {\n    print(html(PAGES[0]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-as-a-statement",
+   "source": "module t\nneeds db\nconst MAKE = [\"CREATE TABLE t (a TEXT)\"]\nfn main() {\n    db.exec(MAKE[0])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "passwords-in-a-list",
+   "source": "module t\nconst PASSWORD = [\"hunter22\", \"letmein1\"]\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "key-in-a-list",
+   "source": "module t\nconst PARTS = [\"x\", \"AKIAIOSFODNN7EXAMPLE\"]\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "key-from-the-items-of-a-list",
+   "source": "module t\nconst PARTS = [\"AKIAIOSF\", \"ODNN7EXAMPLE\"]\nfn main() {\n    print(text.join(PARTS, \"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "group": "constants",
+   "name": "list-assigned",
+   "source": "module t\nconst DAYS = [\"Mon\"]\nfn main() {\n    DAYS = [\"a\"]\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002"
+   }
+  },
+  {
+   "group": "main",
+   "name": "what-it-changed-before-it-was-stopped-stays",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct N { n: Int }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (n INTEGER)\")\n    for i in list.range(0, 50) { db.exec(\"INSERT INTO t (n) VALUES ({i})\") }\n    let all = [1]\n    print(all[len(all)])\n}\n",
+    "c.doom": "module c\nneeds db\nstruct N { n: Int }\nfn main() {\n    for r in db.query[N](\"SELECT count(*) AS n FROM t\") { print(r.n) }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "c.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "a.db"
+     ],
+     "exit": 3,
+     "code": "R002"
+    },
+    {
+     "args": [
+      "run",
+      "c.doomed",
+      "--db",
+      "a.db"
+     ],
+     "exit": 0,
+     "stdout": "50\n"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "main",
+   "name": "a-statement-that-fails-undoes-only-itself",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct N { n: Int }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (n INTEGER UNIQUE)\")\n    db.exec(\"INSERT INTO t (n) VALUES (1)\")\n    db.exec(\"INSERT INTO t (n) VALUES (2)\")\n    db.exec(\"INSERT INTO t (n) VALUES (1)\")\n}\n",
+    "c.doom": "module c\nneeds db\nstruct N { n: Int }\nfn main() {\n    for r in db.query[N](\"SELECT count(*) AS n FROM t\") { print(r.n) }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "c.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "a.db"
+     ],
+     "exit": 3,
+     "code": "R050"
+    },
+    {
+     "args": [
+      "run",
+      "c.doomed",
+      "--db",
+      "a.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "main",
+   "name": "a-reference-is-looked-at-after-each-statement",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE a (id TEXT PRIMARY KEY)\")\n    db.exec(\"CREATE TABLE t (a TEXT REFERENCES a (id) DEFERRABLE INITIALLY DEFERRED)\")\n    db.exec(\"INSERT INTO a (id) VALUES ('x')\")\n    db.exec(\"INSERT INTO t (a) VALUES ('x')\")\n    db.exec(\"INSERT INTO t (a) VALUES ('nobody')\")\n    db.exec(\"INSERT INTO t (a) VALUES ('x')\")\n}\n",
+    "c.doom": "module c\nneeds db\nstruct N { n: Int }\nfn main() {\n    for r in db.query[N](\"SELECT count(*) AS n FROM t\") { print(r.n) }\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "c.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "a.db"
+     ],
+     "exit": 3,
+     "code": "t.doom:8"
+    },
+    {
+     "args": [
+      "run",
+      "c.doomed",
+      "--db",
+      "a.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "main",
+   "name": "it-sees-its-own-changes",
+   "files": {
+    "t.doom": "module t\nneeds db, log\nstruct N { n: Int }\nfn many() -> Int { return db.query[N](\"SELECT count(*) AS n FROM t\")[0].n }\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    db.exec(\"INSERT INTO t (n) VALUES (1)\")\n    print(many())\n    db.exec(\"INSERT INTO t (n) VALUES (2)\")\n    let changed = db.exec(\"UPDATE t SET n = n + 1\")\n    print(\"{changed}\")\n    log(\"in between\")\n    db.exec(\"DELETE FROM t WHERE n = 3\")\n    print(many())\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "a.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n2\n1\n"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "answers",
+   "name": "a-test-reads-status-and-body",
+   "files": {
+    "app.doom": "module app\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nroute POST \"/go\" public => go\nfn main() {}\npub fn home(req: Request) -> Answer {\n    if (req.query[\"x\"] ?? \"\") == \"\" { return not_found(html(\"<p>nothing</p>\")) }\n    let x = req.query[\"x\"] ?? \"\"\n    return page(html(\"<p>{x}</p>\"))\n}\npub fn go(req: Request) -> Answer { return redirect(\"/a?b=c\") }\npub fn api() -> Answer { return json.answer(201, [1, 2]) }\n",
+    "app_test.doom": "module app_test\nimport app\nfn asked(x: Str) -> Request { return Request { method: \"GET\", path: map(), query: put(map(), \"x\", x), form: map(), headers: map(), body: \"\" } }\nfn test_a_page() -> Bool {\n    let a = app.home(asked(\"<b>\"))\n    return a.status == 200 && a.body == \"<p>&lt;b&gt;</p>\"\n}\nfn test_nothing() -> Bool {\n    let a = app.home(asked(\"\"))\n    return a.status == 404 && text.contains(a.body, \"nothing\")\n}\nfn test_a_redirect() -> Bool {\n    let a = app.go(asked(\"\"))\n    return a.status == 303 && a.body == \"/a?b=c\"\n}\nfn test_json() -> Bool { return app.api().status == 201 && app.api().body == \"[1,2]\" }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "test",
+      "app_test.doom"
+     ],
+     "exit": 0,
+     "like": "4 passed, 0 failed"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "answers",
+   "name": "a-test-knows-no-other-field",
+   "files": {
+    "app.doom": "module app\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nroute POST \"/go\" public => go\nfn main() {}\npub fn home(req: Request) -> Answer {\n    if (req.query[\"x\"] ?? \"\") == \"\" { return not_found(html(\"<p>nothing</p>\")) }\n    let x = req.query[\"x\"] ?? \"\"\n    return page(html(\"<p>{x}</p>\"))\n}\npub fn go(req: Request) -> Answer { return redirect(\"/a?b=c\") }\npub fn api() -> Answer { return json.answer(201, [1, 2]) }\n",
+    "app_test.doom": "module app_test\nimport app\nfn test_x() -> Bool { return app.api().headers == \"\" }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "test",
+      "app_test.doom"
+     ],
+     "exit": 1,
+     "code": "B040"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "answers",
+   "name": "a-program-does-not-look-into-an-answer",
+   "source": "module t\nfn f() -> Answer { return page(html(\"x\")) }\nfn main() {\n    print(f().status)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "answers",
+   "name": "a-program-does-not-read-the-text-of-an-answer",
+   "source": "module t\nfn f() -> Answer { return page(html(\"x\")) }\nfn main() {\n    print(f().body)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "the-page-knows-which-one-it-is",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nlogin \"/login\" accounts second_factor => frame\nroute GET \"/\" login => home\nfn main() { account.create(\"ann@example.com\", input(\"ann_password\")) }\nfn frame(page: account.Page, title: Str, form: Html) -> Html { \n    let more = match page {\n        SignIn => \"welcome\",\n        Again => \"again\",\n        Account => \"account\",\n        Password => \"password\",\n        Factor => \"factor\",\n        Mail => \"mail\",\n        New => \"new\"\n    }\n    let below = if page == account.Page.SignIn { html(\"<a href=\\\"/join\\\">Join</a>\") } else { html(\"\") }\n    return html(\"<h1>{more}: {title}</h1>{form}{below}\")\n }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "GET /login HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "like": "<h1>welcome: Sign in</h1>[\\s\\S]*Join</a>"
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 65\r\n\r\nname=ann%40example.com&password=the+long+password+of+bob&next=%2F",
+     "status": 403,
+     "like": "<h1>welcome: Sign in</h1>"
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nOrigin: http://localhost:$PORT\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 65\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann&next=%2F",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /login/account HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "like": "<h1>account: Your account</h1>"
+    },
+    {
+     "send": "GET /login/password HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "like": "<h1>password: New password</h1>"
+    },
+    {
+     "send": "GET /login/factor HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "like": "<h1>factor: Two-factor sign-in</h1>"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "page-in-the-wrong-place",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nlogin \"/login\" accounts second_factor => frame\nroute GET \"/\" login => home\nfn main() { account.create(\"ann@example.com\", input(\"ann_password\")) }\nfn frame(title: Str, page: account.Page, form: Html) -> Html { return html(\"{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "page-without-a-title",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nlogin \"/login\" accounts second_factor => frame\nroute GET \"/\" login => home\nfn main() { account.create(\"ann@example.com\", input(\"ann_password\")) }\nfn frame(page: account.Page, form: Html) -> Html { return html(\"{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "page-as-a-text",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nlogin \"/login\" accounts second_factor => frame\nroute GET \"/\" login => home\nfn main() { account.create(\"ann@example.com\", input(\"ann_password\")) }\nfn frame(page: Str, title: Str, form: Html) -> Html { return html(\"{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "no-such-page",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nlogin \"/login\" accounts second_factor => frame\nroute GET \"/\" login => home\nfn main() { account.create(\"ann@example.com\", input(\"ann_password\")) }\nfn frame(page: account.Page, title: Str, form: Html) -> Html { \n    if page == account.Page.Start { return html(\"{form}\") }\n    return html(\"{form}\")\n }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "a-page-is-forgotten",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nlogin \"/login\" accounts second_factor => frame\nroute GET \"/\" login => home\nfn main() { account.create(\"ann@example.com\", input(\"ann_password\")) }\nfn frame(page: account.Page, title: Str, form: Html) -> Html { \n    let t = match page { SignIn => \"a\", Again => \"b\" }\n    return html(\"<h1>{t}</h1>{form}\")\n }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "log-in",
+   "name": "a-program-makes-the-pages-too",
+   "source": "module t\nfn f(p: account.Page) -> account.Page { return p }\nfn main() {\n    print(account.Page.name(f(account.Page.New)))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "New\n"
+   }
+  },
+  {
+   "group": "messages",
+   "name": "a-request-that-names-no-server-hears-why",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/x\" guard(who) => x\nfn main() {}\nfn who(req: Request) -> Option[Str] { return req.headers[\"who\"] }\nfn x(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /x HTTP/1.1\r\nHost: localhost:$PORT\r\nWho: ann\r\nAuthorization: Bearer a\r\nContent-Length: 0\r\n\r\n",
+     "status": 403,
+     "like": "in the header Origin"
+    },
+    {
+     "send": "POST /x HTTP/1.1\r\nHost: localhost:$PORT\r\nWho: ann\r\nContent-Length: 0\r\n\r\n",
+     "status": 403,
+     "body": "403 Forbidden\n"
+    },
+    {
+     "send": "POST /x HTTP/1.1\r\nHost: localhost:$PORT\r\nWho: ann\r\nOrigin: http://evil.example\r\nContent-Length: 0\r\n\r\n",
+     "status": 403,
+     "body": "403 Forbidden\n"
+    },
+    {
+     "send": "POST /x HTTP/1.1\r\nHost: localhost:$PORT\r\nWho: ann\r\nOrigin: http://localhost:$PORT\r\nContent-Length: 0\r\n\r\n",
+     "status": 200,
+     "body": "hello ann"
+    }
+   ],
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "http.refused",
+      "status": 403,
+      "reason": "a token, and neither Origin nor Sec-Fetch-Site"
+     },
+     {
+      "event": "http.refused",
+      "status": 403,
+      "reason": "sent by another site"
+     }
+    ]
+   }
+  },
+  {
+   "group": "messages",
+   "name": "a-limit-of-the-server",
+   "files": {
+    "Doomfile": "[package]\nname = \"p\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n\n[grants]\n[limits]\nrequests_per_minute = 5\n",
+    "src/main.doom": "module main\nfn main() {\n    print(1)\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check"
+     ],
+     "exit": 1,
+     "code": "Deployfile"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "messages",
+   "name": "a-module-is-checked-with-its-package",
+   "files": {
+    "Doomfile": "[package]\nname = \"p\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n\n[grants]\n",
+    "src/main.doom": "module main\nimport shop\nfn main() { print(shop.price()) }\n",
+    "src/shop.doom": "module shop\npub fn price() -> Int { return 5 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "src/shop.doom"
+     ],
+     "exit": 0,
+     "like": "nothing is wrong"
+    },
+    {
+     "args": [
+      "build",
+      "src/shop.doom"
+     ],
+     "exit": 1,
+     "code": "B004"
+    },
+    {
+     "in": "src",
+     "args": [
+      "check"
+     ],
+     "exit": 1,
+     "code": "run doom there"
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "messages",
+   "name": "a-mistake-in-a-module-is-found-with-its-package",
+   "files": {
+    "Doomfile": "[package]\nname = \"p\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n\n[grants]\n",
+    "src/main.doom": "module main\nimport shop\nfn main() { print(shop.price()) }\n",
+    "src/shop.doom": "module shop\npub fn price() -> Int { return \"5\" }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "check",
+      "src/shop.doom"
+     ],
+     "exit": 1,
+     "code": "src/shop.doom:2: error[B040]"
+    }
+   ],
+   "expect": {}
+  }
+ ]
+}

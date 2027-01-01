@@ -1,6 +1,7 @@
 //! Positions in a text, and the addresses of files.
 
 use serde_json::{json, Value};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 /// The line with this number, counted from 0, without its end.
@@ -60,6 +61,16 @@ pub(crate) fn word(line: &str, at: usize) -> Option<(&str, usize, usize)> {
     let from = from + (word.len() - word.trim_start_matches('.').len());
     let word = word.trim_matches('.');
     (!word.is_empty()).then_some((word, from, from + word.len()))
+}
+
+/// A part of the text, given in bytes, that can go over several lines.
+pub(crate) fn span(text: &str, at: &Range<usize>) -> Value {
+    let position = |at: usize| {
+        let before = text.get(..at).unwrap_or(text);
+        let line = before.rsplit('\n').next().unwrap_or_default();
+        json!({ "line": before.matches('\n').count(), "character": line.encode_utf16().count() })
+    };
+    json!({ "start": position(at.start), "end": position(at.end) })
 }
 
 /// Where `name` stands in the line as a word of its own.

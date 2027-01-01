@@ -1,0 +1,2591 @@
+{
+ "about": "Requests side by side and sessions that survive a restart, SPEC.md section 14.3. $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "side by side",
+   "name": "others-go-on-while-a-page-takes-long",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--fuel",
+    "100000000000",
+    "--workers",
+    "4"
+   ],
+   "visits": [
+    {
+     "send": "GET /long HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "leave": true
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "0",
+     "after": 0.3,
+     "within": 10
+    },
+    {
+     "send": "POST /add HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 303,
+     "within": 10
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "1",
+     "within": 10
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "many-at-once-see-the-same",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      200
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39"
+     ],
+     "body": "0"
+    },
+    {
+     "send": "POST /add HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 303
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      200
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39"
+     ],
+     "body": "1"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "no-change-is-lost",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "POST /add HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      303
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39"
+     ]
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "40"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "no-change-is-lost-in-memory",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /add HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      303
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39"
+     ]
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      200
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39"
+     ],
+     "body": "40"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "one-worker-is-enough",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--workers",
+    "1"
+   ],
+   "visits": [
+    {
+     "send": "POST /add HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      303
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39"
+     ]
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      200
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19",
+      "20",
+      "21",
+      "22",
+      "23",
+      "24",
+      "25",
+      "26",
+      "27",
+      "28",
+      "29",
+      "30",
+      "31",
+      "32",
+      "33",
+      "34",
+      "35",
+      "36",
+      "37",
+      "38",
+      "39"
+     ],
+     "body": "40"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "no-half-of-a-change-is-seen",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "$EACH HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\n\r\n",
+     "at_once": [
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x"
+     ],
+     "status": [
+      200,
+      303
+     ],
+     "body": "1000"
+    },
+    {
+     "send": "$EACH HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\n\r\n",
+     "at_once": [
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x"
+     ],
+     "status": [
+      200,
+      303
+     ],
+     "body": "1000"
+    },
+    {
+     "send": "$EACH HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\n\r\n",
+     "at_once": [
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x"
+     ],
+     "status": [
+      200,
+      303
+     ],
+     "body": "1000"
+    },
+    {
+     "send": "$EACH HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\n\r\n",
+     "at_once": [
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x",
+      "POST /move",
+      "GET /sum/x"
+     ],
+     "status": [
+      200,
+      303
+     ],
+     "body": "1000"
+    },
+    {
+     "send": "GET /sum/x HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "1000"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "a-doomed-request-beside-good-ones",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "$EACH HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\n\r\n",
+     "at_once": [
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n",
+      "GET /bad",
+      "GET /n"
+     ],
+     "status": [
+      200,
+      500
+     ],
+     "body": "0"
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "doomed",
+      "code": "R003",
+      "reason": "division by zero"
+     }
+    ],
+    "code": "DOOMED[R003]"
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "each-page-has-a-budget-of-its-own",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "GET /long HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      500
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
+     ]
+    },
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      200
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15"
+     ],
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "DOOMED[R010]"
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "head-is-answered-beside-others",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--fuel",
+    "100000000000",
+    "--workers",
+    "4"
+   ],
+   "visits": [
+    {
+     "send": "GET /long HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "leave": true
+    },
+    {
+     "send": "HEAD /n HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "",
+     "after": 0.3,
+     "within": 10
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "an-upload-that-does-not-end-holds-up-nobody",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"pics/\"), fs.write(\"pics/\")\nroute GET \"/pic\" public => pic\nroute GET \"/quick\" public => quick\nroute POST \"/quick\" public => done\nroute POST \"/pic\" public upload => add\nfn main() { fs.write(\"pics/a.txt\", \"x\") }\nfn pic(req: Request) -> Answer { return file(\"pics/a.png\") }\nfn quick(req: Request) -> Html { return html(\"quick\") }\nfn done(req: Request) -> Html { return html(\"done\") }\nfn add(req: Request, files: Map[Upload]) -> Html {\n    let photo = files[\"photo\"] else { return html(\"none\") }\n    let stored = upload.save(photo, \"pics/a.png\")\n    return html(\"{stored}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "POST /pic HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000\r\n\r\n--x\r\n",
+     "leave": true
+    },
+    {
+     "send": "GET /quick HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "quick",
+     "after": 0.3,
+     "within": 5
+    },
+    {
+     "send": "POST /quick HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 200,
+     "within": 5,
+     "body": "done"
+    },
+    {
+     "send": "GET /pic HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "within": 5
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   },
+   "binary": {
+    "pics/b.png": "00"
+   }
+  },
+  {
+   "group": "side by side",
+   "name": "refusals-do-not-wait",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--fuel",
+    "100000000000",
+    "--workers",
+    "4"
+   ],
+   "visits": [
+    {
+     "send": "GET /long HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "leave": true
+    },
+    {
+     "send": "GET /none HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404,
+     "after": 0.3,
+     "within": 10
+    },
+    {
+     "send": "POST /add HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: cross-site\r\nContent-Length: 0\r\n\r\n",
+     "status": 403,
+     "within": 10
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "operator",
+   "name": "workers-0",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--workers=0"
+     ],
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "workers-9",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--workers=9"
+     ],
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "workers-minus-1",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--workers=-1"
+     ],
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "workers-two",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--workers=two"
+     ],
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "workers-nothing",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--workers="
+     ],
+     "exit": 2
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "doomfile-workers-0",
+   "files": {
+    "Doomfile": "[package]\nname = \"t\"\nversion = \"1\"\nentry = \"t.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\n[limits]\nworkers = 0\n",
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "doomfile-workers-9",
+   "files": {
+    "Doomfile": "[package]\nname = \"t\"\nversion = \"1\"\nentry = \"t.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\n[limits]\nworkers = 9\n",
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "doomfile-workers-2-as-text",
+   "files": {
+    "Doomfile": "[package]\nname = \"t\"\nversion = \"1\"\nentry = \"t.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\n[limits]\nworkers = \"2\"\n",
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "doomfile-workers-true",
+   "files": {
+    "Doomfile": "[package]\nname = \"t\"\nversion = \"1\"\nentry = \"t.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\n[limits]\nworkers = true\n",
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "doomfile-workers-1-5",
+   "files": {
+    "Doomfile": "[package]\nname = \"t\"\nversion = \"1\"\nentry = \"t.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\n[limits]\nworkers = 1.5\n",
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "operator",
+   "name": "a-doomfile-with-workers",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--workers",
+    "8"
+   ],
+   "files": {
+    "Doomfile": "[package]\nname = \"t\"\nversion = \"1\"\nentry = \"t.doom\"\n[grants]\n\"http.serve\" = [\"$PORT\"]\ndb = true\n[limits]\nworkers = 2\n",
+    "t.doom": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/n\" public => n\nroute GET \"/long\" public => long\nroute GET \"/bad\" public => bad\nroute GET \"/sum/{x}\" public => sum\nroute POST \"/add\" public => add\nroute POST \"/move\" public => transfer\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS t (name TEXT PRIMARY KEY, n INTEGER)\")\n    db.exec(\"INSERT OR IGNORE INTO t VALUES ('n', 0), ('a', 500), ('b', 500)\")\n}\nfn value(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t WHERE name = {name}\") { n = row.n }\n    return n\n}\nfn n(req: Request) -> Html {\n    let n = value(\"n\")\n    return html(\"{n}\")\n}\nfn long(req: Request) -> Html {\n    while true { }\n    return html(\"\")\n}\nfn bad(req: Request) -> Html {\n    let zero = 0\n    let n = 1 / zero\n    return html(\"{n}\")\n}\nfn sum(req: Request) -> Html {\n    let a = value(\"a\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    let all = a + value(\"b\")\n    return html(\"{all}\")\n}\nfn add(req: Request) -> Answer {\n    let n = value(\"n\") + 1\n    db.exec(\"UPDATE t SET n = {n} WHERE name = 'n'\")\n    return redirect(\"/n\")\n}\nfn transfer(req: Request) -> Answer {\n    db.exec(\"UPDATE t SET n = n - 1 WHERE name = 'a'\")\n    let i = 0\n    while i < 3000 { i = i + 1 }\n    db.exec(\"UPDATE t SET n = n + 1 WHERE name = 'b'\")\n    return redirect(\"/n\")\n}\n"
+   },
+   "visits": [
+    {
+     "send": "GET /n HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      200
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19"
+     ],
+     "body": "0"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-session-goes-on",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann"
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann"
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "without-the-file-everybody-is-signed-out",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "who-signed-out-stays-out",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "send": "POST /logout HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 0\r\n\r\n",
+     "status": 303
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "five-wrong-passwords-count-after-a-restart",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 403
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "login.slowed",
+      "name": "ann"
+     }
+    ]
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-restart-after-each-guess-gives-no-more",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 403
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "login.slowed",
+      "name": "ann"
+     }
+    ]
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-known-browser-keeps-its-own-count",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 37\r\n\r\nname=ann&password=wrong+horse+battery",
+     "status": 403
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom-known=$KNOWN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-new-password-while-the-server-is-away",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {
+      "sql": [
+       "t.db",
+       "UPDATE accounts SET hash = (SELECT hash FROM accounts WHERE name = 'bob') WHERE name = 'ann'"
+      ]
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "login.ended",
+      "name": "ann",
+      "reason": "the account changed"
+     }
+    ]
+   }
+  },
+  {
+   "group": "restart",
+   "name": "an-account-deleted-while-the-server-is-away",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {
+      "sql": [
+       "t.db",
+       "UPDATE accounts SET name = 'eve' WHERE name = 'ann'",
+       "INSERT INTO accounts VALUES ('ann', '')"
+      ]
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-restart-does-not-make-a-session-longer",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit",
+    "--session-total",
+    "3"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303,
+     "after": 3.2
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-session-without-requests-ends-over-a-restart",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit",
+    "--session-idle",
+    "2"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303,
+     "after": 2.2
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-broken-file",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {
+      "replace": [
+       "kept",
+       "DOOM SESSIONS",
+       "DOOM SESSION "
+      ],
+      "fails": "R050"
+     }
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "another-kind-of-file",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {
+      "write": {
+       "kept": "something else"
+      },
+      "fails": "R050"
+     }
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "a-changed-name-in-the-file",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {
+      "replace": [
+       "kept",
+       "\"ann\"",
+       "\"bob\""
+      ],
+      "fails": "R050"
+     }
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "restart",
+   "name": "an-emptied-file-begins-again",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--sessions",
+    "kept",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {
+      "write": {
+       "kept": ""
+      }
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "the file",
+   "name": "in-a-folder-that-the-program-reads",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db, fs.read(\"data/\"), fs.write(\"out/\")\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn copy() { fs.write(\"out/x\", fs.read(\"data/notes.txt\")) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "data/kept"
+     ],
+     "exit": 3,
+     "code": "R020"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "in-a-folder-that-the-program-writes",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db, fs.read(\"data/\"), fs.write(\"out/\")\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn copy() { fs.write(\"out/x\", fs.read(\"data/notes.txt\")) }\n",
+    "out/a.txt": "x"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "out/kept"
+     ],
+     "exit": 3,
+     "code": "R020"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "below-a-folder-by-a-detour",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db, fs.read(\"data/\"), fs.write(\"out/\")\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn copy() { fs.write(\"out/x\", fs.read(\"data/notes.txt\")) }\n",
+    "out/a.txt": "x"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "out/../data/kept"
+     ],
+     "exit": 3,
+     "code": "R020"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "everything-is-readable",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db, fs.read(\".\", \"data/\"), fs.write(\"out/\")\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn copy() { fs.write(\"out/x\", fs.read(\"data/notes.txt\")) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "kept"
+     ],
+     "exit": 3,
+     "code": "R020"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "the-same-file-as-the-database",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "t.db",
+      "--db",
+      "./t.db"
+     ],
+     "exit": 3,
+     "code": "R020"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "a-file-that-others-can-read",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+    "kept": ""
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "kept"
+     ],
+     "exit": 2,
+     "code": "others can read"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "a-source-file-by-mistake",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "t.doom"
+     ],
+     "exit": 2,
+     "code": "others can read"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "a-folder",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "data"
+     ],
+     "exit": 2,
+     "code": "cannot keep the sessions"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "in-a-folder-that-is-not-there",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "none/kept"
+     ],
+     "exit": 2,
+     "code": "cannot keep the sessions"
+    }
+   ]
+  },
+  {
+   "group": "the file",
+   "name": "for-a-program-without-a-log-in",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--input",
+      "ann=correct horse battery",
+      "--input",
+      "bob=staple of the battery",
+      "--sessions",
+      "kept"
+     ],
+     "exit": 2,
+     "code": "with a log-in"
+    }
+   ]
+  },
+  {
+   "group": "deployed",
+   "name": "sessions-and-workers",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"$PORT\"]\ndb = true\n[limits]\nworkers = 2\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"$PORT\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"$PORT\"]\ndb = true\n[limits]\nworkers = 3\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\nsessions = \"kept\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    }
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom",
+      "KNOWN": "__Host-doom-known"
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann"
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann"
+    },
+    {
+     "send": "GET /none HTTP/1.1\r\nHost: localhost:$PORT\r\nX-Each: $EACH\r\n\r\n",
+     "status": [
+      404
+     ],
+     "at_once": [
+      "00",
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "18",
+      "19"
+     ]
+    }
+   ],
+   "start": {
+    "in": "srv",
+    "args": [
+     "run",
+     "app.deployed",
+     "--input",
+     "ann=correct horse battery",
+     "--input",
+     "bob=staple of the battery"
+    ]
+   },
+   "expect": {
+    "record": "srv/effects.log",
+    "audit": [
+     {
+      "event": "login.ok",
+      "name": "ann"
+     }
+    ]
+   }
+  },
+  {
+   "group": "deployed",
+   "name": "a-file-outside-of-the-server",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\nsessions = \"../kept\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "deployed",
+   "name": "sessions-that-are-no-path",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\nsessions = true\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "deployed",
+   "name": "too-many-workers",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n[limits]\nworkers = 9\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 1,
+     "code": "B001"
+    }
+   ]
+  },
+  {
+   "group": "deployed",
+   "name": "sessions-where-the-program-writes",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n\"fs.write\" = [\"out/\"]\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"8080\"), db, fs.write(\"out/\")\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn save() { fs.write(\"out/x\", \"x\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n\"fs.write\" = [\"out/\"]\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\nsessions = \"site/out/kept\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 2,
+     "code": "J012"
+    }
+   ]
+  },
+  {
+   "group": "deployed",
+   "name": "the-changes-beside-the-database",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n\"fs.read\" = [\"app.db-wal\"]\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"8080\"), db, fs.read(\"app.db-wal\")\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn look() { fs.read(\"app.db-wal\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n\"fs.read\" = [\"app.db-wal\"]\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"site/app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 2,
+     "code": "J012"
+    }
+   ]
+  },
+  {
+   "group": "deployed",
+   "name": "the-command-line-cannot-set-sessions",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\nsessions = \"kept\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed",
+      "--sessions",
+      "other"
+     ],
+     "exit": 2,
+     "code": "the Deployfile decides"
+    }
+   ]
+  },
+  {
+   "group": "deployed",
+   "name": "the-command-line-cannot-set-workers",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds http.serve(\"8080\"), db\nstruct Account { hash: Str }\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)\")\n    let ann = password.hash(input(\"ann\"))\n    let bob = password.hash(input(\"bob\"))\n    db.exec(\"INSERT OR IGNORE INTO accounts VALUES ('ann', {ann}), ('bob', {bob})\")\n}\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"SELECT hash FROM accounts WHERE name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return form }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n\"http.serve\" = [\"8080\"]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\nsessions = \"kept\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed",
+      "--workers",
+      "1"
+     ],
+     "exit": 2,
+     "code": "the Deployfile decides"
+    }
+   ]
+  }
+ ]
+}

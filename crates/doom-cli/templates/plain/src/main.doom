@@ -1,0 +1,12 @@
+module main
+
+// 'pub', so that the tests in main_test.doom can call it.
+pub fn greeting(name: Str) -> Str {
+    let name = text.trim(name)
+    if name == "" { return "Hello!" }
+    return "Hello, {name}!"
+}
+
+fn main() {
+    print(greeting(input("name")))
+}

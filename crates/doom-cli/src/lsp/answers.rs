@@ -1,17 +1,21 @@
 //! Answers to what an editor asks: layout, explanations, places of definitions, an outline, and names.
 
 use super::names::{self, Name};
-use super::{place, Doc, Server};
+use super::{diagnostic, place, Doc, Server};
+use crate::repairs::Edit;
 use crate::{doomfile, explain, package};
-use doom_syntax::{Function, Module, Param, TypeExpr};
+use doom_syntax::{Enum, Function, Module, Param, TypeExpr, Variant};
 use serde_json::{json, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::path::PathBuf;
 
 /// Kinds of symbols and of completions in the protocol.
 const FIELD: u8 = 8;
 const FUNCTION: u8 = 12;
+const CONSTANT: u8 = 14;
+const VARIANT: u8 = 22;
 const STRUCT: u8 = 23;
+const ENUM: u8 = 10;
 const ROUTE: u8 = 24;
 
 /// Where something was found: the address of a file, its text, and the number of a line from 0.
@@ -22,9 +26,35 @@ struct Place {
     name: String,
 }
 
+/// The repairs for findings in these lines.
+fn repairs(uri: &str, doc: &Doc, range: &Value) -> Value {
+    let line = |end: &str| range[end]["line"].as_u64().unwrap_or(0) + 1;
+    let asked = line("start")..=line("end");
+    let marks = doc.marks.iter().filter(|m| !m.edits.is_empty() && asked.contains(&u64::from(m.line)));
+    // The text may have changed since it was checked.
+    let current = marks.filter(|m| m.edits.iter().all(|e| e.fits(&doc.text)));
+    current
+        .map(|m| {
+            let edit = |e: &Edit| json!({ "range": place::span(&doc.text, &e.at), "newText": e.new });
+            let edits: Vec<Value> = m.edits.iter().map(edit).collect();
+            json!({
+                "title": m.edits.iter().map(Edit::told).collect::<Vec<_>>().join(", "),
+                "kind": "quickfix",
+                "diagnostics": [diagnostic(m, &doc.text)],
+                "isPreferred": true,
+                "edit": { "changes": { uri: edits } },
+            })
+        })
+        .collect()
+}
+
 impl Server {
     /// `None` if there is no such method.
     pub(super) fn asked(&self, method: &str, params: &Value) -> Option<Value> {
+        if method == "textDocument/codeAction" {
+            let uri = params["textDocument"]["uri"].as_str().unwrap_or_default();
+            return Some(self.docs.get(uri).map_or(json!([]), |doc| repairs(uri, doc, &params["range"])));
+        }
         let answer: fn(&Server, &str, &Doc, &Value) -> Option<Value> = match method {
             "textDocument/formatting" => |_, _, doc, _| formatted(doc),
             "textDocument/hover" => |s, uri, doc, at| s.hover(uri, doc, at),
@@ -52,7 +82,10 @@ impl Server {
             let best = known.iter().find(capability).or(known.first());
             match best {
                 Some(n) => parts.push(code_block(n.form) + "\n" + n.what),
-                None => parts.extend(self.find(uri, doc, word, number).map(|p| p.described())),
+                None => {
+                    parts.extend(self.find(uri, doc, word, number).map(|p| p.described()));
+                    parts.extend(doc.module.as_ref().and_then(|m| field(m, word)));
+                }
             }
             if let Some(entry) = explain::find(word) {
                 parts.push(explained(entry));
@@ -93,15 +126,15 @@ impl Server {
         };
         let (first, rest) = word.split_once('.').map_or((word, None), |(first, rest)| (first, Some(rest)));
         if module.imports.iter().any(|i| i.name == first) {
-            let (uri, text) = self.imported(doc, first)?;
-            let line = match rest {
+            let name = rest.and_then(|r| r.split('.').next());
+            let mut offered = self.offered(doc, first).into_iter();
+            let (uri, text, line) = match name {
                 Some(name) => {
-                    let other = doom_syntax::parse(&text).ok()?;
-                    declared(&other, name.split('.').next()?)?
+                    offered.find_map(|(uri, text, other)| Some((uri, text, declared(&other, name)?)))?
                 }
-                None => 1,
+                None => offered.next().map(|(uri, text, _)| (uri, text, 1))?,
             };
-            let name = rest.and_then(|r| r.split('.').next()).unwrap_or(first).into();
+            let name = name.unwrap_or(first).into();
             return Some(Place { uri, text, line: (line as usize).saturating_sub(1), name });
         }
         if let Some(line) = variable(module, &doc.text, first, number) {
@@ -110,8 +143,29 @@ impl Server {
         declared(module, first).map(|line| here(line, first))
     }
 
-    /// The address and text of an imported module.
-    fn imported(&self, doc: &Doc, name: &str) -> Option<(String, String)> {
+    /// An imported module and those that it passes on, each with its address and text.
+    fn offered(&self, doc: &Doc, name: &str) -> Vec<(String, String, Module)> {
+        /// Modules that are read for one answer.
+        const MOST: usize = 100;
+        let mut all = Vec::new();
+        let mut seen = BTreeSet::new();
+        let mut waiting: VecDeque<PathBuf> = self.imported(doc, name).into_iter().collect();
+        while let Some(path) = waiting.pop_front().filter(|_| all.len() < MOST) {
+            let uri = self.address(&path);
+            let open = self.docs.get(&uri).map(|d| d.text.clone());
+            let text = open.or_else(|| package::text(&path, &mut package::MAX_SOURCE.clone()).ok());
+            let Some((text, module)) = text.and_then(|t| doom_syntax::parse(&t).ok().map(|m| (t, m))) else {
+                continue;
+            };
+            let passed = module.imports.iter().filter(|i| i.public && seen.insert(i.name.clone()));
+            waiting.extend(passed.map(|i| path.with_file_name(format!("{}.doom", i.name))));
+            all.push((uri, text, module));
+        }
+        all
+    }
+
+    /// Where an imported module is.
+    fn imported(&self, doc: &Doc, name: &str) -> Option<PathBuf> {
         let path = doc.path.as_deref()?;
         let file = format!("{name}.doom");
         let beside = path.with_file_name(&file);
@@ -121,11 +175,11 @@ impl Server {
             let text = std::fs::read_to_string(home.join(doomfile::NAME)).ok()?;
             Some(home.join(&doomfile::from(&text).ok()?.dependencies.get(name)?.path).join(&file))
         };
-        let path = if beside.is_file() { beside } else { vendored()? };
-        let uri = self.address(&path);
-        let open = self.docs.get(&uri).map(|d| d.text.clone());
-        let text = open.or_else(|| package::text(&path, &mut package::MAX_SOURCE.clone()).ok())?;
-        Some((uri, text))
+        if beside.is_file() {
+            Some(beside)
+        } else {
+            vendored()
+        }
     }
 
     fn completion(&self, _: &str, doc: &Doc, position: &Value) -> Option<Value> {
@@ -158,14 +212,23 @@ impl Server {
         let modules = doc.module.iter().flat_map(|m| &m.imports);
         if let Some((module, _)) = prefix.split_once('.') {
             if modules.clone().any(|i| i.name == module) {
-                let (_, text) = self.imported(doc, module)?;
-                let other = doom_syntax::parse(&text).ok()?;
-                for f in other.functions.iter().filter(|f| f.public) {
-                    offer(&format!("{module}.{}", f.name), 3, &signature(f), "");
+                for (_, _, other) in self.offered(doc, module) {
+                    for f in other.functions.iter().filter(|f| f.public) {
+                        offer(&format!("{module}.{}", f.name), 3, &signature(f), &f.doc);
+                    }
+                    for s in other.structs.iter().filter(|s| s.public) {
+                        offer(&format!("{module}.{}", s.name), 22, "struct", &s.doc);
+                    }
+                    for e in other.enums.iter().filter(|e| e.public) {
+                        variants(&mut offer, e, &format!("{module}.{}", e.name));
+                    }
+                    for c in other.consts.iter().filter(|c| c.public) {
+                        offer(&format!("{module}.{}", c.name), 21, "constant", "");
+                    }
                 }
-                for s in other.structs.iter().filter(|s| s.public) {
-                    offer(&format!("{module}.{}", s.name), 22, "struct", "");
-                }
+            }
+            for e in doc.module.iter().flat_map(|m| &m.enums).filter(|e| e.name == module) {
+                variants(&mut offer, e, &e.name);
             }
             known(&mut offer, names::BUILTINS, 3);
             return Some(json!(items));
@@ -174,14 +237,22 @@ impl Server {
             for name in variables(module, &doc.text, number) {
                 offer(&name, 6, "variable", "");
             }
-            module.functions.iter().for_each(|f| offer(&f.name, 3, &signature(f), ""));
-            module.structs.iter().for_each(|s| offer(&s.name, 22, "struct", ""));
+            module.functions.iter().for_each(|f| offer(&f.name, 3, &signature(f), &f.doc));
+            module.structs.iter().for_each(|s| offer(&s.name, 22, "struct", &s.doc));
+            module.enums.iter().for_each(|e| offer(&e.name, 13, "enum", ""));
+            module.consts.iter().for_each(|c| offer(&c.name, 21, "constant", ""));
         }
         modules.for_each(|i| offer(&i.name, 9, "module", ""));
-        // A contract begins a line, and only an `ensures` knows the result.
-        let ensures = contract_at(&doc.text, number) == Some("ensures");
+        // A contract begins a line, and some words mean something in one kind of contract only.
+        let inside = contract_at(&doc.text, number);
         let begins = line.get(..typed).is_some_and(|before| before.trim().is_empty());
-        for n in names::CONTRACTS.iter().filter(|n| if n.name == "result" { ensures } else { begins }) {
+        let fits = |n: &&Name| match n.name {
+            "result" => inside == Some("ensures"),
+            "done" => inside == Some("invariant"),
+            "all" | "any" => inside.is_some(),
+            _ => begins,
+        };
+        for n in names::CONTRACTS.iter().filter(fits) {
             offer(n.name, 14, n.form, n.what);
         }
         known(&mut offer, names::BUILTINS, 3);
@@ -196,9 +267,9 @@ impl Place {
     fn described(&self) -> String {
         let line = place::line(&self.text, self.line);
         let head = line.split_once('{').filter(|_| line.contains("fn ")).map_or(line, |(head, _)| head);
+        let promises = line.contains("fn ") || line.contains("struct ");
         let below = self.text.split('\n').enumerate().skip(self.line + 1);
-        let contracts =
-            below.take_while(|(at, _)| line.contains("fn ") && contract_at(&self.text, *at).is_some());
+        let contracts = below.take_while(|(at, _)| promises && contract_at(&self.text, *at).is_some());
         let contracts = contracts
             .map(|(_, line)| format!("\n    {}", line.trim().trim_end_matches('{').trim_end()))
             .collect::<String>();
@@ -222,7 +293,7 @@ fn contract_at(text: &str, number: usize) -> Option<&'static str> {
             line.strip_prefix(word)
                 .is_some_and(|rest| rest.starts_with([' ', '(']) && !rest.starts_with(" = "))
         };
-        if let Some(kind) = ["requires", "ensures"].into_iter().find(|word| begins(word)) {
+        if let Some(kind) = names::HEADS.into_iter().find(|word| begins(word)) {
             return Some(kind);
         }
         if line.is_empty() || line.starts_with(['{', '}']) || line.ends_with('{') || line.contains("fn ") {
@@ -251,9 +322,63 @@ fn formatted(doc: &Doc) -> Option<Value> {
     Some(json!([{ "range": all, "newText": new }]))
 }
 
+/// Offers everything that begins with the name of an enum.
+fn variants(offer: &mut dyn FnMut(&str, u8, &str, &str), e: &Enum, name: &str) {
+    offer(name, 13, "enum", "");
+    for v in &e.variants {
+        offer(&format!("{name}.{}", v.name), 20, &variant(v), "");
+    }
+    if e.variants.iter().all(|v| v.values.is_empty()) {
+        offer(
+            &format!("{name}.name"),
+            3,
+            &format!("{name}.name(x: {name}) -> Str"),
+            "The name of the variant.",
+        );
+        let form = format!("{name}.parse(text: Str) -> Option[{name}]");
+        offer(&format!("{name}.parse"), 3, &form, "The variant with this name, or none.");
+        offer(
+            &format!("{name}.all"),
+            3,
+            &format!("{name}.all() -> List[{name}]"),
+            "All variants in their order.",
+        );
+    }
+}
+
+fn variant(v: &Variant) -> String {
+    let values: Vec<String> = v.values.iter().map(written).collect();
+    if values.is_empty() {
+        v.name.clone()
+    } else {
+        format!("{}({})", v.name, values.join(", "))
+    }
+}
+
+/// What `///` says about a field, if only one struct of the module has a field of this name.
+fn field(module: &Module, word: &str) -> Option<String> {
+    let name = word.rsplit('.').next()?;
+    let mut all = module.structs.iter().flat_map(|s| s.fields.iter().map(move |f| (s, f)));
+    let (of, found) = all.find(|(_, f)| f.name == name)?;
+    let told = !found.doc.is_empty() && !all.any(|(_, f)| f.name == name);
+    told.then(|| {
+        format!("{}\n{}", code_block(&format!("{}.{name}: {}", of.name, written(&found.ty))), found.doc)
+    })
+}
+
 fn declared(module: &Module, name: &str) -> Option<u32> {
-    let function = module.functions.iter().find(|f| f.name == name).map(|f| f.line);
-    function.or_else(|| module.structs.iter().find(|s| s.name == name).map(|s| s.line))
+    let functions = module.functions.iter().map(|f| (&f.name, f.line));
+    let types = module.structs.iter().map(|s| (&s.name, s.line));
+    let types = types.chain(module.enums.iter().map(|e| (&e.name, e.line)));
+    let mut all = functions.chain(types).chain(module.consts.iter().map(|c| (&c.name, c.line)));
+    all.find(|(known, _)| *known == name).map(|(_, line)| line)
+}
+
+/// The names that an arm such as `Paid(day) => ...` in this line gives.
+fn named(line: &str) -> Vec<&str> {
+    let pattern = line.split_once("=>").and_then(|(before, _)| before.trim_end().strip_suffix(')'));
+    let names = pattern.and_then(|p| p.rsplit_once('(')).map(|(_, names)| names.split(','));
+    names.into_iter().flatten().map(str::trim).filter(|name| *name != "_").collect()
 }
 
 /// The function around a line, counted from 0, and the line on which it begins.
@@ -275,7 +400,7 @@ fn variable(module: &Module, text: &str, name: &str, number: usize) -> Option<us
             format!(", {name} in "),
             format!("some({name})"),
         ];
-        forms.iter().any(|form| line.contains(form))
+        forms.iter().any(|form| line.contains(form)) || named(line).contains(&name)
     });
     let parameter = function.params.iter().find(|p| p.name == name);
     made.map(|at| start + at).or_else(|| parameter.map(|p| (p.ty.line as usize).saturating_sub(1)))
@@ -290,6 +415,7 @@ fn variables(module: &Module, text: &str, number: usize) -> BTreeSet<String> {
         for begin in ["let ", "for ", "some("] {
             found.extend(line.split(begin).skip(1).map(word).filter(|w| !w.is_empty()));
         }
+        found.extend(named(line).into_iter().map(word).filter(|w| !w.is_empty()));
     }
     found
 }
@@ -305,23 +431,41 @@ fn signature(f: &Function) -> String {
     format!("fn {}({}){result}", f.name, params.join(", "))
 }
 
-/// The structs, functions and routes of a file.
+/// The constants, types, functions, routes and jobs of a file.
 fn outline(doc: &Doc) -> Value {
     let Some(module) = &doc.module else { return json!([]) };
-    let mut all: Vec<(u32, String, u8, String, Vec<&Param>)> = Vec::new();
-    all.extend(
-        module
-            .structs
-            .iter()
-            .map(|s| (s.line, s.name.clone(), STRUCT, "struct".into(), s.fields.iter().collect())),
-    );
+    /// What stands inside of something: its name, kind, detail and line.
+    type Inside<'a> = (&'a str, u8, String, u32);
+    let mut all: Vec<(u32, String, u8, String, Vec<Inside>)> = Vec::new();
+    all.extend(module.consts.iter().map(|c| (c.line, c.name.clone(), CONSTANT, "const".into(), Vec::new())));
+    all.extend(module.structs.iter().map(|s| {
+        let fields = s.fields.iter().map(|p| (p.name.as_str(), FIELD, written(&p.ty), p.ty.line));
+        (s.line, s.name.clone(), STRUCT, "struct".into(), fields.collect())
+    }));
+    all.extend(module.enums.iter().map(|e| {
+        let variants = e.variants.iter().map(|v| (v.name.as_str(), VARIANT, variant(v), v.line));
+        (e.line, e.name.clone(), ENUM, "enum".into(), variants.collect())
+    }));
     all.extend(module.functions.iter().map(|f| (f.line, f.name.clone(), FUNCTION, signature(f), Vec::new())));
     all.extend(module.routes.iter().map(|r| {
-        let path: String = r.path.lits.first().cloned().unwrap_or_default();
-        let holes = r.path.holes.iter().zip(r.path.lits.iter().skip(1));
-        let path = holes.fold(path, |p, (hole, lit)| format!("{p}{{{hole}}}{lit}"));
-        (r.line, format!("{} {path}", r.method), ROUTE, format!("=> {}", r.handler), Vec::new())
+        (r.line, format!("{} {}", r.method, r.path.written()), ROUTE, format!("=> {}", r.handler), Vec::new())
     }));
+    all.extend(module.jobs.iter().map(|j| {
+        let word = if j.daily { "daily" } else { "every" };
+        (j.line, format!("{word} {}", j.time), ROUTE, format!("=> {}", j.handler), Vec::new())
+    }));
+    all.extend(
+        module
+            .migrations
+            .iter()
+            .map(|m| (m.line, format!("migrate \"{}\"", m.name), ROUTE, "runs once".into(), Vec::new())),
+    );
+    all.extend(
+        module
+            .tools
+            .iter()
+            .map(|t| (t.line, format!("tool {}", t.name), FUNCTION, format!("=> {}", t.handler), Vec::new())),
+    );
     all.sort_by_key(|(line, ..)| *line);
     let last = doc.text.split('\n').count();
     let ends: Vec<usize> = all.iter().skip(1).map(|(line, ..)| *line as usize - 1).chain([last]).collect();
@@ -333,16 +477,16 @@ fn outline(doc: &Doc) -> Value {
         if end > at + 1 {
             range["end"] = json!({ "line": end, "character": 0 });
         }
-        let field = |p: &&Param| {
-            let at = (p.ty.line as usize).saturating_sub(1);
+        let part = |(name, kind, detail, line): &Inside| {
+            let at = (*line as usize).saturating_sub(1);
             let line = place::line(&doc.text, at);
-            let from = place::locate(line, &p.name).unwrap_or(0);
-            let place = place::range(at, line, from, from + p.name.len());
-            json!({ "name": p.name, "kind": FIELD, "detail": written(&p.ty), "range": place, "selectionRange": place })
+            let from = place::locate(line, name).unwrap_or(0);
+            let place = place::range(at, line, from, from + name.len());
+            json!({ "name": name, "kind": kind, "detail": detail, "range": place, "selectionRange": place })
         };
         json!({
             "name": name, "kind": kind, "detail": detail, "range": range, "selectionRange": here,
-            "children": fields.iter().map(field).collect::<Vec<_>>(),
+            "children": fields.iter().map(part).collect::<Vec<_>>(),
         })
     });
     shown.collect()

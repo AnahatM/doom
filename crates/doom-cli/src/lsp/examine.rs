@@ -3,7 +3,9 @@
 use super::place::key;
 use crate::finding::Finding;
 use crate::package::{self, Sources};
-use crate::{compile, doomfile, prove, ruled, testing};
+use crate::repairs::{Draft, Edit};
+use crate::tables::UNCHECKED;
+use crate::{compile, doomfile, prove, ruled, testing, Extent, Sealed};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -16,11 +18,13 @@ pub(super) struct Mark {
     pub fix: Option<&'static str>,
     /// Nothing is wrong: the compiler added a control here, or says what it knows about a contract.
     pub hint: bool,
+    /// The repair, if there is one right answer.
+    pub edits: Vec<Edit>,
 }
 
 impl Mark {
     fn hint(line: u32, msg: String) -> Mark {
-        Mark { line, code: None, msg, fix: None, hint: true }
+        Mark { line, code: None, msg, fix: None, hint: true, edits: Vec::new() }
     }
 }
 
@@ -40,6 +44,7 @@ fn mark(f: &Finding) -> Mark {
         msg: f.msg().into(),
         fix: f.rule().map(|r| r.fix),
         hint: false,
+        edits: f.edits.clone(),
     }
 }
 
@@ -90,16 +95,24 @@ pub(super) fn file(file: &Path, open: &HashMap<String, &str>) -> Found {
         Err(found) => return whole(&found, Vec::new(), Vec::new()),
     };
     if testing::is_test(relative) {
-        return own(testing::check(relative, rules.as_ref(), from).err().unwrap_or_default(), Vec::new());
+        let mut found = testing::check(relative, rules.as_ref(), from).err().unwrap_or_default();
+        Draft::new(relative, rules.as_ref(), false, from).offer(&mut found);
+        return own(found, Vec::new());
     }
     let check = |entry: &Path, all: bool| {
         let package = package::load(entry, rules.as_ref(), from).map_err(|found| (found, Vec::new()))?;
         let members: Vec<PathBuf> = package.files.iter().map(|f| home.join(&f.path)).collect();
-        let sealed = match compile(&package, rules.as_ref(), all, None, &[]) {
+        let extent = if all { Extent::Whole(None) } else { Extent::Alone };
+        let sealed = match compile(&package, rules.as_ref(), extent, None, &[]).and_then(Sealed::fit) {
             Ok(sealed) => sealed,
-            Err(found) => return Err((found, members)),
+            Err(mut found) => {
+                Draft::new(entry, rules.as_ref(), all, from).offer(&mut found);
+                return Err((found, members));
+            }
         };
-        let repaired = sealed.notes.iter().map(|n| (n.module, Mark::hint(n.line, n.msg.clone())));
+        let notes =
+            sealed.notes.iter().chain(sealed.remarks.iter().filter(|r| !r.msg.starts_with(UNCHECKED)));
+        let repaired = notes.map(|n| (n.module, Mark::hint(n.line, n.msg.clone())));
         let promised = sealed.contracts.iter().map(|p| (p.module, Mark::hint(p.line, prove::hint(p))));
         let hints = repaired.chain(promised);
         let hints = hints.filter_map(|(module, m)| Some((package.files.get(module)?.path.clone(), m)));

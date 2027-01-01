@@ -1,0 +1,1012 @@
+{
+ "about": "Texts with the name of who is signed in and something else in them (SPEC.md section 6.5): only if the name can be read out of one in one way does it say who asks. $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "nothing between the name and the rest",
+   "name": "behind-it",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "in-front-of-it",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{of}{user}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "behind-it-with-a-literal-elsewhere",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"x-{user}{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "on-the-other-side-only",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{of}{user}-x\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "two-times",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}{user}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "with-plus",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = user + of\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "with-plus-and-a-literal",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = user + \"-\" + of\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "with-plus-in-front",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = of + (\"-\" + user)\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "a-literal-that-is-empty",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = user + \"\" + of\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "in-another-text",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let whole = \"{user}-{of}\"\n    let key = \"{whole}{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "by-its-hash",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = hash(\"{user}{of}\")\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "after-expect",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = expect(\"{user}{of}\", \"[a-z]+\")\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "with-a-number",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let n = len(of)\n    let key = \"{user}{n}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "on-one-way-only",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = user\n    if of != \"\" { key = \"{user}{of}\" }\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "of-a-list",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = str([user, of])\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "on-a-page",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = str(html(\"<p>{user}{of}</p>\"))\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "that-the-author-shares",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = personal.share(\"{user}{of}\")\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "in-a-field",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nstruct Pair { user: Str, other: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let p = Pair { user: \"{user}{of}\", other: user }\n    let key = p.user\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "with-what-the-database-says",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let more = db.query[Note](\"SELECT text FROM notes WHERE key = {user}\")\n    let word = if len(more) > 0 { more[0].text } else { \"none\" }\n    let key = \"{user}{word}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "in-a-tool",
+   "source": "module t\nneeds db, http.serve(\"8080\")\ntools \"/mcp\"\n/// Finds notes.\ntool notes guard(who) reads => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(user: Str, of: Str) -> Json {\n    let key = \"{user}{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "in-the-json-of-a-route",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute POST \"/notes\" guard(who) json => notes\nstruct Note { text: Str }\nstruct Sent { of: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str, sent: Sent) -> Json {\n    let key = \"{user}{sent.of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "nothing between the name and the rest",
+   "name": "in-what-runs-aside",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute POST \"/notes\" guard(who) aside => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "behind-it",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}-{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=b-1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"tea\"}]"
+    },
+    {
+     "send": "GET /notes?of=b-1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /notes?of=b HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "in-front-of-it",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{of}-{user}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=1-b HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"ale\"}]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: b-ann\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /notes?of=1-b HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: -ann\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "at-the-edge-of-a-longer-literal",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}--{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=-x HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"rum\"}]"
+    },
+    {
+     "send": "GET /notes?of=x HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "with-only-constants",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = if of == \"\" { \"{user}-2\" } else { \"{user}-{of}\" }\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=1-2 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"milk\"}]"
+    },
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-1\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "something-on-both-sides",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{of}-{user}-{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=p HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=p-ann HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "a-letter-beside-it",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}x{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: max\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "letters-that-begin-in-the-name",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}abab{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ab\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: xabab\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "by-its-hash",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = hash(\"{user}-{of}\")\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=b-1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "in-another-text",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let whole = \"{user}:{of}\"\n    let key = \"{whole}/{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=1%2F2 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /notes?of=2 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann:1\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "with-plus",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = user + \"-1\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "of-a-list-of-names",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = str([user, user])\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=b HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann, ann\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "in-a-tool",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\ntools \"/mcp\"\n/// Finds notes.\ntool notes guard(who) reads => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(user: Str, of: Str) -> Json {\n    let key = \"{user}-{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /mcp HTTP/1.1\r\nHost: localhost:$PORT\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: tools/call\r\nMcp-Name: notes\r\nAuthorization: Bearer x\r\nX-User: ann\r\nContent-Length: 226\r\n\r\n{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\", \"params\": {\"name\": \"notes\", \"arguments\": {\"of\": \"b-1\"}, \"_meta\": {\"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\", \"io.modelcontextprotocol/clientCapabilities\": {}}}}",
+     "status": 200
+    },
+    {
+     "send": "POST /mcp HTTP/1.1\r\nHost: localhost:$PORT\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: tools/call\r\nMcp-Name: notes\r\nAuthorization: Bearer x\r\nX-User: ann-b\r\nContent-Length: 224\r\n\r\n{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\", \"params\": {\"name\": \"notes\", \"arguments\": {\"of\": \"1\"}, \"_meta\": {\"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\", \"io.modelcontextprotocol/clientCapabilities\": {}}}}",
+     "status": 200
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "the name has what stands beside it in it",
+   "name": "in-what-runs-aside",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute POST \"/notes\" guard(who) aside => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}-{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /notes?of=b-1 HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"tea\"}]"
+    },
+    {
+     "send": "POST /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 0\r\nX-User: ann-b\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "read-beside",
+   "source": "module t\nneeds fs.read(\"notes/\"), http.serve(\"8080\")\nroute GET \"/f\" guard(who) => show\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn show(req: Request, user: Str) -> Html {\n    let f = match req.query[\"f\"] { some(t) => t, none => \"\" }\n    let t = fs.read(\"notes/{user}{f}\")\n    return html(\"{t}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "sent-beside",
+   "source": "module t\nneeds fs.read(\"notes/\"), http.serve(\"8080\")\nroute GET \"/f\" guard(who) => show\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn show(req: Request, user: Str) -> Answer {\n    let f = match req.query[\"f\"] { some(t) => t, none => \"\" }\n    return file(\"notes/{user}{f}.txt\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "read-behind",
+   "source": "module t\nneeds fs.read(\"notes/\"), http.serve(\"8080\")\nroute GET \"/f\" guard(who) => show\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn show(req: Request, user: Str) -> Html {\n    let f = match req.query[\"f\"] { some(t) => t, none => \"\" }\n    let t = fs.read(\"notes/{f}{user}.txt\")\n    return html(\"{t}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "read",
+   "source": "module t\nneeds fs.read(\"notes/\"), http.serve(\"$PORT\")\nroute GET \"/f\" guard(who) => show\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn show(req: Request, user: Str) -> Html {\n    let f = match req.query[\"f\"] { some(t) => t, none => \"\" }\n    let t = fs.read(\"notes/{user}-{f}.txt\")\n    return html(\"{t}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "notes/ann-b-1.txt": "746561",
+    "notes/bob-1.txt": "6a616d",
+    "notes/ann/b/a.txt": "67696e"
+   },
+   "visits": [
+    {
+     "send": "GET /f?f=b-1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /f?f=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "jam"
+    },
+    {
+     "send": "GET /f?f=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "sent",
+   "source": "module t\nneeds fs.read(\"notes/\"), http.serve(\"$PORT\")\nroute GET \"/f\" guard(who) => show\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn show(req: Request, user: Str) -> Answer {\n    let f = match req.query[\"f\"] { some(t) => t, none => \"\" }\n    return file(\"notes/{user}-{f}.txt\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "notes/ann-b-1.txt": "746561",
+    "notes/bob-1.txt": "6a616d",
+    "notes/ann/b/a.txt": "67696e"
+   },
+   "visits": [
+    {
+     "send": "GET /f?f=b-1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /f?f=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "written",
+   "source": "module t\nneeds fs.read(\"notes/\"), fs.write(\"notes/\"), http.serve(\"$PORT\")\nroute POST \"/f\" guard(who) => save\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn save(req: Request, user: Str) -> Html {\n    fs.write(\"notes/{user}-b-1.txt\", \"new\")\n    let t = fs.read(\"notes/{user}-b-1.txt\")\n    return html(\"{t}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "notes/ann-b-1.txt": "746561",
+    "notes/bob-1.txt": "6a616d",
+    "notes/ann/b/a.txt": "67696e"
+   },
+   "visits": [
+    {
+     "send": "POST /f HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nX-User: ann\r\nContent-Length: 0\r\n\r\n",
+     "status": 200,
+     "body": "new"
+    },
+    {
+     "send": "POST /f HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nX-User: ann-x\r\nContent-Length: 0\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "stored-beside",
+   "source": "module t\nneeds http.serve(\"8080\"), fs.write(\"notes/\")\nroute POST \"/\" guard(who) upload => add\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let title = req.form[\"title\"] ?? \"\"\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        done = upload.save(f, \"notes/{user}{title}.{kind}\")\n    }\n    return json(done)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a joined name of a file",
+   "name": "stored",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"notes/\")\nroute POST \"/\" guard(who) upload => add\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let title = req.form[\"title\"] ?? \"\"\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        done = upload.save(f, \"notes/{user}-{title}.{kind}\")\n    }\n    return json(done)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "notes/ann-b-1.txt": "746561",
+    "notes/bob-1.txt": "6a616d",
+    "notes/ann/b/a.txt": "67696e"
+   },
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nX-User: ann\r\nContent-Length: 276\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nb-1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "true"
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nX-User: ann-b\r\nContent-Length: 274\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\n2\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "a joined text is not the person",
+   "name": "a-mail-to-a-name-with-something-beside-it",
+   "source": "module t\nneeds mail(\"smtp.example.org\"), http.serve(\"8080\")\nroute POST \"/x\" guard(who) => x\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn x(req: Request, user: Str) -> Html {\n    let of = req.form[\"of\"] ?? \"\"\n    let to = \"{user}{of}\"\n    mail.send(to, \"Hello\", \"Your notes, {user}\")\n    return html(\"ok\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "a joined text is not the person",
+   "name": "a-mail-to-a-name-with-something-behind-a-mark",
+   "source": "module t\nneeds mail(\"smtp.example.org\"), http.serve(\"8080\")\nroute POST \"/x\" guard(who) => x\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn x(req: Request, user: Str) -> Html {\n    let of = req.form[\"of\"] ?? \"\"\n    let to = \"{user}:{of}\"\n    mail.send(to, \"Hello\", \"Your notes, {user}\")\n    return html(\"ok\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "a joined text is not the person",
+   "name": "a-mail-to-a-name-and-more-with-plus",
+   "source": "module t\nneeds mail(\"smtp.example.org\"), http.serve(\"8080\")\nroute POST \"/x\" guard(who) => x\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn x(req: Request, user: Str) -> Html {\n    let of = req.form[\"of\"] ?? \"\"\n    let to = user + of\n    mail.send(to, \"Hello\", \"Your notes, {user}\")\n    return html(\"ok\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "a joined text is not the person",
+   "name": "a-mail-to-a-name-with-something-of-the-database",
+   "source": "module t\nneeds db, mail(\"smtp.example.org\"), http.serve(\"8080\")\nroute POST \"/x\" guard(who) => x\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nstruct Name { last: Str }\nfn main() { db.exec(\"CREATE TABLE names (last TEXT)\") }\nfn x(req: Request, user: Str) -> Html {\n    let of = req.form[\"of\"] ?? \"\"\n    let to = user\n    for found in db.query[Name](\"SELECT last FROM names\") {\n        let last = found.last\n        to = \"{user}.{last}\"\n    }\n    mail.send(to, \"Hello\", \"Your notes, {user}\")\n    return html(\"ok\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "a joined text is not the person",
+   "name": "an-account-with-something-of-the-database",
+   "source": "module t\nneeds db, http.serve(\"8080\")\nroute POST \"/x\" guard(who) => x\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nstruct Name { last: Str }\nfn main() { db.exec(\"CREATE TABLE names (last TEXT)\") }\nfn x(req: Request, user: Str) -> Html {\n    let of = req.form[\"of\"] ?? \"\"\n    let to = user\n    for found in db.query[Name](\"SELECT last FROM names\") {\n        let last = found.last\n        to = \"{user}.{last}\"\n    }\n    account.remove(to)\n    return html(\"ok\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "with-a-mark-that-no-name-has",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}:{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"jam\"}]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "with-a-mark-in-what-the-visitor-writes",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}:{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=1%3A2 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"jam\"}]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "an-address-at-a-server",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}@example.org\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    },
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "by-its-hash",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = hash(\"{user}:{of}\")\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "as-a-hash-in-a-text",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let own = hash(user)\n    let key = \"{own}-{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=1 HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "with-a-hash-on-each-side",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let word = hash(of)\n    let key = \"{word}:{user}:{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=x HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "on-a-page",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = str(html(\"<p>{user}</p><p>{of}</p>\"))\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=x HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "with-plus-at-the-end",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = user + \":\" + \"1\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: bob\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"jam\"}]"
+    },
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann-b\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "a-search-beside-the-name",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = user\n    let like = \"%{of}%\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key} AND text LIKE {like}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of=hol HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"whole\"}]"
+    },
+    {
+     "send": "GET /notes?of=tea HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "what-all-may-see",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/notes\" guard(who) shared => notes\nstruct Note { text: Str }\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {\n    db.exec(\"CREATE TABLE notes (key TEXT, text TEXT)\")\n    db.exec(\"INSERT INTO notes VALUES ('ann', 'whole'), ('ann-b-1', 'tea'), ('ann-1-2', 'milk'), ('ann---x', 'rum'), ('p-ann-bob-p-ann', 'gin'), ('bob:1', 'jam'), ('1-b-ann', 'ale')\")\n}\nfn notes(req: Request, user: Str) -> Json {\n    let of = req.query[\"of\"] ?? \"\"\n    let key = \"{user}{of}\"\n    return json(db.query[Note](\"SELECT text FROM notes WHERE key = {key}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /notes?of= HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"whole\"}]"
+    },
+    {
+     "send": "GET /notes?of=n HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: an\r\n\r\n",
+     "status": 200,
+     "body": "[{\"text\":\"whole\"}]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "a joined text is fine",
+   "name": "a-file-for-each-person-and-title",
+   "source": "module t\nneeds fs.read(\"notes/\"), http.serve(\"$PORT\")\nroute GET \"/f\" guard(who) => show\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn main() {}\nfn show(req: Request, user: Str) -> Html {\n    let f = match req.query[\"f\"] { some(t) => t, none => \"\" }\n    let t = fs.read(\"notes/{user}/{f}/a.txt\")\n    return html(\"{t}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "notes/ann-b-1.txt": "746561",
+    "notes/bob-1.txt": "6a616d",
+    "notes/ann/b/a.txt": "67696e"
+   },
+   "visits": [
+    {
+     "send": "GET /f?f=b HTTP/1.1\r\nHost: localhost:$PORT\r\nX-User: ann\r\n\r\n",
+     "status": 200,
+     "body": "gin"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  }
+ ]
+}

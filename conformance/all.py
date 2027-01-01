@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SUITES = ("types", "modules", "dependencies", "signing", "library", "flaws", "records", "secrets", "text", "outside", "contracts", "server", "files", "deploy")
+SUITES = ("types", "modules", "dependencies", "signing", "library", "flaws", "lines", "records", "secrets", "text", "library2", "time", "uploads", "outside", "contracts", "contracts2", "server", "files", "people", "people2", "joined", "deploy", "syntax", "jobs", "parallel", "data", "tools", "accounts", "forms", "connected", "live", "operations", "everyday", "noticed")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -34,6 +34,8 @@ def main():
             lines = done.stdout.strip().splitlines() or ["no output"]
             failed += done.returncode != 0
             print(f"{'FAIL' if done.returncode else 'ok':5}{name:14}{lines[-1]}", flush=True)
+            for line in lines:
+                if " repeated because this computer was late: " in line: print(f"{'':19}{line}", flush=True)
             if done.returncode: print("\n".join([l for l in lines if l.startswith("FAIL")] or [done.stderr[-2000:]]))
     print(f"\n{len(work) - failed} of {len(work)} suites passed in {time.monotonic() - start:.0f} s")
     return 1 if failed else 0

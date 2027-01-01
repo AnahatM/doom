@@ -47,6 +47,25 @@ fn a_broken_promise_is_found_with_small_values() {
     }
 }
 
+/// Contracts inside a function make it one that is tried, and structs keep their promises.
+#[test]
+fn contracts_in_loops_and_structs_are_tried_too() {
+    let b = Bench::new("promises-inside");
+    let src = "struct Range { from: Int, to: Int } keeps small(from) && from <= to
+fn small(n: Int) -> Bool { return n >= 0 && n < 50 }
+fn sum(l: List[Int]) -> Int { let t = 0 for x in l invariant t <= done * 100 { t = t + x % 100 } return t }
+fn ends(n: Int) requires n < 1000 { while n > 0 decreases n { n = n - 3 } }
+fn width(r: Range) -> Int { check r.to >= r.from return r.from - r.to }
+fn main() { }";
+    let r = tried(&b, src, &[]);
+    r.is(0, "");
+    assert!(r.stdout.contains("ok      contracts of 3 functions  ("), "{}", r.stdout);
+    let r = tried(&b, &src.replace("n = n - 3", "if n != 7 { n = n - 3 }"), &[]);
+    r.is(1, "");
+    assert!(r.stdout.contains("FAILED  shop.ends") && r.stdout.contains("DOOMED[R043]"), "{}", r.stdout);
+    assert!(r.stdout.contains("with n = "), "{}", r.stdout);
+}
+
 #[test]
 fn kept_promises_need_one_line() {
     let b = Bench::new("promises-kept");
@@ -98,6 +117,12 @@ fn each_module_of_the_package_is_tried_once() {
             format!("module {name}_test\nimport cart\nfn test_{name}() -> Bool {{ return true }}"),
         );
     }
+    let r = b.doom(&["test"]);
+    r.is(0, "");
+    assert!(r.stdout.contains("ok      contracts of 1 function  ("), "{}", r.stdout);
+    // The type can stand in a module that the imported one passes on.
+    b.write("goods.doom", b.read("shop.doom").replace("module shop", "module goods"));
+    b.write("shop.doom", "module shop\npub import goods");
     let r = b.doom(&["test"]);
     r.is(0, "");
     assert!(r.stdout.contains("ok      contracts of 1 function  ("), "{}", r.stdout);

@@ -16,6 +16,15 @@
       "include": "#login"
     },
     {
+      "include": "#job"
+    },
+    {
+      "include": "#migrate"
+    },
+    {
+      "include": "#tool"
+    },
+    {
       "include": "#code"
     }
   ],
@@ -23,6 +32,54 @@
     "comment": {
       "match": "//.*$",
       "name": "comment.line.double-slash.doom"
+    },
+    "long-string": {
+      "begin": "\"\"\"(?=\\s*$)",
+      "end": "^\\s*(\"\"\")",
+      "name": "string.quoted.triple.doom",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.doom"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.doom"
+        }
+      },
+      "patterns": [
+        {
+          "match": "\\\\[nt\"\\\\]",
+          "name": "constant.character.escape.doom"
+        },
+        {
+          "match": "\\\\.",
+          "name": "invalid.illegal.escape.doom"
+        },
+        {
+          "match": "\\{\\{|\\}\\}",
+          "name": "constant.character.escape.brace.doom"
+        },
+        {
+          "match": "(\\{)([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)(\\})",
+          "name": "meta.interpolation.doom",
+          "captures": {
+            "1": {
+              "name": "punctuation.section.interpolation.begin.doom"
+            },
+            "2": {
+              "name": "variable.other.interpolation.doom"
+            },
+            "3": {
+              "name": "punctuation.section.interpolation.end.doom"
+            }
+          }
+        },
+        {
+          "match": "[{}]",
+          "name": "invalid.illegal.brace.doom"
+        }
+      ]
     },
     "string": {
       "begin": "\"",
@@ -52,7 +109,7 @@
           "name": "constant.character.escape.brace.doom"
         },
         {
-          "match": "(\\{)([A-Za-z_][A-Za-z0-9_]*)(\\})",
+          "match": "(\\{)([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*)(\\})",
           "name": "meta.interpolation.doom",
           "captures": {
             "1": {
@@ -79,7 +136,7 @@
           "name": "keyword.other.needs.doom"
         }
       },
-      "end": "^(?=\\s*(?!db\\b|fs\\.|net\\b|exec\\b|secrets\\b|log\\b|http\\.|//|$)\\S)|(?=\\b(?:fn|pub|struct|import)\\b)",
+      "end": "^(?=\\s*(?!db\\b|fs\\.|net\\b|exec\\b|secrets\\b|log\\b|http\\.|//|$)\\S)|(?=\\b(?:fn|pub|struct|enum|const|import)\\b)",
       "name": "meta.needs.doom",
       "patterns": [
         {
@@ -89,7 +146,7 @@
           "include": "#string"
         },
         {
-          "match": "\\b(?:fs\\.read|fs\\.write|net\\.key|http\\.serve|db|exec|net|secrets|log)\\b(?!\\.)",
+          "match": "\\b(?:fs\\.read|fs\\.write|net\\.header|net\\.key|http\\.serve|db|exec|net|mail|secrets|log)\\b(?!\\.)",
           "name": "support.constant.capability.doom"
         },
         {
@@ -97,6 +154,14 @@
           "name": "invalid.illegal.capability.doom"
         }
       ]
+    },
+    "migrate": {
+      "match": "^\\s*(migrate)(?=\\s+\")",
+      "captures": {
+        "1": {
+          "name": "keyword.other.migrate.doom"
+        }
+      }
     },
     "route": {
       "begin": "^\\s*(route)\\s+(GET|POST|PUT|PATCH|DELETE)\\b",
@@ -129,8 +194,34 @@
           }
         },
         {
-          "match": "\\b(?:public|login|shared)\\b(?!\\s*$)",
+          "match": "\\b(?:public|login|shared|upload|fresh|aside|json|live)\\b(?!\\s*$)",
           "name": "storage.modifier.access.doom"
+        },
+        {
+          "match": "=>",
+          "name": "keyword.operator.arrow.doom"
+        },
+        {
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b",
+          "name": "entity.name.function.doom"
+        }
+      ]
+    },
+    "job": {
+      "begin": "^\\s*(every|daily)\\s+(?=\")",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.job.doom"
+        }
+      },
+      "end": "$",
+      "name": "meta.job.doom",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#string"
         },
         {
           "match": "=>",
@@ -159,6 +250,51 @@
           "include": "#string"
         },
         {
+          "match": "\\b(?:accounts|second_factor|required|mail|open)\\b(?=.*=>)",
+          "name": "storage.modifier.login.doom"
+        },
+        {
+          "match": "=>",
+          "name": "keyword.operator.arrow.doom"
+        },
+        {
+          "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b",
+          "name": "entity.name.function.doom"
+        }
+      ]
+    },
+    "tool": {
+      "begin": "^\\s*(tools(?=\\s+\")|tool(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s+(?:public|guard)\\b))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.tool.doom"
+        }
+      },
+      "end": "$",
+      "name": "meta.tool.doom",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "match": "\\b(guard)\\s*(\\()\\s*([A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)?)\\s*(\\))",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.access.doom"
+            },
+            "3": {
+              "name": "entity.name.function.doom"
+            }
+          }
+        },
+        {
+          "match": "\\b(?:public|shared|reads|aside)\\b(?!\\s*$)",
+          "name": "storage.modifier.access.doom"
+        },
+        {
           "match": "=>",
           "name": "keyword.operator.arrow.doom"
         },
@@ -172,6 +308,9 @@
       "patterns": [
         {
           "include": "#comment"
+        },
+        {
+          "include": "#long-string"
         },
         {
           "include": "#string"
@@ -211,17 +350,17 @@
       ]
     },
     "contract": {
-      "begin": "(?<![.\\w])(requires|ensures)(?=\\s+(?:[\"A-Za-z0-9_(\\[]|!(?!=)))",
+      "begin": "(?<![.\\w])(requires|ensures|invariant|decreases|keeps)(?=\\s+(?:[\"A-Za-z0-9_(\\[-]|!(?!=)))",
       "beginCaptures": {
         "1": {
           "name": "keyword.other.contract.doom"
         }
       },
-      "end": "(?=[{}]|(?<![.\\w])(?:requires|ensures|fn|pub|struct)\\s+(?:[\"A-Za-z0-9_(\\[]|!(?!=)))",
+      "end": "(?=[{}]|(?<![.\\w])(?:requires|ensures|invariant|decreases|keeps|route|login|fn|pub|struct)\\s+(?:[\"A-Za-z0-9_(\\[-]|!(?!=)))",
       "name": "meta.contract.doom",
       "patterns": [
         {
-          "match": "(?<![.\\w])result\\b(?!\\s*\\()",
+          "match": "(?<![.\\w])(?:result|done)\\b(?!\\s*\\()",
           "name": "variable.language.result.doom"
         },
         {
@@ -265,6 +404,28 @@
           }
         },
         {
+          "match": "\\b(enum)\\s+([A-Z][A-Za-z0-9_]*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.enum.doom"
+            },
+            "2": {
+              "name": "entity.name.type.enum.doom"
+            }
+          }
+        },
+        {
+          "match": "\\b(const)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*=)",
+          "captures": {
+            "1": {
+              "name": "storage.type.const.doom"
+            },
+            "2": {
+              "name": "variable.other.constant.doom"
+            }
+          }
+        },
+        {
           "match": "\\b(let)\\s+([A-Za-z_][A-Za-z0-9_]*)",
           "captures": {
             "1": {
@@ -294,7 +455,7 @@
           }
         },
         {
-          "match": "(?<![.\\w])(fs)(\\.)(read|write)(?=\\s*[\\[(])",
+          "match": "(?<![.\\w])(fs)(\\.)(read|write|exists|list|lines|append)(?=\\s*[\\[(])",
           "captures": {
             "1": {
               "name": "support.class.fs.doom"
@@ -392,7 +553,7 @@
           }
         },
         {
-          "match": "(?<![.\\w])(time)(\\.)(now|monotonic)(?=\\s*[\\[(])",
+          "match": "(?<![.\\w])(time)(\\.)(now|monotonic|text|day|parse|parts|of|format|add_months)(?=\\s*[\\[(])",
           "captures": {
             "1": {
               "name": "support.class.time.doom"
@@ -448,6 +609,34 @@
           }
         },
         {
+          "match": "(?<![.\\w])(upload)(\\.)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*[\\[(])",
+          "captures": {
+            "1": {
+              "name": "support.class.upload.doom"
+            },
+            "2": {
+              "name": "punctuation.accessor.doom"
+            },
+            "3": {
+              "name": "support.function.upload.doom"
+            }
+          }
+        },
+        {
+          "match": "(?<![.\\w])(mail|account|personal)(\\.)([A-Za-z_][A-Za-z0-9_]*)(?=\\s*[\\[(])",
+          "captures": {
+            "1": {
+              "name": "support.class.$1.doom"
+            },
+            "2": {
+              "name": "punctuation.accessor.doom"
+            },
+            "3": {
+              "name": "support.function.$1.doom"
+            }
+          }
+        },
+        {
           "match": "(?<![.\\w])(?:input|secret|print|respond|html|json|expect|hash|hmac|len|str|int|push|map|put|keys|exec|log|redirect|not_found|page|file|range)(?=\\s*\\()",
           "name": "support.function.doom"
         }
@@ -458,6 +647,22 @@
         {
           "match": "(?<!\\.)\\b(?:if|else|while|for|in|match|return|with)\\b",
           "name": "keyword.control.doom"
+        },
+        {
+          "match": "(?<![.\\w])(?:break|continue)\\b(?=\\s*(?:[;}]|//|$))",
+          "name": "keyword.control.loop.doom"
+        },
+        {
+          "match": "(?<![.\\w])(?:all|any)(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s+in\\b)",
+          "name": "keyword.operator.each.doom"
+        },
+        {
+          "match": "^\\s*(check)(?=\\s+(?:[\"A-Za-z0-9_(\\[]|!(?!=)))",
+          "captures": {
+            "1": {
+              "name": "keyword.other.contract.doom"
+            }
+          }
         },
         {
           "match": "(?<!\\.)\\b(?:let|fn|struct)\\b",
@@ -488,7 +693,7 @@
           "name": "support.type.primitive.doom"
         },
         {
-          "match": "\\b(?:Request|Response|Answer)\\b",
+          "match": "\\b(?:Request|Response|Answer|Upload|Time)\\b",
           "name": "support.class.web.doom"
         },
         {
@@ -530,7 +735,7 @@
           "name": "keyword.operator.comparison.doom"
         },
         {
-          "match": "&&|\\|\\||!",
+          "match": "&&|\\|\\||\\?\\?|!",
           "name": "keyword.operator.logical.doom"
         },
         {

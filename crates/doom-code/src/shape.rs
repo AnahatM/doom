@@ -1,10 +1,11 @@
 //! The type of a value as `json` and `json.parse` pass it to the runtime (SPEC.md section 8).
 //!
 //! It is a list of texts. The first is a type; the others are the structs it mentions, by position,
-//! as `name:type,name:type`. A type is `Int`, `Bool`, `Str`, `Id`, `List[T]`, `Map[T]`, `Option[T]` or the
+//! as `name:type,name:type`. A type is `Int`, `Bool`, `Str`, `Id`, `Json`, `List[T]`, `Map[T]`, `Option[T]` or the
 //! position of a struct.
 
 use crate::limits;
+use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Type {
@@ -12,6 +13,8 @@ pub enum Type {
     Bool,
     Str,
     Id,
+    /// JSON that is written already. It can only be a part of what is written, never of what is read.
+    Json,
     List(Box<Type>),
     Map(Box<Type>),
     Option(Box<Type>),
@@ -48,7 +51,48 @@ impl Shape {
     }
 }
 
+impl Shape {
+    /// Whether JSON that is written already stands somewhere in it.
+    pub fn holds_json(&self) -> bool {
+        let fields = self.structs.iter().flatten().map(|(_, ty)| ty);
+        fields.chain([&self.root]).any(|ty| *ty.innermost() == Type::Json)
+    }
+
+    /// The list of texts from which it was read. A shape has one form only.
+    pub fn texts(&self) -> Vec<String> {
+        let one = |fields: &Vec<(String, Type)>| {
+            fields.iter().map(|(name, ty)| format!("{name}:{ty}")).collect::<Vec<_>>().join(",")
+        };
+        std::iter::once(self.root.to_string()).chain(self.structs.iter().map(one)).collect()
+    }
+}
+
+impl fmt::Display for Type {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Type::Int => f.write_str("Int"),
+            Type::Bool => f.write_str("Bool"),
+            Type::Str => f.write_str("Str"),
+            Type::Id => f.write_str("Id"),
+            Type::Json => f.write_str("Json"),
+            Type::List(of) => write!(f, "List[{of}]"),
+            Type::Map(of) => write!(f, "Map[{of}]"),
+            Type::Option(of) => write!(f, "Option[{of}]"),
+            Type::Struct(at) => write!(f, "{}", at + 1),
+        }
+    }
+}
+
 impl Type {
+    /// What it holds in lists, maps and options, or itself.
+    pub fn innermost(&self) -> &Type {
+        let mut ty = self;
+        while let Type::List(inner) | Type::Map(inner) | Type::Option(inner) = ty {
+            ty = inner;
+        }
+        ty
+    }
+
     fn parse(text: &str, structs: usize) -> Option<Type> {
         let mut rest = text;
         let mut around: Vec<fn(Box<Type>) -> Type> = Vec::new();
@@ -74,6 +118,7 @@ impl Type {
             "Bool" => Type::Bool,
             "Str" => Type::Str,
             "Id" => Type::Id,
+            "Json" => Type::Json,
             n => {
                 let at =
                     n.parse::<usize>().ok().filter(|at| (1..=structs).contains(at) && at.to_string() == n)?;
@@ -95,6 +140,7 @@ mod tests {
         assert_eq!(s.root, Type::List(Box::new(Type::Struct(0))));
         assert_eq!(s.structs[0][1], ("next".into(), Type::Option(Box::new(Type::Struct(0)))));
         assert!(s.structs[1].is_empty());
+        assert_eq!(s.texts(), ["List[1]", "id:Int,next:Option[1]", ""]);
         for bad in [
             &[][..],
             &[""],

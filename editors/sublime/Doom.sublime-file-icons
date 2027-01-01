@@ -1,0 +1,12 @@
+{
+	"icons": {
+		"doom": "file_type_doom_source",
+		"doomed": "file_type_doom_sealed",
+		"deployed": "file_type_doom_sealed",
+		"doompack": "file_type_doom_sealed",
+		"Doomfile": "file_type_doom_project",
+		"Deployfile": "file_type_doom_project",
+		"doomkey": "file_type_doom_key",
+		"doomkey.pub": "file_type_doom_key"
+	}
+}

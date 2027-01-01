@@ -24,11 +24,11 @@ def trail(*steps):
 def home(site, repo, version, about):
     return script({"@context": "https://schema.org", "@graph": [
         {"@type": "WebSite", "@id": site + "#site", "url": site, "name": "Doom", "description": about, "inLanguage": "en", "author": AUTHOR},
-        {"@type": "SoftwareSourceCode", "name": "Doom", "description": about, "url": site, "codeRepository": repo, "version": version, "image": site + "assets/social-preview.png",
+        {"@type": "SoftwareSourceCode", "name": "Doom", "description": about, "url": site, "codeRepository": repo, "version": version, "image": site + "assets/social-preview.jpg",
          "programmingLanguage": "Rust", "license": "https://www.apache.org/licenses/LICENSE-2.0", "author": AUTHOR, "about": {"@type": "ComputerLanguage", "name": "Doom", "url": site}}]})
 
 def article(site, address, title, about, day, steps, questions=()):
-    made = {"@type": "TechArticle", "headline": title, "description": about, "url": address, "mainEntityOfPage": address, "image": site + "assets/social-preview.png", "inLanguage": "en",
+    made = {"@type": "TechArticle", "headline": title, "description": about, "url": address, "mainEntityOfPage": address, "image": site + "assets/social-preview.jpg", "inLanguage": "en",
             "author": AUTHOR, "isPartOf": {"@type": "WebSite", "@id": site + "#site", "name": "Doom", "url": site}}
     if day: made["dateModified"] = day
     graph = [made, trail(*steps)]

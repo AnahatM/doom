@@ -1,0 +1,77 @@
+/// Tasks. Each client sees only its own.
+module main
+import clients
+import tasks
+needs db, http.serve("8080")
+
+route GET "/tasks" guard(client) => list
+route POST "/tasks" guard(client) json => add
+route DELETE "/tasks/{id}" guard(client) => remove
+
+// The same for AI agents, over the Model Context Protocol. They need a token too.
+tools "/mcp"
+
+/// Shows all tasks.
+tool tasks guard(client) reads => shown
+/// Writes down a new task.
+tool add_task guard(client) => added
+
+pub struct NewTask {
+    /// What there is to do, in 1 to 200 characters.
+    title: Str
+}
+struct Problem { error: Str }
+
+const LONGEST = 200
+
+// How the tables came to be what they are. Each of these runs once for a database, before `main`. One that ran
+// is never changed: write the next one below.
+migrate "001 clients" { db.exec("CREATE TABLE clients (mark TEXT PRIMARY KEY, name TEXT NOT NULL)") }
+
+migrate "002 tasks" {
+    db.exec("CREATE TABLE tasks (id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL)")
+    db.exec("CREATE INDEX tasks_of_owner ON tasks (owner)")
+}
+
+fn main() {
+    let name = input("client")
+    if name != "" {
+        let token = clients.add(name)
+        print("token of {name}: {token}")
+    }
+}
+
+// Who calls, or none. Doom answers a request without a client itself, before any other function runs.
+pub fn client(req: Request) -> Option[Str] {
+    let header = req.headers["authorization"] else { return none }
+    return clients.find(header)
+}
+
+/// All tasks of the client.
+pub fn list(req: Request, user: Str) -> Json { return json(tasks.all(user)) }
+
+/// Adds a task. Doom has checked the JSON already: what does not fit NewTask never gets here.
+pub fn add(req: Request, user: Str, task: NewTask) -> Answer { return added(user, task.title) }
+
+/// Removes a task.
+pub fn remove(req: Request, user: Str) -> Answer {
+    let missing = json.answer(404, Problem { error: "there is no such task" })
+    let id = id.parse(req.path["id"] ?? "") else { return missing }
+    let task = tasks.remove(user, id) else { return missing }
+    return json.answer(200, task)
+}
+
+// The functions of the tools. Their parameters are the arguments that an agent gives.
+pub fn shown(user: Str) -> Json { return json(tasks.all(user)) }
+
+pub fn added(
+    user: Str,
+    /// What there is to do, in 1 to 200 characters.
+    title: Str
+) -> Answer {
+    let title = text.trim(title)
+    if title == "" || len(title) > LONGEST {
+        return json.answer(422, Problem { error: "the title has 1 to {LONGEST} characters" })
+    }
+    return json.answer(201, tasks.add(user, title))
+}

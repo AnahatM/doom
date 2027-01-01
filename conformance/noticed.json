@@ -1,0 +1,541 @@
+{
+ "about": "What the machine does that no other case asks for, found with conformance/weaken.py: each of these fails if one check is missing.",
+ "cases": [
+  {
+   "group": "on record",
+   "name": "a-missing-second-factor",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nlogin \"/login\" accounts second_factor required => frame\nroute GET \"/\" login => home\nfn main() {\n    account.create(\"ann@example.com\", input(\"ann_password\"))\n    account.create(\"bob@example.com\", input(\"bob_password\"))\n    db.exec(\"CREATE TABLE IF NOT EXISTS notes (owner TEXT, text TEXT)\")\n}\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann",
+    "bob_password": "the long password of bob"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /login/factor"
+     ]
+    },
+    {
+     "send": "GET /login/factor HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200
+    },
+    {
+     "send": "POST /login/factor HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\ndo=begin",
+     "status": 200,
+     "find": {
+      "KEY": "Key: <code>([A-Z2-7]{32})</code>"
+     }
+    },
+    {
+     "send": "POST /login/factor HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\ndo=confirm&passcode=$CODE",
+     "status": 200,
+     "find": {
+      "R0": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){0}<li><code>([A-Z2-7-]{19})",
+      "R1": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){1}<li><code>([A-Z2-7-]{19})",
+      "R2": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){2}<li><code>([A-Z2-7-]{19})",
+      "R3": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){3}<li><code>([A-Z2-7-]{19})",
+      "R4": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){4}<li><code>([A-Z2-7-]{19})",
+      "R5": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){5}<li><code>([A-Z2-7-]{19})",
+      "R6": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){6}<li><code>([A-Z2-7-]{19})",
+      "R7": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){7}<li><code>([A-Z2-7-]{19})",
+      "R8": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){8}<li><code>([A-Z2-7-]{19})",
+      "R9": "(?:<li><code>[A-Z2-7-]{19}</code></li>\n){9}<li><code>([A-Z2-7-]{19})"
+     },
+     "keep": {
+      "ANN": "__Host-doom"
+     },
+     "codes": {
+      "CODE": [
+       "KEY",
+       0
+      ]
+     }
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann@example.com"
+    },
+    {
+     "send": "POST /login/factor HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\ndo=off",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann&passcode=$R0",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann@example.com"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "http.refused",
+      "reason": "no second factor yet",
+      "status": 303
+     }
+    ]
+   }
+  },
+  {
+   "group": "on record",
+   "name": "an-account-that-ends",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nlogin \"/login\" accounts => frame\nroute GET \"/\" login => home\nroute POST \"/delete\" login fresh \"10s\" => delete\nfn main() {\n    account.create(\"ann@example.com\", input(\"ann_password\"))\n    account.create(\"bob@example.com\", input(\"bob_password\"))\n    db.exec(\"CREATE TABLE IF NOT EXISTS notes (owner TEXT, text TEXT)\")\n}\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn delete(req: Request, user: Str) -> Answer {\n    account.remove(user)\n    return redirect(\"/\")\n}\n",
+   "inputs": {
+    "ann_password": "the long password of ann",
+    "bob_password": "the long password of bob"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ELSE": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /delete HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /login?next=%2F"
+     ]
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ELSE\r\n\r\n",
+     "status": 303
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=bob%40example.com&password=the+long+password+of+bob",
+     "status": 303,
+     "keep": {
+      "BOB": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$BOB\r\n\r\n",
+     "status": 200,
+     "body": "hello bob@example.com"
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "account.remove",
+      "found": true
+     }
+    ]
+   }
+  },
+  {
+   "group": "on record",
+   "name": "an-invitation-is-sent",
+   "source": "module t\nneeds db, http.serve(\"$PORT\"), mail(\"127.0.0.1:$MAIL\")\nlogin \"/login\" accounts mail \"https://notes.example.com\" => frame\nroute GET \"/\" login => home\nroute POST \"/invite\" login => invite\nfn main() {\n    account.create(\"ann@example.com\", input(\"ann_password\"))\n    account.create(\"bob@example.com\", input(\"bob_password\"))\n    db.exec(\"CREATE TABLE IF NOT EXISTS notes (owner TEXT, text TEXT)\")\n}\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\nfn invite(req: Request, user: Str) -> Html {\n    let sent = account.invite(req.form[\"who\"] ?? \"\")\n    return html(\"asked\")\n}\n",
+   "inputs": {
+    "ann_password": "the long password of ann",
+    "bob_password": "the long password of bob"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /invite HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nwho=eve%40example.com",
+     "status": 200,
+     "same": "I"
+    },
+    {
+     "read": 1,
+     "find": {
+      "LINK": "https://notes\\.example\\.com/login/new\\?token=([0-9a-f]{64})\\n"
+     }
+    },
+    {
+     "pages": {
+      "PAGE": "LINK"
+     },
+     "send": "POST /login/new HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom-link=$LINK\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nnew_password=another+long+password&again_password=another+long+password&link_token=$PAGE",
+     "status": 303
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=eve%40example.com&password=another+long+password",
+     "status": 303,
+     "keep": {
+      "EVE": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$EVE\r\n\r\n",
+     "status": 200,
+     "body": "hello eve@example.com"
+    },
+    {
+     "read": 1,
+     "find": {}
+    }
+   ],
+   "mail": "tls",
+   "expect": {
+    "stdout": "",
+    "never": [
+     "$LINK"
+    ],
+    "mail": {
+     "mails": [
+      {
+       "to": "eve@example.com",
+       "like": "You are invited"
+      }
+     ]
+    },
+    "audit": [
+     {
+      "event": "account.invite"
+     }
+    ]
+   }
+  },
+  {
+   "group": "kept",
+   "name": "the-session-after-a-new-password",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nlogin \"/login\" accounts => frame\nroute GET \"/\" login => home\nfn main() {\n    account.create(\"ann@example.com\", input(\"ann_password\"))\n    account.create(\"bob@example.com\", input(\"bob_password\"))\n    db.exec(\"CREATE TABLE IF NOT EXISTS notes (owner TEXT, text TEXT)\")\n}\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann",
+    "bob_password": "the long password of bob"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit",
+    "--sessions",
+    "kept"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ELSE": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /login/password HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom=$ANN\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\npassword=the+long+password+of+ann&new_password=another+long+password&again_password=another+long+password",
+     "status": 303,
+     "keep": {
+      "NEWS": "__Host-doom"
+     },
+     "headers": [
+      "Location: /login/account"
+     ]
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$NEWS\r\n\r\n",
+     "status": 200,
+     "body": "hello ann@example.com"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ELSE\r\n\r\n",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kept",
+   "name": "a-name-in-capitals-is-the-name",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => account, sign_in\nroute GET \"/mine\" login => mine\nfn main() { db.exec(\"create table accounts (name text primary key, hash text)\")\n let a = password.hash(input(\"ann\"))\n let b = password.hash(input(\"bob\"))\n db.exec(\"insert into accounts values ('Ann', {a}), ('bob', {b})\") }\nstruct Account { hash: Str }\nfn account(name: Str) -> Option[Str] {\n    for a in db.query[Account](\"select hash from accounts where name = {name}\") { return some(a.hash) }\n    return none\n}\nfn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }\nfn mine(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n\n",
+   "inputs": {
+    "ann": "correct horse battery",
+    "bob": "staple of the battery"
+   },
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=Ann&password=correct+horse+battery",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /mine HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello Ann"
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 39\r\n\r\nname=ann&password=correct+horse+battery",
+     "status": 403
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-folder-for-mail-that-the-program-can-read",
+   "inputs": {},
+   "secrets": {},
+   "files": {
+    "t.doom": "module t\nneeds db, http.serve(\"8080\"), mail(\"smtp.example.com\"), fs.read(\"data/\")\nlogin \"/login\" accounts mail \"https://notes.example.com\" open => frame\nroute GET \"/\" login => home\nfn main() { print(fs.read(\"data/notes.txt\")) }\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom",
+      "-o",
+      "t.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--root",
+      ".",
+      "--mail-folder",
+      "data/mails"
+     ],
+     "exit": 3,
+     "code": "R020",
+     "absent": [
+      "data/mails"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "on record",
+   "name": "a-slow-job",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nevery \"10s\" => work\nfn main() {}\nfn home(req: Request) -> Html { return html(\"hi\") }\nfn work() { while true { } }\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--log-format",
+    "json",
+    "--audit",
+    "--slow",
+    "1"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "lines": [
+     {
+      "kind": "slow",
+      "level": "warn",
+      "job": "every 10s",
+      "fuel": 2000000
+     }
+    ]
+   }
+  },
+  {
+   "group": "kept",
+   "name": "no-old-session-after-a-link",
+   "source": "module t\nneeds db, http.serve(\"$PORT\"), mail(\"127.0.0.1:$MAIL\")\nlogin \"/login\" accounts second_factor mail \"https://notes.example.com\" => frame\nroute GET \"/\" login => home\nfn main() {\n    account.create(\"ann@example.com\", input(\"ann_password\"))\n    account.create(\"bob@example.com\", input(\"bob_password\"))\n    db.exec(\"CREATE TABLE IF NOT EXISTS notes (owner TEXT, text TEXT)\")\n}\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann",
+    "bob_password": "the long password of bob"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit",
+    "--sessions",
+    "kept"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "POST /login/mail HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com",
+     "status": 200
+    },
+    {
+     "read": 1,
+     "find": {
+      "LINK": "https://notes\\.example\\.com/login/new\\?token=([0-9a-f]{64})\\n"
+     }
+    },
+    {
+     "pages": {
+      "PAGE": "LINK"
+     },
+     "send": "POST /login/new HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nCookie: __Host-doom-link=$LINK\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nnew_password=another+long+password&again_password=another+long+password&link_token=$PAGE",
+     "status": 303,
+     "headers": [
+      "Location: /login",
+      "Set-Cookie: __Host-doom-link=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0"
+     ]
+    },
+    {
+     "restart": {}
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 303,
+     "headers": [
+      "Location: /login?next=%2F"
+     ]
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 403
+    },
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=another+long+password",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "body": "hello ann@example.com"
+    }
+   ],
+   "mail": "tls",
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kept",
+   "name": "no-code-is-asked-for-without-a-second-factor",
+   "source": "module t\nneeds db, http.serve(\"$PORT\")\nlogin \"/login\" accounts => frame\nroute GET \"/\" login => home\nfn main() {\n    account.create(\"ann@example.com\", input(\"ann_password\"))\n    account.create(\"bob@example.com\", input(\"bob_password\"))\n    db.exec(\"CREATE TABLE IF NOT EXISTS notes (owner TEXT, text TEXT)\")\n}\nfn frame(title: Str, form: Html) -> Html { return html(\"<h1>{title}</h1>{form}\") }\nfn home(req: Request, user: Str) -> Html { return html(\"hello {user}\") }\n",
+   "inputs": {
+    "ann_password": "the long password of ann",
+    "bob_password": "the long password of bob"
+   },
+   "secrets": {},
+   "args": [
+    "--db",
+    "t.db",
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "POST /login HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: $LENGTH\r\n\r\nname=ann%40example.com&password=the+long+password+of+ann",
+     "status": 303,
+     "keep": {
+      "ANN": "__Host-doom"
+     }
+    },
+    {
+     "send": "GET /login/password HTTP/1.1\r\nHost: localhost:$PORT\r\nCookie: __Host-doom=$ANN\r\n\r\n",
+     "status": 200,
+     "like": "name=\"new_password\"",
+     "lacks": [
+      "one-time-code",
+      "recovery code"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  }
+ ]
+}

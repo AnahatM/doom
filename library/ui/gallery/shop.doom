@@ -1,0 +1,201 @@
+// Pages as a program would have them: a board, a table with pages and orders, and a form.
+module shop
+import ui
+
+const NOW = 1798639500000
+const DAY = 86400000
+const PER_PAGE = 12
+
+pub struct Order { number: Int, name: Str, tea: Str, grams: Int, cents: Int, state: Int, at: Int }
+
+// Forty-eight orders that look as if people had made them.
+fn invented() -> List[Order] {
+    let names = ["Ann Lee", "Bob Okafor", "Chiara Rossi", "Dmitri Volkov", "Esra Yılmaz", "Freya Lindqvist", "Goro Tanaka", "Hana Novák"]
+    let teas = ["Sencha", "Assam", "Oolong", "Rooibos", "Darjeeling"]
+    return [
+        Order {
+            number: 2048 - i,
+            name: names[i * 5 % 8],
+            tea: teas[i * 3 % 5],
+            grams: 50 + i * 70 % 400,
+            cents: (50 + i * 70 % 400) * (9 + i * 3 % 5 * 4),
+            state: if i < 5 { 0 } else { 1 + i % 7 / 6 },
+            at: NOW - i * i * 1300000 - 240000
+        } for i in list.range(0, 48)
+    ]
+}
+
+fn state(order: Order) -> Html {
+    if order.state == 0 { return ui.badge(ui.Tone.Warn, "to pack") }
+    return if order.state == 1 { ui.badge(ui.Tone.Good, "sent") } else { ui.badge(ui.Tone.Bad, "returned") }
+}
+
+fn line(order: Order) -> Html {
+    return ui.row([
+        ui.link(text.url("/orders/{order.number}"), "#{order.number}"),
+        ui.say(order.name),
+        ui.say(order.tea),
+        ui.say(ui.count(order.grams)),
+        ui.say(ui.money(order.cents, "€")),
+        state(order),
+        ui.ago(order.at, NOW)
+    ])
+}
+
+fn columns() -> List[ui.Column] {
+    return [
+        ui.col("Order"),
+        ui.col("Customer") with { sort: "name" },
+        ui.col("Tea") with { phone: false },
+        ui.num("Grams") with { phone: false },
+        ui.num("Total") with { sort: "total" },
+        ui.col("State"),
+        ui.col("Ordered") with { phone: false }
+    ]
+}
+
+pub fn board(site: ui.Site, chooser: Html) -> Html {
+    let orders = invented()
+    let site = site with {
+        lead: "Wednesday, 30 December. Five parcels go out today.",
+        actions: [ui.go(ui.Look.Main, "forms", "New order")]
+    }
+    return ui.view(site, "Shop", [
+        chooser,
+        ui.grid(4, [
+            ui.stat("Sold this month", "€4,820.50", "12% more than in November"),
+            ui.stat("To pack", "5", "The oldest waits for 6 hours"),
+            ui.stat("Tea in stock", "38.2 kg", "Sencha runs out on Friday"),
+            ui.stat("Returned", "2", "of 180 orders")
+        ]),
+        ui.notice(ui.Tone.Warn, "Sencha runs low", [ui.p("500 grams are left. The next delivery comes on 4 January.")]),
+        ui.split([ui.table(ui.head(columns()) with { title: "To pack" }, [line(order) for order in list.slice(orders, 0, 5)])], [
+            ui.card("Stock", [
+                ui.progress("Sencha", 5, 80),
+                ui.progress("Assam", 62, 80),
+                ui.progress("Oolong", 41, 80),
+                ui.progress("Rooibos", 74, 80)
+            ])
+        ]),
+        ui.charts(2, [
+            ui.columns("Sold each month", ui.Measure.Money("€"), months()),
+            ui.donut("What people drink", ui.Measure.Of("g"), teas())
+        ])
+    ])
+}
+
+pub fn months() -> List[ui.Point] {
+    let sold = [310000, 284500, 341250, 298000, 305500, 261000, 240250, 255000, 352000, 401500, 430500, 482050]
+    let names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    return [ui.point(names[i], sold[i]) for i in list.range(0, 12)]
+}
+
+pub fn teas() -> List[ui.Point] {
+    return [
+        ui.point("Sencha", 14200),
+        ui.point("Assam", 11800),
+        ui.point("Oolong", 7600),
+        ui.point("Rooibos", 6100),
+        ui.point("Darjeeling", 3900)
+    ]
+}
+
+fn sorted(orders: List[Order], by: Str) -> List[Order] {
+    let key = text.replace(by, "-", "")
+    if key != "total" && key != "name" { return orders }
+    // A text of the value and the position, because only numbers and texts can be sorted.
+    let keys = [key_of(orders[i], i, key) for i in list.range(0, len(orders))]
+    let places = [int(text.slice(one, len(one) - 2, len(one))) for one in list.sort(keys)]
+    return [orders[i] for i in if text.starts_with(by, "-") { list.reverse(places) } else { places }]
+}
+
+fn key_of(order: Order, i: Int, key: Str) -> Str {
+    let place = i + 10
+    let value = if key == "name" { order.name } else { str(order.cents + 1000000) }
+    let place = str(place - 10)
+    return if len(place) == 1 { "{value} 0{place}" } else { "{value} {place}" }
+}
+
+pub fn orders(site: ui.Site, chooser: Html, query: Map[Str]) -> Html {
+    let filter = ui.filled(ui.search(site.here, "Filter", [
+        ui.field("q", "Customer") with { kind: ui.Kind.Search, example: "Ann" },
+        ui.choice("tea", "Tea", [ui.option(tea.label, tea.label) for tea in teas()])
+    ]), query) with { back: site.here, typing: true }
+    let name = text.lower(ui.value(filter, "q"))
+    let tea = ui.value(filter, "tea")
+    let sort = query["sort"] ?? ""
+    let all = [
+        order for order in sorted(invented(), sort) if text.contains(text.lower(order.name), name) && (tea == "" || order.tea == tea)
+    ]
+    let count = (len(all) + PER_PAGE - 1) / PER_PAGE
+    let asked = text.decimal(query["page"] ?? "1", 0) ?? 1
+    let at = if asked < 1 || asked > count { 1 } else { asked }
+    let last = if at * PER_PAGE > len(all) { len(all) } else { at * PER_PAGE }
+    let rows = [line(order) for order in list.slice(all, (at - 1) * PER_PAGE, last)]
+    let sum = list_sum([order.cents for order in all])
+    let foot = ui.row([ui.say("Total"), ui.say(""), ui.say(""), ui.say(""), ui.say(ui.money(sum, "€")), ui.say(""), ui.say("")])
+    let number = len(all)
+    return ui.view(site with { lead: "{number} orders." }, "Orders", [
+        chooser,
+        ui.show(filter),
+        ui.table(ui.head(columns()) with {
+            by: "{site.here}?sort=",
+            sorted: sort,
+            empty: "No order fits. Try a shorter name.",
+            foot: if number > 0 { [foot] } else { [] }
+        }, rows),
+        ui.pages("{site.here}?page=", at, count)
+    ])
+}
+
+fn list_sum(numbers: List[Int]) -> Int {
+    let sum = 0
+    for n in numbers { sum = sum + n }
+    return sum
+}
+
+pub fn order_form(look: Str) -> ui.Form {
+    return ui.form(text.url("/{look}/forms"), "Place the order", [
+        ui.field("name", "Name") with { fill: "name", half: true },
+        ui.field("email", "Email") with { kind: ui.Kind.Email, fill: "email", half: true, hint: "For the receipt." },
+        ui.choice("tea", "Tea", [
+            ui.option("sencha", "Sencha"),
+            ui.option("assam", "Assam"),
+            ui.option("oolong", "Oolong"),
+            ui.option("rooibos", "Rooibos")
+        ]) with { half: true },
+        ui.number("grams", "Grams", 50, 2000) with { half: true, value: "100", hint: "From 50 to 2000." },
+        ui.choice("cut", "How should it be cut?", [
+            ui.option("whole", "Whole leaves"),
+            ui.option("broken", "Broken"),
+            ui.option("fine", "Fine, for bags")
+        ]) with { kind: ui.Kind.Radios, value: "whole" },
+        ui.field("day", "Deliver on") with { kind: ui.Kind.Date, required: false, half: true },
+        ui.field("most", "Pay at most") with {
+            kind: ui.Kind.Money,
+            required: false,
+            half: true,
+            least: 100,
+            most: 50000,
+            example: "25.00",
+            hint: "In euros."
+        },
+        ui.area("note", "Anything else?") with { required: false, most: 500 },
+        ui.check("gift", "Wrap it as a gift")
+    ]) with { back: "shop" }
+}
+
+pub fn order_page(site: ui.Site, chooser: Html, form: ui.Form) -> Html {
+    let site = site with { path: [ui.to(site.home, "Shop")] }
+    return ui.view(site, "New order", [
+        chooser,
+        ui.split([ui.card("", [ui.show(form)])], [
+            ui.steps(["Order", "Payment", "Done"], 0),
+            ui.card("Good to know", [
+                ui.p("Orders before noon leave on the same day."),
+                ui.more("What does sending cost?", [ui.p("€4.90 in the country. Nothing from €50.00 on.")]),
+                ui.more("Can I send it back?", [ui.p("Within 30 days, if the tin is still closed.")])
+            ])
+        ])
+    ])
+}

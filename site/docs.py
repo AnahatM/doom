@@ -53,7 +53,7 @@ def recipes():
     """[id, title, program, what it shows] of the cookbook."""
     text = read("docs/cookbook.md")
     shows = {id: what for id, what in re.findall(r"^\| \[.+?\]\(#([\w-]+)\) \| (.+?) \|$", text, re.M)}
-    found = [(slug(title), title, program, shows.get(slug(title), "")) for title, program in re.findall(r"^## (.+?)\n(?:(?!^## ).)*?^```\n(.*?)^```", text, re.M | re.S)]
+    found = [(slug(title), title, program, shows.get(slug(title), "")) for title, program in re.findall(r"^## ([^\n]+)\n(?:(?!^## ).)*?^(?:```|~~~doom)\n(.*?)^(?:```|~~~)", text, re.M | re.S)]
     if gone := set(RECIPES) - {r[0] for r in found}: sys.exit(f"RECIPES in site/pages.py names {', '.join(sorted(gone))}, and the cookbook has no such recipe")
     return found
 

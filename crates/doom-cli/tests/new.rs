@@ -28,6 +28,38 @@ fn a_new_package_is_ready() {
     at(&["check"]).is(1, "error[B010]");
 }
 
+/// Each kind is a program that somebody would keep: right, tidy, tested, and with what an agent has to know.
+#[test]
+fn every_kind_is_ready() {
+    let b = Bench::new("new-kinds");
+    for (kind, attack) in [
+        ("--web", "test_a_script_is_only_text"),
+        ("--login", "test_nobody_removes_the_notes_of_others"),
+        ("--api", "test_nobody_removes_the_tasks_of_others"),
+        ("--tool", "r021_no_way_out_of_the_folder"),
+    ] {
+        let name = format!("my{kind}");
+        b.doom(&["new", &name, kind]).is(0, "");
+        let at = |args: &[&str]| b.doom_in(&name, args);
+        at(&["check"]).is(0, "");
+        at(&["fmt", "--check"]).is(0, "");
+        let tested = at(&["test"]);
+        tested.is(0, "");
+        assert!(tested.stdout.contains(&format!("ok      {attack}")), "{}", tested.stdout);
+        at(&["review"]).is(0, "");
+        at(&["build"]).is(0, "");
+        for file in ["README.md", "AGENTS.md", "Doomfile", "src/main.doom"] {
+            assert!(!b.read(&format!("{name}/{file}")).contains("NAME"), "{name}/{file}");
+        }
+        assert!(b.read(&format!("{name}/AGENTS.md")).lines().count() < 60);
+        assert!(b.read(&format!("{name}/README.md")).contains(&name));
+    }
+    let made = b.doom_in("my--tool", &["run", "my--tool.doomed", "--input", "file=sales"]);
+    made.is(0, "");
+    assert!(b.read("my--tool/out/sales.md").contains("Together: 30.45"), "{}", made.stdout);
+    b.doom(&["new", "two", "--web", "--api"]).is(2, "cannot be used with");
+}
+
 #[test]
 fn a_new_package_replaces_nothing() {
     let b = Bench::new("new-again");

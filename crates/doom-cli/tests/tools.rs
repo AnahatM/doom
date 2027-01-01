@@ -51,7 +51,11 @@ fn meaning(sources: &[String]) -> Result<doom_code::Program, BTreeSet<(usize, St
         }
     }
     match doom_check::check(&modules) {
-        Ok(checked) => Ok(doom_code::generate(&checked.package).unwrap()),
+        // The lines are other ones, and mean nothing.
+        Ok(checked) => Ok(doom_code::Program {
+            lines: Default::default(),
+            ..doom_code::generate(&checked.package).unwrap()
+        }),
         Err(found) => Err(found.into_iter().map(|f| (f.module, f.code.to_string())).collect()),
     }
 }
@@ -388,24 +392,96 @@ fn no_message_repeats_a_key() {
     }
 }
 
+/// A model reads all of it before it writes its first line, so it is short, and its tests pass.
+#[test]
+fn the_language_fits_on_one_page() {
+    let b = Bench::new("short");
+    let shown = b.doom(&["guide", "--short"]);
+    shown.is(0, "");
+    let words = shown.stdout.split_whitespace().filter(|w| w.contains(char::is_alphanumeric)).count();
+    assert!((1000..3000).contains(&words), "{words} words");
+    assert_eq!(shown.stdout, b.doom(&["guide", "short"]).stdout);
+    let tests = shown.stdout.split("```").skip(1).step_by(2).find(|t| t.contains("fn test_")).unwrap();
+    b.write("shown_test.doom", tests.trim_start());
+    b.doom(&["test", "shown_test.doom"]).is(0, "");
+    b.doom(&["fmt", "--check", "shown_test.doom"]).is(0, "");
+    let found = b.doom(&["guide", "--search", "wait for a password guess"]);
+    found.is(0, "");
+    assert!(found.stdout.starts_with("[doom guide "), "{:.200}", found.stdout);
+    b.doom(&["guide", "--search", "xyzzy"]).is(1, "no guide says anything");
+}
+
+/// The exercises for agents can be solved, and their tests accept the solutions.
+#[test]
+fn the_exercises_have_solutions() {
+    let b = Bench::new("exercises");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/doom/exercises");
+    for exercise in ["files", "page", "accounts", "api", "contracts"] {
+        for (from, name) in
+            [(format!("solutions/{exercise}"), "main.doom"), (exercise.into(), "check_test.doom")]
+        {
+            fs::copy(root.join(from).join(name), b.dir.join(name)).unwrap();
+            b.doom(&["fmt", "--check", name]).is(0, "");
+        }
+        b.doom(&["test", "check_test.doom"]).is(0, "");
+    }
+    // The last one is about contracts, and all of them are proved.
+    assert!(b.doom(&["prove", "main.doom"]).stdout.contains(" 0 checked"));
+}
+
+#[test]
+fn fmt_reports_to_programs() {
+    let b = Bench::new("fmt-json");
+    b.write("a.doom", "module a\nfn main() {}\n");
+    b.write("b.doom", "module b\nfn main(){}\n");
+    let json = |args: &[&str]| {
+        let r = b.doom(args);
+        (r.exit, serde_json::from_str::<serde_json::Value>(&r.stdout).unwrap())
+    };
+    let (exit, looked) = json(&["fmt", "--check", "--json"]);
+    assert_eq!((exit, &looked["ok"], &looked["changed"][0]), (1, &false.into(), &"b.doom".into()));
+    let (exit, done) = json(&["fmt", "--json"]);
+    assert_eq!((exit, &done["ok"], &done["written"]), (0, &true.into(), &true.into()));
+    assert_eq!(json(&["fmt", "--check", "--json"]).0, 0);
+    b.write("b.doom", "module b fn main( {}");
+    let (exit, wrong) = json(&["fmt", "--json"]);
+    assert_eq!((exit, &wrong["findings"][0]["code"]), (1, &"B001".into()));
+}
+
 /// People copy what a manual shows, so its programs have to compile.
 #[test]
 fn the_programs_of_the_guides_compile() {
     let b = Bench::new("guides");
+    b.doom(&["new", "app"]).is(0, "");
+    b.doom_in("app", &["add", "ui"]).is(0, "");
+    let rules =
+        b.read("app/Doomfile").replace("[grants]\n", "[grants]\ndb = true\n\"http.serve\" = [\"8080\"]\n");
+    b.write("app/Doomfile", rules);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut guides: Vec<_> = fs::read_dir(root.join("docs")).unwrap().map(|f| f.unwrap().path()).collect();
     guides.retain(|f| f.extension().is_some_and(|e| e == "md"));
     guides.push(root.join("README.md"));
+    guides.push(root.join("skills/doom/SKILL.md"));
     let mut found = 0;
     for guide in guides {
         let text = fs::read_to_string(&guide).unwrap().replace('\r', "");
         // Every second part is a block of code. Its first line can name the language.
         let blocks = text.split("```").skip(1).step_by(2).filter_map(|t| t.split_once('\n'));
-        for (_, program) in blocks.filter(|(_, t)| t.contains("fn main()")) {
+        for (_, program) in blocks {
+            // The parts of the library of pages are shown as the items of a list.
+            let parts = format!("module shown\nimport ui\nfn main() {{ print(len([\n{program}])) }}\n");
+            let program = if program.starts_with("ui.") { &parts } else { program };
+            if !program.contains("fn main()") {
+                continue;
+            }
             found += 1;
-            b.write("shown.doom", program);
-            b.doom(&["build", "shown.doom"]).is(0, "");
-            b.doom(&["fmt", "--check", "shown.doom"]).is(0, "");
+            // A program that uses the library of pages is a package that has it.
+            let dir = if program.contains("import ui") { "app" } else { "." };
+            b.write(&format!("{dir}/shown.doom"), program);
+            b.doom_in(dir, &["build", "shown.doom"]).is(0, "");
+            if program != parts {
+                b.doom_in(dir, &["fmt", "--check", "shown.doom"]).is(0, "");
+            }
         }
     }
     assert!(found >= 4, "{found}");

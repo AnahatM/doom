@@ -7,11 +7,14 @@ mod ast;
 mod format;
 mod lexer;
 mod parser;
+mod slips;
+mod tokens;
 
 pub use ast::*;
 pub use format::format;
 pub use lexer::MAX_STRING;
-pub use parser::parse;
+pub use parser::{expression, parse};
+pub use tokens::{statements, tokens, Token};
 
 /// A syntax error. The diagnostic code is always `B001`.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,7 +1,7 @@
-// Colours for code: the same words in the editor, the examples and the guides. Gives HTML for one line.
+// Colours for code: the same words in the editor, the examples and the guides. Gives HTML for each line.
 
 const DOOM =
-  /(\/\/.*)|("(?:[^"\\\n]|\\.)*"?)|\b(module|needs|import|fn|let|if|else|while|for|in|return|match|some|none|true|false|struct|pub|route|login|public|guard|shared|requires|ensures|GET|POST|PUT|PATCH|DELETE)\b|\b([A-Z]\w*)\b|\b([a-z_]\w*(?:\.\w+)?)(?=\(|\[\w+(?:\[\w+\])?\]\()|\b(\d+)\b|(=>|->|[=!<>]=|&&|\|\||[{}()[\],;:=<>+*/%-])/g;
+  /(\/\/.*)|("(?:[^"\\\n]|\\.)*"?)|\b(module|needs|import|fn|let|if|else|while|for|in|return|match|some|none|true|false|struct|enum|const|pub|break|continue|route|login|every(?= ")|daily(?= ")|migrate(?= ")|public|guard|shared|upload|accounts(?= (?:second_factor|mail|=>))|second_factor|open(?= =>)|fresh(?= ")|mail(?= ")|live(?= "| =>)|requires|ensures|invariant|decreases|keeps|check(?= )|(?:all|any)(?= \w+ in )|GET|POST|PUT|PATCH|DELETE|tools(?=\s+")|tool(?=\s+\w+\s+(?:public|guard)\b)|(?:json|reads|aside)(?=\s*(?:(?:json|live)\b[^=\n]*)?=>))(?!\w)|\b([A-Z]\w*)\b|\b([a-z_]\w*(?:\.\w+)?)(?=\(|\[\w+(?:\[\w+\])?\]\()|\b(\d+)\b|(=>|->|[=!<>]=|&&|\|\||\?\?|[{}()[\],;:=<>+*/%-])/g;
 const KINDS = ["note", "text", "key", "type", "call", "count", "mark"];
 const SHELL = /(#.*|\/\/.*)|("[^"]*"?|'[^']*'?)|(?:^|(?<=[|&;]\s*))(\s*\$?\s*)([\w./~-]+)|(?<=\s)(--?[\w-]+)|(https?:\/\/[^\s|]+)/g;
 const DATA = /("(?:[^"\\]|\\.)*")(?=\s*:)|("(?:[^"\\]|\\.)*")|\b(true|false|null)\b|(-?\b\d+\b)|([{}[\],:])/g;
@@ -25,7 +25,7 @@ function walk(line, pattern, paint) {
 function woven(text) {
   let out = "";
   let at = 0;
-  for (const hole of text.matchAll(/\{\{|\}\}|\{(\w+)\}/g)) {
+  for (const hole of text.matchAll(/\{\{|\}\}|\{(\w+(?:\.\w+)*)\}/g)) {
     if (!hole[1]) continue;
     out += span("text", text.slice(at, hole.index)) + span("hole", hole[0]);
     at = hole.index + hole[0].length;
@@ -33,7 +33,23 @@ function woven(text) {
   return out + span("text", text.slice(at));
 }
 
-export function doom(line) {
+/** The lines of a program. Only a long string goes on from one line to the next. */
+export function doom(text) {
+  let long = false;
+  return text.split("\n").map((line) => {
+    if (long) {
+      const end = /^\s*"""/.exec(line)?.[0];
+      if (!end) return woven(line);
+      long = false;
+      return span("text", end) + one(line.slice(end.length));
+    }
+    const start = /^(?!\s*\/\/)(.*)("""\s*)$/.exec(line);
+    long = start !== null;
+    return start ? one(start[1]) + span("text", start[2]) : one(line);
+  });
+}
+
+function one(line) {
   return walk(line, DOOM, (match) => {
     const kind = KINDS[match.findIndex((group, i) => i > 0 && group !== undefined) - 1];
     return kind === "text" ? woven(match[0]) : span(kind, match[0]);
@@ -56,6 +72,6 @@ function data(line) {
 /** Colours a block that is already on the page. What it is written in can be read off it. */
 export function colour(block) {
   const text = block.textContent;
-  const kind = /^(module|needs|login|route|(pub )?fn|struct|let|import) /m.test(text) ? doom : /^\s*[{["]/.test(text) && /":/.test(text) ? data : /^\s*(\$ |doom |cargo |git |curl |irm |python3? |cd |\.\/)/m.test(text) ? shell : null;
-  if (kind) block.innerHTML = text.split("\n").map(kind).join("\n");
+  const kind = /^(module|needs|login|route|every|daily|migrate|tools?|(pub )?fn|struct|enum|const|let|import|match|if|for) /m.test(text) ? doom : /^\s*[{["]/.test(text) && /":/.test(text) ? data : /^\s*(\$ |doom |cargo |git |curl |irm |python3? |cd |\.\/)/m.test(text) ? shell : null;
+  if (kind) block.innerHTML = (kind === doom ? doom(text) : text.split("\n").map(kind)).join("\n");
 }

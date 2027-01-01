@@ -5,7 +5,8 @@
 //! that nobody found out: every step may lose something in this direction, and none in the other.
 //!
 //! The method is the elimination of one variable after the other (Fourier and Motzkin), sharpened for whole
-//! numbers, with a separate look at each way to satisfy an `or`. All of it is bounded, and counts its steps
+//! numbers, with a separate look at each way to satisfy an `or`. Before that, what can be read off from the
+//! conditions that are known decides as many ways as possible. All of it is bounded, and counts its steps
 //! instead of the time, so that the same program always gets the same answer.
 
 use std::collections::BTreeMap;
@@ -29,17 +30,20 @@ const MAX_STEPS: u64 = 200_000;
 /// A sum of whole variables with factors, and a constant.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub(crate) struct Sum {
-    terms: BTreeMap<Var, i128>,
+    /// Sorted by the variable. No factor is 0.
+    terms: Terms,
     rest: i128,
 }
 
+type Terms = Vec<(Var, i128)>;
+
 impl Sum {
     pub fn constant(n: i128) -> Sum {
-        Sum { terms: BTreeMap::new(), rest: n }
+        Sum { terms: Vec::new(), rest: n }
     }
 
     pub fn var(v: Var) -> Sum {
-        Sum { terms: BTreeMap::from([(v, 1)]), rest: 0 }
+        Sum { terms: vec![(v, 1)], rest: 0 }
     }
 
     pub fn known(&self) -> Option<i128> {
@@ -47,37 +51,76 @@ impl Sum {
     }
 
     pub fn times(&self, n: i128) -> Option<Sum> {
-        let small = |x: i128| Some(x).filter(usable);
-        if n == 0 {
-            return Some(Sum::constant(0));
-        }
-        let terms = self.terms.iter().map(|(v, a)| Some((*v, small(a.checked_mul(n)?)?)));
-        Some(Sum { terms: terms.collect::<Option<_>>()?, rest: small(self.rest.checked_mul(n)?)? })
+        Sum::default().and(self, n)
     }
 
     pub fn plus(&self, other: &Sum) -> Option<Sum> {
-        let mut out = self.clone();
-        out.rest = out.rest.checked_add(other.rest).filter(usable)?;
-        for (v, a) in &other.terms {
-            let sum = out.terms.entry(*v).or_insert(0);
-            *sum = sum.checked_add(*a).filter(usable)?;
-            if *sum == 0 {
-                out.terms.remove(v);
-            }
-        }
-        (out.terms.len() <= MAX_TERMS).then_some(out)
+        self.and(other, 1)
     }
 
     pub fn minus(&self, other: &Sum) -> Option<Sum> {
-        self.plus(&other.times(-1)?)
+        self.and(other, -1)
+    }
+
+    /// This sum and `n` times the other.
+    fn and(&self, other: &Sum, n: i128) -> Option<Sum> {
+        let times = |a: i128| a.checked_mul(n);
+        let rest = self.rest.checked_add(times(other.rest)?).filter(usable)?;
+        let mut terms = Vec::with_capacity(self.terms.len() + other.terms.len());
+        let (mut one, mut two) = (self.terms.iter().peekable(), other.terms.iter().peekable());
+        loop {
+            let (v, a) = match (one.peek(), two.peek()) {
+                (None, None) => break,
+                (Some((v, a)), Some((w, b))) if v == w => {
+                    let sum = a.checked_add(times(*b)?)?;
+                    one.next();
+                    two.next();
+                    (*v, sum)
+                }
+                (Some((v, a)), other) if other.is_none_or(|(w, _)| v < w) => {
+                    one.next();
+                    (*v, *a)
+                }
+                (_, Some((w, b))) => {
+                    two.next();
+                    (*w, times(*b)?)
+                }
+                (Some(_), None) => break,
+            };
+            if a != 0 {
+                terms.push((v, Some(a).filter(usable)?));
+            }
+        }
+        (terms.len() <= MAX_TERMS).then_some(Sum { terms, rest })
+    }
+
+    pub fn vars(&self) -> impl Iterator<Item = Var> + '_ {
+        self.terms.iter().map(|(v, _)| *v)
+    }
+
+    pub fn terms(&self) -> impl Iterator<Item = (Var, i128)> + '_ {
+        self.terms.iter().copied()
+    }
+
+    /// The part without variables.
+    pub fn rest(&self) -> i128 {
+        self.rest
     }
 
     fn factor(&self, v: Var) -> i128 {
-        self.terms.get(&v).copied().unwrap_or(0)
+        let at = self.terms.binary_search_by_key(&v, |(v, _)| *v);
+        at.ok().and_then(|at| self.terms.get(at)).map_or(0, |(_, a)| *a)
     }
 
     fn divisor(&self) -> i128 {
-        self.terms.values().fold(0, |g, a| gcd(g, a.abs()))
+        let mut g = 0;
+        for (_, a) in &self.terms {
+            g = gcd(g, a.abs());
+            if g == 1 {
+                break;
+            }
+        }
+        g
     }
 }
 
@@ -88,6 +131,13 @@ fn usable(n: &i128) -> bool {
 
 fn gcd(mut a: i128, mut b: i128) -> i128 {
     while b != 0 {
+        // Most numbers are small, and those are divided several times as fast.
+        if let (Ok(mut x), Ok(mut y)) = (u64::try_from(a), u64::try_from(b)) {
+            while y != 0 {
+                (x, y) = (y, x % y);
+            }
+            return x.into();
+        }
         (a, b) = (b, a % b);
     }
     a
@@ -170,7 +220,7 @@ impl Cond {
         match self {
             Cond::Is(_) => {}
             Cond::Var(v) => out.push(*v),
-            Cond::Le(s) | Cond::Zero(s) => out.extend(s.terms.keys()),
+            Cond::Le(s) | Cond::Zero(s) => out.extend(s.vars()),
             Cond::Not(c) => c.vars(out),
             Cond::All(cs) => cs.iter().for_each(|c| c.vars(out)),
         }
@@ -208,6 +258,125 @@ impl Solver<'_> {
         *self.left = before - (share - steps);
         found
     }
+
+    /// The smallest and largest value of a sum while the conditions hold, where they can be found. What an
+    /// `or` says is left out. `None` if the conditions never hold together.
+    pub fn bounds(&mut self, conds: Vec<Cond>, sum: &Sum) -> Option<(Option<i128>, Option<i128>)> {
+        let share = MAX_STEPS.min(*self.left);
+        let mut steps = share;
+        // A variable of its own stands for the sum.
+        let name = self.ranges.len();
+        let mut known = Known::default();
+        let mut search = Search { ranges: self.ranges, steps: &mut steps };
+        let mut found = None;
+        if search.take(conds.into_iter().map(|c| (c, true)).collect(), &mut known) {
+            found = Some((None, None));
+            if let Some(same) = sum.minus(&Sum::var(name)) {
+                known.zero.push(Rc::new(same));
+                found = search.rest(&known, Some(name)).map(|rows| ends(&rows, name));
+            }
+        }
+        *self.left -= share - steps;
+        found
+    }
+}
+
+/// What rows say about a variable that stands in them alone.
+fn ends(rows: &Rows, v: Var) -> (Option<i128>, Option<i128>) {
+    let alone = |a: i128| rows.get(&vec![(v, a)]).copied();
+    // v + rest <= 0, and -v + rest <= 0.
+    (alone(-1), alone(1).map(|rest| -rest))
+}
+
+/// Conditions `terms + rest <= 0`, of which only the sharpest counts for the same terms.
+type Rows = BTreeMap<Terms, i128>;
+
+/// What can be read off from the sums that are known, without a calculation with several of them.
+struct Seen<'a> {
+    bools: &'a BTreeMap<Var, bool>,
+    /// The largest `rest` for which the terms and it are at most 0.
+    most: BTreeMap<Terms, i128>,
+    ranges: BTreeMap<Var, (i128, i128)>,
+    wide: &'a [(i128, i128)],
+}
+
+impl<'a> Seen<'a> {
+    fn new(wide: &'a [(i128, i128)], known: &'a Known) -> Self {
+        let mut seen = Seen { bools: &known.bools, most: BTreeMap::new(), ranges: BTreeMap::new(), wide };
+        for s in &known.le {
+            seen.add(&s.terms, s.rest);
+        }
+        for s in &known.zero {
+            seen.add(&s.terms, s.rest);
+            if let Some(s) = s.times(-1) {
+                seen.add(&s.terms, s.rest);
+            }
+        }
+        seen
+    }
+
+    fn add(&mut self, terms: &Terms, rest: i128) {
+        if let [(v, a @ (1 | -1))] = terms.as_slice() {
+            let (low, high) = self.range(*v);
+            let range = if *a == 1 { (low, high.min(-rest)) } else { (low.max(rest), high) };
+            self.ranges.insert(*v, range);
+        }
+        let most = self.most.entry(terms.clone()).or_insert(rest);
+        *most = rest.max(*most);
+    }
+
+    fn range(&self, v: Var) -> (i128, i128) {
+        let wide = || self.wide.get(v).copied().unwrap_or((i128::MIN, i128::MAX));
+        self.ranges.get(&v).copied().unwrap_or_else(wide)
+    }
+
+    /// The largest value that the terms can have.
+    fn largest(&self, terms: &Terms) -> Option<i128> {
+        let known = self.most.get(terms).map(|rest| -rest);
+        let each = terms.iter().try_fold(0i128, |sum, (v, a)| {
+            let (low, high) = self.range(*v);
+            let end = if *a > 0 { high } else { low };
+            Some(end).filter(usable)?.checked_mul(*a)?.checked_add(sum)
+        });
+        known.into_iter().chain(each.filter(usable)).min()
+    }
+
+    /// Whether the condition holds, if that can be seen.
+    fn says(&self, c: &Cond) -> Option<bool> {
+        match c {
+            Cond::Is(b) => Some(*b),
+            Cond::Var(v) => self.bools.get(v).copied(),
+            Cond::Not(c) => self.says(c).map(|b| !b),
+            Cond::All(cs) => {
+                let mut all = Some(true);
+                for c in cs.iter() {
+                    match self.says(c) {
+                        Some(false) => return Some(false),
+                        Some(true) => {}
+                        None => all = None,
+                    }
+                }
+                all
+            }
+            Cond::Le(s) => {
+                if self.largest(&s.terms).is_some_and(|n| n + s.rest <= 0) {
+                    return Some(true);
+                }
+                let other = s.times(-1)?;
+                // The smallest value is above 0.
+                self.largest(&other.terms).filter(|n| n - s.rest < 0).map(|_| false)
+            }
+            Cond::Zero(s) => {
+                let other = s.times(-1)?;
+                let (high, low) = (self.largest(&s.terms), self.largest(&other.terms).map(|n| -n));
+                if high.is_some_and(|n| n + s.rest < 0) || low.is_some_and(|n| n + s.rest > 0) {
+                    return Some(false);
+                }
+                let both = high.zip(low).is_some_and(|(high, low)| high == low && high + s.rest == 0);
+                both.then_some(true)
+            }
+        }
+    }
 }
 
 struct Search<'a> {
@@ -223,13 +392,13 @@ impl Search<'_> {
     }
 
     fn never(&mut self, todo: Vec<(Cond, bool)>, mut known: Known, depth: usize) -> bool {
-        if !self.take(todo, &mut known) {
+        if !self.take(todo, &mut known) || !self.settle(&mut known) {
             return true;
         }
         if !self.pay(known.le.len() + known.zero.len()) {
             return false;
         }
-        if self.empty(&known) {
+        if self.rest(&known, None).is_none() {
             return true;
         }
         if depth >= MAX_SPLITS {
@@ -251,6 +420,54 @@ impl Search<'_> {
             _ => return false,
         };
         parts.into_iter().all(|p| self.never(vec![p], known.clone(), depth + 1))
+    }
+
+    /// Decides what follows at once: a condition with one way left takes it, and one that holds anyway is
+    /// dropped. `false` if one of them has no way left.
+    fn settle(&mut self, known: &mut Known) -> bool {
+        loop {
+            let (mut next, mut open) = (Vec::new(), Vec::new());
+            let before = std::mem::take(&mut known.open);
+            let seen = Seen::new(self.ranges, known);
+            for cond in before {
+                if !self.pay(4) {
+                    open.push(cond);
+                    continue;
+                }
+                let Cond::All(parts) = &cond else {
+                    match seen.says(&cond) {
+                        Some(true) => return false,
+                        Some(false) => {}
+                        None => open.push(cond),
+                    }
+                    continue;
+                };
+                // Not all of them hold. Those that do are no way out.
+                let mut left = Vec::new();
+                let mut holds = false;
+                for part in parts.iter() {
+                    match seen.says(part) {
+                        Some(true) => {}
+                        Some(false) => holds = true,
+                        None => left.push(part.clone()),
+                    }
+                }
+                match left.as_slice() {
+                    _ if holds => {}
+                    [] => return false,
+                    [only] => next.push((only.clone(), false)),
+                    _ if left.len() < parts.len() => open.push(Cond::All(left.into())),
+                    _ => open.push(cond),
+                }
+            }
+            known.open = open;
+            if next.is_empty() {
+                return true;
+            }
+            if !self.take(next, known) {
+                return false;
+            }
+        }
     }
 
     /// Sorts conditions into what is known. `false` if they contradict each other at once.
@@ -286,20 +503,21 @@ impl Search<'_> {
         true
     }
 
-    /// Whether no whole numbers satisfy the sums that are known.
-    fn empty(&mut self, known: &Known) -> bool {
+    /// What is left of the sums that are known when every variable but `keep` is eliminated. `None` if no
+    /// whole numbers satisfy them. Something may be missing in what is left.
+    fn rest(&mut self, known: &Known, keep: Option<Var>) -> Option<Rows> {
         let mut zero: Vec<Sum> = known.zero.iter().map(|s| (**s).clone()).collect();
         let mut le: Vec<Sum> = known.le.iter().map(|s| (**s).clone()).collect();
-        let mut vars: Vec<Var> = zero.iter().chain(&le).flat_map(|s| s.terms.keys().copied()).collect();
+        let mut vars: Vec<Var> = zero.iter().chain(&le).flat_map(Sum::vars).collect();
         vars.sort_unstable();
         vars.dedup();
-        for v in vars {
+        for v in vars.into_iter().filter(|v| Some(*v) != keep) {
             let (low, high) = self.ranges.get(v).copied().unwrap_or((i128::MIN, i128::MAX));
             if high < MAX_FACTOR {
-                le.push(Sum { terms: BTreeMap::from([(v, 1)]), rest: -high });
+                le.push(Sum { terms: vec![(v, 1)], rest: -high });
             }
             if low > -MAX_FACTOR {
-                le.push(Sum { terms: BTreeMap::from([(v, -1)]), rest: low });
+                le.push(Sum { terms: vec![(v, -1)], rest: low });
             }
         }
         // A variable that an equation gives is replaced everywhere.
@@ -307,27 +525,28 @@ impl Search<'_> {
             let g = s.divisor();
             if g == 0 {
                 if s.rest != 0 {
-                    return true;
+                    return None;
                 }
                 continue;
             }
             if s.rest % g != 0 {
-                return true;
+                return None;
             }
             let s = Sum { terms: s.terms.iter().map(|(v, a)| (*v, a / g)).collect(), rest: s.rest / g };
-            let Some((v, a)) = s.terms.iter().find(|(_, a)| a.abs() == 1).map(|(v, a)| (*v, *a)) else {
+            let single = |(v, a): &&(Var, i128)| a.abs() == 1 && Some(*v) != keep;
+            let Some((v, a)) = s.terms.iter().find(single).copied() else {
                 le.extend(s.times(-1));
                 le.push(s);
                 continue;
             };
             if !self.pay((zero.len() + le.len()) * s.terms.len()) {
-                return false;
+                return Some(Rows::new());
             }
             for other in zero.iter_mut().chain(&mut le) {
                 let b = other.factor(v);
                 if b != 0 {
                     // Adding this many times the equation removes the variable.
-                    match s.times(-b * a).and_then(|s| other.plus(&s)) {
+                    match other.and(&s, -b * a) {
                         Some(new) => *other = new,
                         // What cannot be said is left out.
                         None => *other = Sum::default(),
@@ -335,49 +554,49 @@ impl Search<'_> {
                 }
             }
         }
-        self.eliminate(le)
+        self.eliminate(le, keep)
     }
 
-    fn eliminate(&mut self, le: Vec<Sum>) -> bool {
-        // For each left side only the sharpest condition counts.
-        let mut rows: BTreeMap<BTreeMap<Var, i128>, i128> = BTreeMap::new();
+    fn eliminate(&mut self, le: Vec<Sum>, keep: Option<Var>) -> Option<Rows> {
+        let mut rows = Rows::new();
         for s in le {
             if !add(&mut rows, s) {
-                return true;
+                return None;
             }
         }
         loop {
             let mut uses: BTreeMap<Var, (usize, usize)> = BTreeMap::new();
-            for (v, a) in rows.keys().flatten() {
+            for (v, a) in rows.keys().flatten().filter(|(v, _)| Some(*v) != keep) {
                 let (above, below) = uses.entry(*v).or_default();
                 *(if *a > 0 { above } else { below }) += 1;
             }
             if !self.pay(rows.len() * 4) {
-                return false;
+                return Some(rows);
             }
             let Some((v, (above, below))) = uses.into_iter().min_by_key(|(_, (p, n))| p * n) else {
-                return false;
+                return Some(rows);
             };
             if rows.len() + above * below > MAX_ROWS || !self.pay(above * below * 8) {
-                return false;
+                return Some(rows);
             }
             let mut kept = BTreeMap::new();
             let (mut upper, mut lower) = (Vec::new(), Vec::new());
             for (terms, rest) in std::mem::take(&mut rows) {
-                match terms.get(&v).copied() {
-                    None => drop(kept.insert(terms, rest)),
-                    Some(a) if a > 0 => upper.push((a, Sum { terms, rest })),
-                    Some(a) => lower.push((-a, Sum { terms, rest })),
+                let sum = Sum { terms, rest };
+                match Some(sum.factor(v)).filter(|a| *a != 0) {
+                    None => drop(kept.insert(sum.terms, rest)),
+                    Some(a) if a > 0 => upper.push((a, sum)),
+                    Some(a) => lower.push((-a, sum)),
                 }
             }
             rows = kept;
             for (a, up) in &upper {
                 for (b, low) in &lower {
                     let g = gcd(*a, *b);
-                    let both = up.times(b / g).zip(low.times(a / g));
-                    if let Some(s) = both.and_then(|(x, y)| x.plus(&y)) {
+                    let up = if *b == g { Some(up.clone()) } else { up.times(b / g) };
+                    if let Some(s) = up.and_then(|up| up.and(low, a / g)) {
                         if !add(&mut rows, s) {
-                            return true;
+                            return None;
                         }
                     }
                 }
@@ -387,14 +606,17 @@ impl Search<'_> {
 }
 
 /// Adds `s <= 0`, sharpened for whole numbers. `false` if it can never hold.
-fn add(rows: &mut BTreeMap<BTreeMap<Var, i128>, i128>, s: Sum) -> bool {
+fn add(rows: &mut Rows, s: Sum) -> bool {
     let g = s.divisor();
     if g == 0 {
         return s.rest <= 0;
     }
-    let terms = s.terms.iter().map(|(v, a)| (*v, a / g)).collect();
-    // The sum is a multiple of g, so what is left over can be rounded up.
-    let rest = s.rest.div_euclid(g) + i128::from(s.rest.rem_euclid(g) != 0);
+    let (mut terms, mut rest) = (s.terms, s.rest);
+    if g != 1 {
+        terms.iter_mut().for_each(|(_, a)| *a /= g);
+        // The sum is a multiple of g, so what is left over can be rounded up.
+        rest = rest.div_euclid(g) + i128::from(rest.rem_euclid(g) != 0);
+    }
     let sharpest = rows.entry(terms).or_insert(rest);
     *sharpest = rest.max(*sharpest);
     true
@@ -455,10 +677,12 @@ mod tests {
     }
 
     /// Three numbers from -4 to 4 and two booleans, all of them.
+    fn solutions() -> impl Iterator<Item = [i128; 5]> {
+        (0..9 * 9 * 9 * 4).map(|n: i128| [n % 9 - 4, n / 9 % 9 - 4, n / 81 % 9 - 4, n / 729 % 2, n / 1458])
+    }
+
     fn solution(conds: &[Cond]) -> Option<[i128; 5]> {
-        (0..9 * 9 * 9 * 4)
-            .map(|n: i128| [n % 9 - 4, n / 9 % 9 - 4, n / 81 % 9 - 4, n / 729 % 2, n / 1458])
-            .find(|x| conds.iter().all(|c| holds(c, x)))
+        solutions().find(|x| conds.iter().all(|c| holds(c, x)))
     }
 
     #[test]
@@ -477,6 +701,28 @@ mod tests {
         }
         // It may miss some, but one that finds next to nothing would be of no use.
         assert!(never > 500 && missed * 5 < never, "{never} found, {missed} missed");
+    }
+
+    #[test]
+    fn bounds_leave_no_solution_out() {
+        let ranges = [(-4, 4), (-4, 4), (-4, 4), (0, 1), (0, 1)];
+        let (mut sharp, mut all) = (0, 0);
+        for seed in 0..6_000 {
+            let mut dice = Dice(seed);
+            let conds: Vec<Cond> = (0..=dice.roll(4)).map(|_| dice.cond(1)).collect();
+            let sum = dice.sum();
+            let mut left = 1_000_000;
+            let said = Solver { ranges: &ranges, left: &mut left }.bounds(conds.clone(), &sum);
+            let value = |x: &[i128; 5]| sum.rest + sum.terms.iter().map(|(v, a)| a * x[*v]).sum::<i128>();
+            let found: Vec<i128> =
+                solutions().filter(|x| conds.iter().all(|c| holds(c, x))).map(|x| value(&x)).collect();
+            let (Some(least), Some(most)) = (found.iter().min(), found.iter().max()) else { continue };
+            let (low, high) = said.unwrap_or_else(|| panic!("{seed}: {conds:?} has solutions"));
+            assert!(low.is_none_or(|n| n <= *least) && high.is_none_or(|n| n >= *most), "{seed}: {conds:?}");
+            all += 1;
+            sharp += u32::from((low, high) == (Some(*least), Some(*most)));
+        }
+        assert!(sharp * 2 > all, "{sharp} of {all}");
     }
 
     #[test]

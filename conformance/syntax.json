@@ -1,0 +1,3091 @@
+{
+ "about": "The short forms of the language (SPEC.md sections 3, 4 and 11): fields in holes, '??', 'let ... else', early ends of loops, 'if' as a value, long strings, constants, enums and lists that are made.",
+ "cases": [
+  {
+   "name": "field-in-text",
+   "group": "holes with fields",
+   "source": "module t\nstruct User { name: Str, age: Int, home: Home }\nstruct Home { city: Str }\nfn main() {\n    let u = User { name: \"Ann <b>\", age: 30, home: Home { city: \"R&D\" } }\n    print(\"{u.name} is {u.age} in {u.home.city}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Ann <b> is 30 in R&D\n"
+   }
+  },
+  {
+   "name": "field-in-html-is-escaped",
+   "group": "holes with fields",
+   "source": "module t\nstruct User { name: Str, age: Int, home: Home }\nstruct Home { city: Str }\nfn main() {\n    let u = User { name: \"Ann <b>\", age: 30, home: Home { city: \"R&D\" } }\n    print(html(\"<p title=\\\"{u.name}\\\">{u.name}</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p title=\"Ann &lt;b&gt;\">Ann &lt;b&gt;</p>\n"
+   }
+  },
+  {
+   "name": "html-field-stays-html",
+   "group": "holes with fields",
+   "source": "module t\nstruct P { body: Html }\nfn main() {\n    let p = P { body: html(\"<b>x</b>\") }\n    print(html(\"<p>{p.body}</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p><b>x</b></p>\n"
+   }
+  },
+  {
+   "name": "field-in-sql-is-bound",
+   "group": "holes with fields",
+   "source": "module t\nneeds db\nstruct R { a: Str }\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    let r = R { a: input(\"a\") }\n    db.exec(\"INSERT INTO t VALUES ('{r.a}')\")\n    for x in db.query[R](\"SELECT a FROM t WHERE a = {r.a}\") { print(\"{x.a}\") }\n}\n",
+   "inputs": {
+    "a": "x'); DROP TABLE t; --"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "x'); DROP TABLE t; --\n"
+   }
+  },
+  {
+   "name": "request-field-in-text",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let r = Response { status: 200, body: \"ok\" }\n    print(\"{r.status}: {r.body}\")\n\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "200: ok\n"
+   }
+  },
+  {
+   "name": "field-in-url-is-one-piece",
+   "group": "holes with fields",
+   "source": "module t\nneeds net(\"http://127.0.0.1:$PORT\")\nstruct Q { city: Str }\nfn main() {\n    let q = Q { city: \"a/../b?x=1\" }\n    print(http.get(\"http://127.0.0.1:$PORT/w/{q.city}\").body)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "serve": [
+    "HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\nsun"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "sun\n",
+    "requests": [
+     "GET /w/a%2F..%2Fb%3Fx%3D1 HTTP/1.1\r\nHost: 127.0.0.1:$PORT\r\nUser-Agent: doom\r\nAccept: */*\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n"
+    ]
+   }
+  },
+  {
+   "name": "field-in-a-redirect",
+   "group": "holes with fields",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => go\nstruct To { id: Str }\nfn main() {}\nfn go(req: Request) -> Answer {\n    let to = To { id: \"//evil.example\" }\n    return redirect(\"/n/{to.id}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 303
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "name": "secret-field-in-html",
+   "group": "holes with fields",
+   "source": "module t\nneeds secrets(\"K\")\nstruct S { key: Str }\nfn main() {\n    let s = S { key: secret(\"K\") }\n    print(html(\"\"\"\n        <p>\n            {s.key}\n        </p>\n        \"\"\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:8:"
+   }
+  },
+  {
+   "name": "secret-field-in-sql",
+   "group": "holes with fields",
+   "source": "module t\nneeds db, secrets(\"K\")\nstruct S { key: Str }\nfn main() {\n    let s = S { key: secret(\"K\") }\n    db.exec(\"INSERT INTO t VALUES ({s.key})\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "secret-field-is-redacted",
+   "group": "holes with fields",
+   "source": "module t\nneeds secrets(\"K\")\nstruct S { key: Str }\nfn main() {\n    let s = S { key: secret(\"K\") }\n    print(\"{s.key}\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter22"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "[REDACTED]\n"
+   }
+  },
+  {
+   "name": "request-field-without-the-owner",
+   "group": "holes with fields",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nlogin \"/login\" => acc, frame\nroute GET \"/\" login => home\nstruct A { h: Str }\nstruct Q { note: Str }\nfn main() { db.exec(\"CREATE TABLE n (owner TEXT, id TEXT)\") }\nfn acc(n: Str) -> Option[Str] {\n    for a in db.query[A](\"SELECT owner FROM n WHERE owner = {n}\") { return some(a.h) }\n    return none\n}\nfn frame(f: Html) -> Html { return f }\nfn home(req: Request, user: Str) -> Html {\n    let q = Q { note: req.query[\"id\"] ?? \"\" }\n    let n = len(db.query(\"SELECT owner FROM n WHERE note = {q.note}\"))\n    return html(\"{n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035",
+    "at": "case.doom:15:"
+   }
+  },
+  {
+   "name": "password-in-a-form-is-a-secret",
+   "group": "holes with fields",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public => home\nfn main() {}\nstruct F { password: Str }\nfn home(req: Request) -> Html {\n    let f = F { password: req.form[\"password\"] ?? \"\" }\n    return html(\"<p>{f.password}</p>\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:8:"
+   }
+  },
+  {
+   "name": "number-of-a-record-in-a-link",
+   "group": "holes with fields",
+   "source": "module t\nneeds db\nstruct R { order_id: Int }\nfn main() {\n    for r in db.query[R](\"SELECT order_id FROM orders\") { print(html(\"<a href=\\\"/o/{r.order_id}\\\">x</a>\")) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "markup-field-in-an-attribute",
+   "group": "holes with fields",
+   "source": "module t\nstruct P { body: Html }\nfn main() {\n    let p = P { body: html(\"<b>x</b>\") }\n    print(html(\"<p title=\\\"{p.body}\\\">x</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "untrusted-field-names-no-server",
+   "group": "holes with fields",
+   "source": "module t\nneeds net(\"a.example\")\nstruct H { host: Str }\nfn main() {\n    let h = H { host: input(\"h\") }\n    net.send(\"{h.host}\", \"x\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "unknown-field",
+   "group": "holes with fields",
+   "source": "module t\nstruct User { name: Str, age: Int, home: Home }\nstruct Home { city: Str }\nfn main() {\n    let u = User { name: \"Ann <b>\", age: 30, home: Home { city: \"R&D\" } }\n    print(\"{u.nome}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "field-of-an-option",
+   "group": "holes with fields",
+   "source": "module t\nstruct User { name: Str, age: Int, home: Home }\nstruct Home { city: Str }\nfn main() {\n    let u = some(Home { city: \"x\" })\n    print(\"{u.city}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "unknown-variable",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    print(\"{v.name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "no-call-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{f(x)}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-index-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{x[0]}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-sum-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{x + 1}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-format-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{x:02}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-blank-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{ x }\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-empty-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-end-with-dot-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{x.}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-bang-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{!x}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-number-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{1}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-nested-quote-in-a-hole",
+   "group": "holes with fields",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(\"{x[\\\"a\\\"]}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "field-in-a-path-of-a-route",
+   "group": "holes with fields",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/{a.b}\" public => home\nfn main() {}\nfn home(req: Request) -> Html { return html(\"x\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "some-and-none",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let m = put(map(), \"a\", 1)\n    print(m[\"a\"] ?? 2)\n    print(m[\"b\"] ?? 2)\n    print(m[\"b\"] ?? m[\"c\"] ?? 3)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n2\n3\n"
+   }
+  },
+  {
+   "name": "right-side-runs-only-if-needed",
+   "group": "fallback",
+   "source": "module t\nfn say(n: Int) -> Int {\n    print(\"asked\")\n    return n\n}\nfn main() {\n    print(some(1) ?? say(2))\n    print(none ?? say(3))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\nasked\n3\n"
+   }
+  },
+  {
+   "name": "weaker-than-or",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let b = none ?? false || true\n    print(b)\n    print((some(2) ?? 1) + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\n3\n"
+   }
+  },
+  {
+   "name": "option-of-option",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let o = some(none)\n    print((o ?? some(1)) ?? 5)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "name": "needs-an-option",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let n = 1\n    print(n ?? 2)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "types-differ",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    print(some(1) ?? \"a\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "compared-without-brackets",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    print(some(1) ?? 0 > 5)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "secret-fallback-leaks",
+   "group": "fallback",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    respond(some(\"a\") ?? secret(\"K\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "secret-value-leaks",
+   "group": "fallback",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    respond(some(secret(\"K\")) ?? \"a\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "password-in-the-fallback",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let password = put(map(), \"a\", input(\"b\"))[\"a\"] ?? \"hunter22\"\n    print(password)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "untrusted-fallback-names-no-server",
+   "group": "fallback",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    net.send(none ?? input(\"h\"), \"x\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "assignment-form",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let n = 1\n    n ??= 2\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "question-dot",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let n = none\n    print(n?.name)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "ternary",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let n = true ? 1 : 2\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "null",
+   "group": "fallback",
+   "source": "module t\nfn main() {\n    let n = null\n    print(n ?? 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "unwraps-or-leaves",
+   "group": "let else",
+   "source": "module t\nfn half(n: Int) -> Option[Int] {\n    if n % 2 == 1 { return none }\n    return some(n / 2)\n}\nfn say(n: Int) {\n    let h = half(n) else {\n        print(\"odd\")\n        return\n    }\n    print(h)\n}\nfn main() {\n    say(4)\n    say(5)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\nodd\n"
+   }
+  },
+  {
+   "name": "same-name-again",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = some(3)\n    let n = n else { return }\n    print(n + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n"
+   }
+  },
+  {
+   "name": "continue-and-break-leave",
+   "group": "let else",
+   "source": "module t\nfn half(n: Int) -> Option[Int] {\n    if n % 2 == 1 { return none }\n    return some(n / 2)\n}\nfn main() {\n    for n in [2, 3, 8, 0, 4] {\n        let h = half(n) else { continue }\n        if h == 0 { break }\n        print(h)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n4\n"
+   }
+  },
+  {
+   "name": "every-path-leaves",
+   "group": "let else",
+   "source": "module t\nfn half(n: Int) -> Option[Int] {\n    if n % 2 == 1 { return none }\n    return some(n / 2)\n}\nfn f(n: Int) -> Int {\n    let h = half(n) else { if n > 5 { return 1 } else { return 2 } }\n    return h\n}\nfn main() { print([f(4), f(7), f(3)])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[2, 1, 2]\n"
+   }
+  },
+  {
+   "name": "brackets-around-an-if",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let o = if true { some(1) } else { none }\n    let n = o else { return }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n"
+   }
+  },
+  {
+   "name": "block-goes-on",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = some(1) else { print(\"x\") }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "one-path-goes-on",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = some(1) else { if true { return } }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "a-loop-does-not-count-as-leaving",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = some(1) else { while true { break } }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "a-value-instead-of-a-block",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = some(1) else { 0 }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "needs-an-option-too",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = 1 else { return }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "unclear-else",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = if true { some(1) } else { none } else { return }\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "name-is-unknown-in-the-block",
+   "group": "let else",
+   "source": "module t\nfn main() {\n    let n = none else {\n        print(n)\n        return\n    }\n    print(n + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "secret-stays-secret",
+   "group": "let else",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = some(secret(\"K\")) else { return }\n    respond(k)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "what-the-block-changed-counts-after-break",
+   "group": "let else",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let v = \"a\"\n    while true {\n        let n = some(1) else {\n            v = secret(\"K\")\n            break\n        }\n        if n == 1 { break }\n    }\n    respond(v)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:12:"
+   }
+  },
+  {
+   "name": "break-in-while",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    let n = 0\n    while true {\n        n = n + 1\n        if n == 3 { break }\n        print(n)\n    }\n    print(\"end {n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n2\nend 3\n"
+   }
+  },
+  {
+   "name": "continue-in-for",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    for n in list.range(0, 6) {\n        if n % 2 == 0 { continue }\n        print(n)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n3\n5\n"
+   }
+  },
+  {
+   "name": "only-the-inner-loop",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    for a in [1, 2] {\n        for b in [1, 2, 3] {\n            if b == 2 { break }\n            print(\"{a}{b}\")\n        }\n        print(\"next\")\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "11\nnext\n21\nnext\n"
+   }
+  },
+  {
+   "name": "deep-inside",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    let n = 0\n    while n < 9 {\n        n = n + 1\n        if n > 2 {\n            if n > 6 {\n                break\n            } else {\n                if n == 4 { continue }\n                print(\"mid {n}\")\n            }\n            print(\"after {n}\")\n        }\n        print(\"tail {n}\")\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "tail 1\ntail 2\nmid 3\nafter 3\ntail 3\nmid 5\nafter 5\ntail 5\nmid 6\nafter 6\ntail 6\n"
+   }
+  },
+  {
+   "name": "condition-is-not-asked-after-break",
+   "group": "early ends",
+   "source": "module t\nfn ask() -> Bool {\n    print(\"asked\")\n    return true\n}\nfn main() {\n    while ask() { break }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "asked\n"
+   }
+  },
+  {
+   "name": "map-loop",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    for k, v in put(put(map(), \"a\", 1), \"b\", 2) {\n        if v == 1 { continue }\n        print(k)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "b\n"
+   }
+  },
+  {
+   "name": "the-words-stay-free-as-names",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    let break = 1\n    let continue = break + 1\n    continue = continue + 1\n    print(continue)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "name": "ensures-is-checked-after-a-return-in-a-loop",
+   "group": "early ends",
+   "source": "module t\nfn f(l: List[Int]) -> Int\n    ensures result > 0\n{\n    for n in l {\n        if n < 0 { continue }\n        if n > 9 { break }\n        return n\n    }\n    return 1\n}\nfn main() { print([f([-1, 5]), f([10, 5]), f([])]) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[5, 1, 1]\n"
+   }
+  },
+  {
+   "name": "break-outside-of-a-loop",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    if true { break }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "continue-in-a-function-that-a-loop-calls",
+   "group": "early ends",
+   "source": "module t\nfn f() { continue }\nfn main() {\n    for n in [1] { f() }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "nothing-follows-break",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    while true {\n        break\n        print(1)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "break-with-a-value",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    while true { break 5 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "made-in-the-loop-is-gone-after-it",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    while true {\n        let x = 1\n        break\n    }\n    print(x)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:7:"
+   }
+  },
+  {
+   "name": "made-before-continue-only-on-one-path",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    for n in [1, 2] {\n        if n == 1 { let x = 1 } else { continue }\n        print(x)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "secret-leaves-with-break",
+   "group": "early ends",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let v = \"a\"\n    for n in [1, 2] {\n        if n == 2 {\n            v = secret(\"K\")\n            break\n        }\n        v = \"b\"\n    }\n    respond(v)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:12:"
+   }
+  },
+  {
+   "name": "secret-comes-back-with-continue",
+   "group": "early ends",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let v = \"a\"\n    for n in [1, 2] {\n        respond(v)\n        if n == 1 {\n            v = secret(\"K\")\n            continue\n        }\n        v = \"b\"\n    }\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "untrusted-leaves-with-break",
+   "group": "early ends",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let host = \"a.example\"\n    while true {\n        if input(\"a\") == \"b\" {\n            host = input(\"h\")\n            break\n        }\n        host = \"a.example\"\n    }\n    net.send(host, \"x\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:12:"
+   }
+  },
+  {
+   "name": "type-changes-before-break",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    let v = 1\n    while true {\n        let v = \"a\"\n        break\n    }\n    print(v + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "secret-decides-when-to-stop",
+   "group": "early ends",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    while true { if secret(\"K\") == \"a\" { break } }\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "a-loop-that-can-end-needs-a-return",
+   "group": "early ends",
+   "source": "module t\nfn f() -> Int { while true { break } }\nfn main() { print(f()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "continue-without-progress-ends-with-the-fuel",
+   "group": "early ends",
+   "source": "module t\nfn main() {\n    while true { continue }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R010",
+    "stdout": ""
+   }
+  },
+  {
+   "name": "in-a-let",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = 3\n    let w = if n > 2 { \"many\" } else { \"few\" }\n    print(w)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "many\n"
+   }
+  },
+  {
+   "name": "only-one-side-runs",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    print(if true { 1 } else { 1 / 0 })\n    print([1, 2][if false { 5 } else { 1 }])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n2\n"
+   }
+  },
+  {
+   "name": "in-an-argument-and-nested",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    for n in [1, 2, 3] { print(if n == 1 { \"a\" } else { if n == 2 { \"b\" } else { \"c\" } }) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a\nb\nc\n"
+   }
+  },
+  {
+   "name": "in-a-contract",
+   "group": "if as a value",
+   "source": "module t\nfn f(n: Int) -> Int\n    requires (if n > 0 { n } else { -n }) < 5\n{ return n }\nfn main() { print(f(-4)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "-4\n"
+   }
+  },
+  {
+   "name": "else-is-needed",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = if true { 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "else-if-needs-braces",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = if true { 1 } else if false { 2 } else { 3 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "statements-inside",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = if true { let a = 1 a } else { 2 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "return-inside",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = if true { return } else { 2 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "two-values-inside",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = if true { 1 2 } else { 3 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "sides-of-two-types",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = if true { 1 } else { \"a\" }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "condition-is-a-number",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let n = if 1 { 1 } else { 2 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "secret-condition",
+   "group": "if as a value",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    print(if secret(\"K\") == \"a\" { 1 } else { 2 })\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "secret-side",
+   "group": "if as a value",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    respond(if true { \"a\" } else { secret(\"K\") })\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "key-in-one-side",
+   "group": "if as a value",
+   "source": "module t\nfn main() {\n    let api_token = if true { input(\"a\") } else { \"abcdef123\" }\n    print(api_token)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "indentation-goes",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    let t = \"\"\"\n        one\n          two \"quoted\"\n\n        three\\tfour\n        \"\"\"\n    print(t)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "one\n  two \"quoted\"\n\nthree\tfour\n"
+   }
+  },
+  {
+   "name": "no-line-end-at-the-end",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(len(\"\"\"\n    abc\n    \"\"\"))\n    print(len(\"\"\"\n    \"\"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n0\n"
+   }
+  },
+  {
+   "name": "holes-and-braces",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    let n = 5\n    print(\"\"\"\n        {n} {{x}}\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5 {x}\n"
+   }
+  },
+  {
+   "name": "escaped-quotes",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n    \\\"\\\"\\\" and \"\"\n    \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "\"\"\" and \"\"\n"
+   }
+  },
+  {
+   "name": "sql-is-still-bound",
+   "group": "long strings",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    let a = input(\"a\")\n    db.exec(\"\"\"\n        INSERT INTO t\n        VALUES ('{a}')\n        \"\"\")\n    print(db.query(\"SELECT a FROM t\"))\n}\n",
+   "inputs": {
+    "a": "x'); DROP TABLE t; --"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[[x'); DROP TABLE t; --]]\n"
+   }
+  },
+  {
+   "name": "text-on-the-first-line",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"abc\"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "without-an-end",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n    abc\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "line-too-far-left",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n        abc\n      def\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "end-behind-the-text",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n        abc\"\"\")\n    \"\"\"\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "broken-hole-is-found-on-its-line",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n        abc\n        {1}\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "unknown-variable-is-found-on-its-line",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n        abc\n        {nope}\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "script-is-found-on-its-line",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(html(\"\"\"\n        <p>{x}</p>\n        <p>a</p>\n        <p onclick=\"{x}\">b</p>\n        <p>c</p>\n        \"\"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021",
+    "at": "case.doom:7:"
+   }
+  },
+  {
+   "name": "unclosed-tag-is-found-on-its-line",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(html(\"\"\"\n        <p>a</p>\n        <p title=\"b\n        c\n        \"\"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "quoted-part-is-found-on-its-line",
+   "group": "long strings",
+   "source": "module t\nneeds db\nfn main() {\n    let a = \"x\"\n    db.exec(\"\"\"\n        INSERT INTO t\n        VALUES ('%{a}%')\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021",
+    "at": "case.doom:7:"
+   }
+  },
+  {
+   "name": "numbered-table-is-found-on-its-line",
+   "group": "long strings",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"\"\"\n        CREATE TABLE t (\n            id INTEGER PRIMARY KEY,\n            a TEXT\n        )\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "key-in-a-long-string",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n        -----BEGIN PRIVATE KEY-----\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033"
+   }
+  },
+  {
+   "name": "hidden-direction",
+   "group": "long strings",
+   "source": "module t\nfn main() {\n    print(\"\"\"\n        a ‮ b\n        \"\"\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "no-long-string-in-needs",
+   "group": "long strings",
+   "source": "module t\nneeds fs.read(\"\"\"\n    ../x\n    \"\"\")\nfn main() { print(fs.read(\"a\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "every-kind",
+   "group": "constants",
+   "source": "module t\nconst LIMIT = 100\nconst LOW = -5\nconst ON = true\nconst HELLO = \"Hi {{you}}\"\nfn main() {\n    print(\"{LIMIT} {LOW} {ON} {HELLO}\")\n    print(LIMIT + LOW)\n    if ON { print(HELLO) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "100 -5 true Hi {you}\n95\nHi {you}\n"
+   }
+  },
+  {
+   "name": "of-another-module",
+   "group": "constants",
+   "files": {
+    "main.doom": "module main\nimport conf\nfn main() {\n    print(conf.LIMIT + 1)\n    print(\"up to {conf.LIMIT}\")\n}\n",
+    "conf.doom": "module conf\npub const LIMIT = 9\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "10\nup to 9\n"
+   }
+  },
+  {
+   "name": "a-constant-in-a-page-is-escaped",
+   "group": "constants",
+   "source": "module t\nconst NOTE = \"a < b\"\nfn main() {\n    print(html(\"<p>{NOTE}</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>a &lt; b</p>\n"
+   }
+  },
+  {
+   "name": "a-constant-in-sql-is-bound",
+   "group": "constants",
+   "source": "module t\nneeds db\nconst NOTE = \"it's\"\nfn main() {\n    print(db.query(\"SELECT {NOTE}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[[it's]]\n"
+   }
+  },
+  {
+   "name": "a-pattern-may-have-a-name",
+   "group": "constants",
+   "source": "module t\nconst CODE = \"[A-Z]+\"\nfn main() {\n    print(expect(input(\"a\"), CODE))\n}\n",
+   "inputs": {
+    "a": "AB"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "AB\n"
+   }
+  },
+  {
+   "name": "a-listed-path-may-have-a-name",
+   "group": "constants",
+   "files": {
+    "case.doom": "module t\nneeds fs.read(\"data/\")\nconst FILE = \"data/a.txt\"\nfn main() {\n    print(fs.read(FILE))\n}\n",
+    "data/a.txt": "hi"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "hi\n"
+   }
+  },
+  {
+   "name": "in-a-contract-as-well",
+   "group": "constants",
+   "source": "module t\nconst MOST = 3\nfn f(n: Int) -> Int\n    requires n <= MOST\n{ return n }\nfn main() { print(f(3)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "name": "the-words-stay-free-as-names-too",
+   "group": "constants",
+   "source": "module t\nfn main() {\n    let const = 1\n    let enum = const + 1\n    print(enum)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "name": "path-outside",
+   "group": "constants",
+   "source": "module t\nneeds fs.read(\"data/\")\nconst FILE = \"../secret\"\nfn main() {\n    print(fs.read(FILE))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "page-as-a-constant",
+   "group": "constants",
+   "source": "module t\nconst PAGE = \"<p>x</p>\"\nfn main() {\n    print(html(PAGE))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "statement-as-a-constant",
+   "group": "constants",
+   "source": "module t\nneeds db\nconst MAKE = \"CREATE TABLE t (a TEXT)\"\nfn main() {\n    db.exec(MAKE)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "typed-query-as-a-constant",
+   "group": "constants",
+   "source": "module t\nneeds db\nstruct R { a: Str }\nconst ALL = \"SELECT a FROM t\"\nfn main() {\n    for r in db.query[R](ALL) { print(r.a) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "address-as-a-constant",
+   "group": "constants",
+   "source": "module t\nneeds net(\"https://a.example\")\nconst HOME = \"https://a.example/\"\nfn main() {\n    print(http.get(HOME).body)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "password-as-a-constant",
+   "group": "constants",
+   "source": "module t\nconst DEFAULT = \"correct horse battery\"\nfn main() {\n    print(password.verify(\"x\", some(password.hash(DEFAULT))))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "password-as-the-name-of-a-constant",
+   "group": "constants",
+   "source": "module t\nconst ADMIN_PASSWORD = \"hunter22\"\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "constant-goes-to-a-password",
+   "group": "constants",
+   "source": "module t\nconst START = \"hunter22\"\nfn main() {\n    let password = START\n    print(password)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "compared-with-a-constant",
+   "group": "constants",
+   "source": "module t\nconst FIXED = \"abc123\"\nfn main() {\n    if input(\"token\") == FIXED { print(\"in\") }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "key-in-two-constants",
+   "group": "constants",
+   "source": "module t\nconst A = \"AKIAIOSF\"\nconst B = \"ODNN7EXAMPLE\"\nfn main() {\n    print(\"{A}{B}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "calculation",
+   "group": "constants",
+   "source": "module t\nconst A = 1 + 2\nfn main() {\n    print(A)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "text-with-a-hole",
+   "group": "constants",
+   "source": "module t\nconst A = \"{x}\"\nfn main() {\n    print(A)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "with-a-written-type",
+   "group": "constants",
+   "source": "module t\nconst A: Int = 2\nfn main() {\n    print(A)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "inside-a-function",
+   "group": "constants",
+   "source": "module t\nfn main() {\n    const A = 2\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "assigned",
+   "group": "constants",
+   "source": "module t\nconst A = 2\nfn main() {\n    A = 3\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "variable-of-the-same-name",
+   "group": "constants",
+   "source": "module t\nconst A = 2\nfn main() {\n    let A = 3\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "parameter-of-the-same-name",
+   "group": "constants",
+   "source": "module t\nconst A = 2\nfn f(A: Int) {}\nfn main() {\n    f(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "twice",
+   "group": "constants",
+   "source": "module t\nconst A = 2\nconst A = 3\nfn main() {\n    print(A)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "private-in-another-module",
+   "group": "constants",
+   "files": {
+    "main.doom": "module main\nimport conf\nfn main() {\n    print(conf.LIMIT)\n}\n",
+    "conf.doom": "module conf\nconst LIMIT = 9\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "unknown-in-another-module",
+   "group": "constants",
+   "files": {
+    "main.doom": "module main\nimport conf\nfn main() {\n    print(conf.TOP)\n}\n",
+    "conf.doom": "module conf\npub const LIMIT = 9\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "made-and-matched",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn show(s: State) -> Str {\n    return match s {\n        Closed(who, day) => \"{who} on {day}\",\n        Open => \"open\",\n        Paid(day) => \"paid {day}\"\n    }\n}\nfn main() {\n    for s in [State.Open, State.Paid(5), State.Closed(\"ann\", 7)] { print(show(s)) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "open\npaid 5\nann on 7\n"
+   }
+  },
+  {
+   "name": "match-as-a-statement",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let s = State.Paid(2)\n    match s {\n        Open => { print(\"open\") }\n        Paid(day) => {\n            day = day + 1\n            print(day)\n        }\n        Closed(_, _) => print(\"closed\")\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "name": "name-and-parse",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    for t in [\"Green\", \"green\", \"\"] {\n        let c = Color.parse(t) else {\n            print(\"no\")\n            continue\n        }\n        print(Color.name(c))\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Green\nno\nno\n"
+   }
+  },
+  {
+   "name": "stored-and-read-back",
+   "group": "enums",
+   "source": "module t\nneeds db\nstruct Row { c: Str }\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    db.exec(\"CREATE TABLE t (c TEXT)\")\n    let name = Color.name(Color.Green)\n    db.exec(\"INSERT INTO t VALUES ({name})\")\n    for r in db.query[Row](\"SELECT c FROM t\") { print(Color.name(Color.parse(r.c) ?? Color.Red)) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Green\n"
+   }
+  },
+  {
+   "name": "compared",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(State.Paid(1) == State.Paid(1))\n    print(State.Paid(1) == State.Paid(2))\n    print(State.Open == State.Paid(0))\n    print(Color.Red != Color.Green)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\nfalse\nfalse\ntrue\n"
+   }
+  },
+  {
+   "name": "in-structs-lists-and-options",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn show(s: State) -> Str {\n    return match s {\n        Closed(who, day) => \"{who} on {day}\",\n        Open => \"open\",\n        Paid(day) => \"paid {day}\"\n    }\n}\nstruct A { s: State, c: Option[Color] }\nfn main() {\n    let a = A { s: State.Paid(1), c: some(Color.Red) }\n    let b = a with { s: State.Open }\n    print(show(a.s) + \" \" + show(b.s))\n    print(len([State.Open, State.Paid(1)]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "paid 1 open\n2\n"
+   }
+  },
+  {
+   "name": "holds-itself-in-a-list",
+   "group": "enums",
+   "source": "module t\nenum Tree { Leaf(Int), Node(List[Tree]) }\nfn sum(t: Tree) -> Int {\n    match t {\n        Leaf(n) => { return n }\n        Node(all) => {\n            let s = 0\n            for one in all { s = s + sum(one) }\n            return s\n        }\n    }\n}\nfn main() {\n    print(sum(Tree.Node([Tree.Leaf(1), Tree.Node([Tree.Leaf(2), Tree.Leaf(3)])])))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "6\n"
+   }
+  },
+  {
+   "name": "one-variant",
+   "group": "enums",
+   "source": "module t\nenum Only { This(Int) }\nfn main() {\n    print(match Only.This(4) { This(n) => n })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n"
+   }
+  },
+  {
+   "name": "enums-of-another-module",
+   "group": "enums",
+   "files": {
+    "main.doom": "module main\nimport shop\nfn main() {\n    let s = shop.State.Paid(3)\n    print(match s { Open => 0, Paid(n) => n })\n    print(match shop.first() { Open => \"open\", Paid(_) => \"paid\" })\n    print(shop.Kind.name(shop.Kind.parse(\"B\") ?? shop.Kind.A))\n}\n",
+    "shop.doom": "module shop\npub enum State { Open, Paid(Int) }\npub enum Kind { A, B }\npub fn first() -> State { return State.Open }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\nopen\nB\n"
+   }
+  },
+  {
+   "name": "a-secret-inside-does-not-decide",
+   "group": "enums",
+   "source": "module t\nneeds secrets(\"K\")\nenum Login { Nobody, Key(Str) }\nfn main() {\n    let l = Login.Key(secret(\"K\"))\n    print(match l { Nobody => \"nobody\", Key(k) => \"a key\" })\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "hunter22"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "a key\n"
+   }
+  },
+  {
+   "name": "eight-variants",
+   "group": "enums",
+   "source": "module t\nenum Big { A, B, C, D, E, F, G(Int), H }\nfn main() {\n    print([match e { A => 1, B => 2, C => 3, D => 4, E => 5, F => 6, G(n) => n, H => 8 } for e in [Big.A, Big.D, Big.G(7), Big.H]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 4, 7, 8]\n"
+   }
+  },
+  {
+   "name": "a-variant-is-missing",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(match State.Open { Open => 1, Paid(_) => 2 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "a-variant-is-missing-in-a-statement",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    match State.Open {\n        Open => {}\n        Paid(_) => {}\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "no-arm-for-everything-else",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(match State.Open { Open => 1, _ => 2 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "two-arms-for-one",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(match Color.Red { Red => 1, Red => 2, Green => 3 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "unknown-variant-in-an-arm",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(match Color.Red { Red => 1, Green => 2, Blue => 3 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "unknown-variant",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(Color.name(Color.Blue))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "too-few-values",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let s = State.Closed(\"ann\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "value-of-the-wrong-type",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let s = State.Paid(\"5\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "arm-names-too-many",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(match State.Open { Open => 1, Paid(a, b) => 2, Closed(c, d) => 3 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "one-name-for-two-values",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(match State.Open { Open => 1, Paid(a) => 2, Closed(a, a) => 3 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "arm-hides-a-variable",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let day = 1\n    print(match State.Open { Open => 1, Paid(day) => 2, Closed(_, _) => 3 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "name-of-an-arm-is-gone-after-it",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    match State.Paid(1) {\n        Open => {}\n        Paid(day) => {}\n        Closed(_, _) => {}\n    }\n    print(day)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:10:"
+   }
+  },
+  {
+   "name": "some-and-none-for-an-enum",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(match Color.Red { some(x) => 1, none => 2 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "enum-arms-for-an-option",
+   "group": "enums",
+   "source": "module t\nfn main() {\n    print(match some(1) { Some(x) => x, None => 2 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "numbers-in-a-match",
+   "group": "enums",
+   "source": "module t\nfn main() {\n    print(match 1 { 1 => 2, 2 => 3 })\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "holds-itself",
+   "group": "enums",
+   "source": "module t\nenum Tree { Leaf, Node(Tree) }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "holds-itself-by-way-of-a-struct",
+   "group": "enums",
+   "source": "module t\nenum A { X(B) }\nstruct B { a: A }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "no-text-form",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(Color.Red)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "no-text-form-in-a-hole",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let c = Color.Red\n    print(html(\"<p>{c}</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "no-json",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(json([Color.Red]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "not-from-json",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let c = json.parse[Color](\"0\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "not-a-sql-value",
+   "group": "enums",
+   "source": "module t\nneeds db\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let c = Color.Red\n    db.exec(\"INSERT INTO t VALUES ({c})\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:7:"
+   }
+  },
+  {
+   "name": "not-a-column",
+   "group": "enums",
+   "source": "module t\nneeds db\nstruct Row { c: Color }\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    for r in db.query[Row](\"SELECT c FROM t\") {}\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:7:"
+   }
+  },
+  {
+   "name": "not-a-number",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(Color.Red + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "not-a-list-to-index",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(State.Paid(1)[0])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "two-enums-are-two-types",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(Color.Red == State.Open)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "no-name-with-values",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(State.name(State.Open))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "name-of-another-enum",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    print(Color.name(State.Open))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "parse-of-a-secret-tells-it",
+   "group": "enums",
+   "source": "module t\nneeds secrets(\"K\")\nenum State { Open, Paid(Int), Closed(Str, Int) }\nenum Color { Red, Green }\nfn main() {\n    let c = Color.parse(secret(\"K\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "secret-comes-out-of-an-arm",
+   "group": "enums",
+   "source": "module t\nneeds secrets(\"K\")\nenum Login { Nobody, Key(Str) }\nfn main() {\n    match Login.Key(secret(\"K\")) {\n        Nobody => {}\n        Key(k) => respond(k)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:7:"
+   }
+  },
+  {
+   "name": "untrusted-comes-out-of-an-arm",
+   "group": "enums",
+   "source": "module t\nneeds net(\"a.example\")\nenum Host { At(Str) }\nfn main() {\n    match Host.At(input(\"h\")) { At(h) => net.send(h, \"x\") }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "password-in-a-variant",
+   "group": "enums",
+   "source": "module t\nenum Login { Nobody, Password(Str) }\nfn main() {\n    let l = Login.Password(\"hunter22\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "small-letters",
+   "group": "enums",
+   "source": "module t\nenum state { Open }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "small-letters-in-a-variant",
+   "group": "enums",
+   "source": "module t\nenum State { open }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "variant-twice",
+   "group": "enums",
+   "source": "module t\nenum State { Open, Open }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "without-variants",
+   "group": "enums",
+   "source": "module t\nenum State { }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "named-like-a-struct",
+   "group": "enums",
+   "source": "module t\nstruct State { a: Int }\nenum State { Open }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "named-like-a-built-in-type",
+   "group": "enums",
+   "source": "module t\nenum Option { Open }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "public-with-a-private-type",
+   "group": "enums",
+   "source": "module t\nstruct P { a: Int }\npub enum State { Open(P) }\nfn main() {\n    print(1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "enums-private-in-another-module",
+   "group": "enums",
+   "files": {
+    "main.doom": "module main\nimport shop\nfn main() {\n    let s = shop.State.Open\n}\n",
+    "shop.doom": "module shop\nenum State { Open }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:4:"
+   }
+  },
+  {
+   "name": "private-as-a-type",
+   "group": "enums",
+   "files": {
+    "main.doom": "module main\nimport shop\nfn f(s: shop.State) {}\nfn main() {}\n",
+    "shop.doom": "module shop\nenum State { Open }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "with-and-without-a-condition",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([n * n for n in [1, 2, 3]])\n    print([n for n in [1, 2, 3, 4] if n % 2 == 0])\n    print([n for n in list.range(0, 0)])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 4, 9]\n[2, 4]\n[]\n"
+   }
+  },
+  {
+   "name": "over-a-map",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let m = put(put(map(), \"b\", 2), \"a\", 1)\n    print([\"{k}={v}\" for k, v in m if v > 0])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[a=1, b=2]\n"
+   }
+  },
+  {
+   "name": "reads-variables-around-it",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let by = 10\n    let add = 1\n    print([n * by + add for n in [1, 2]])\n    print([[a * b for b in [1, 2]] for a in [by, add]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[11, 21]\n[[10, 20], [1, 2]]\n"
+   }
+  },
+  {
+   "name": "every-short-form-inside",
+   "group": "made lists",
+   "source": "module t\nenum K { A, B(Int) }\nfn main() {\n    print([(o ?? 0) + (if o == none { 1 } else { 0 }) for o in [some(1), none]])\n    print([match k { A => 1, B(n) => n } for k in [K.B(5), K.A]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 1]\n[5, 1]\n"
+   }
+  },
+  {
+   "name": "variable-of-an-earlier-arm-is-another-one",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let e = none\n    for o in [e, some(9), e] {\n        match o {\n            some(x) => print(x),\n            none => {}\n        }\n    }\n    print([x + 1 for x in [1]])\n    print([match o { some(x) => x, none => 0 } for o in [some(1)]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "9\n[2]\n[1]\n"
+   }
+  },
+  {
+   "name": "a-list-of-html-in-a-page",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let rows = [html(\"<li>{n}</li>\") for n in [\"<a>\", \"b\"]]\n    print(html(\"<ul>{rows}</ul>\"))\n    print(len(rows))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<ul><li>&lt;a&gt;</li><li>b</li></ul>\n2\n"
+   }
+  },
+  {
+   "name": "pieces-that-only-go-into-a-page",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let rows = [html(\"<li>{n}</li>\") for n in [\"<a>\", \"b\"] if n != \"\"]\n    let none_left = [html(\"x\") for n in [1] if n > 1]\n    print(html(\"<ul>{rows}</ul>{none_left}<ol>{rows}</ol>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<ul><li>&lt;a&gt;</li><li>b</li></ul><ol><li>&lt;a&gt;</li><li>b</li></ol>\n"
+   }
+  },
+  {
+   "name": "many-pieces-keep-their-order",
+   "group": "made lists",
+   "source": "module t\nfn pieces(n: Int) -> List[Html] { return [html(\"{i},\") for i in list.range(0, n)] }\nfn main() {\n    let all = pieces(19)\n    print(html(\"{all}|{all}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,|0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,\n"
+   }
+  },
+  {
+   "name": "no-pieces-give-nothing",
+   "group": "made lists",
+   "source": "module t\nfn pieces(n: Int) -> List[Html] { return [html(\"{i}\") for i in list.range(0, n)] }\nfn main() {\n    let all = pieces(0)\n    print(html(\"<p>{all}</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p></p>\n"
+   }
+  },
+  {
+   "name": "an-effect-in-each-round",
+   "group": "made lists",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER)\")\n    print([db.exec(\"INSERT INTO t VALUES ({n})\") for n in [4, 5]])\n    print(db.query(\"SELECT n FROM t\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[1, 1]\n[[4], [5]]\n"
+   }
+  },
+  {
+   "name": "in-a-contract-too",
+   "group": "made lists",
+   "source": "module t\nfn total(l: List[Int]) -> Int\n    requires len([n for n in l if n < 0]) == 0\n{ return len(l) }\nfn main() { print(total([1, 2])) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2\n"
+   }
+  },
+  {
+   "name": "contract-with-a-made-list-is-checked",
+   "group": "made lists",
+   "source": "module t\nfn total(l: List[Int]) -> Int\n    requires len([n for n in l if n < 0]) == 0\n{ return len(l) }\nfn main() { print(total([1, int(input(\"n\"))])) }\n",
+   "inputs": {
+    "n": "-2"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R042",
+    "stdout": ""
+   }
+  },
+  {
+   "name": "division-inside",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([10 / n for n in [1, int(input(\"n\"))]])\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R003",
+    "stdout": ""
+   }
+  },
+  {
+   "name": "secret-comes-through",
+   "group": "made lists",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    respond([\"{k}\" for k in [secret(\"K\")]])\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "secret-from-around-comes-through",
+   "group": "made lists",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    respond([k for n in [1]])\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "made-lists-secret-condition",
+   "group": "made lists",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    print(len([1 for k in [secret(\"K\")] if k == \"a\"]))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "a-condition-does-not-make-text-trusted",
+   "group": "made lists",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    for h in [h for h in [input(\"h\")] if h == \"a.example\"] { net.send(h, \"x\") }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "secret-in-a-piece-of-a-page",
+   "group": "made lists",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let rows = [html(\"<li>{k}</li>\") for k in [secret(\"K\")]]\n    print(html(\"<ul>{rows}</ul>\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "script-in-a-piece",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let rows = [html(\"<li onclick=\\\"{k}\\\">\") for k in [\"a\"]]\n    print(html(\"<ul>{rows}</ul>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "pieces-in-an-attribute",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let rows = [html(\"<b>x</b>\") for n in [1]]\n    print(html(\"<p title=\\\"{rows}\\\">x</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "lists-of-lists-of-pieces",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let rows = [[html(\"<b>x</b>\")] for n in [1]]\n    print(html(\"<p>{rows}</p>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "number-of-a-record-in-a-piece",
+   "group": "made lists",
+   "source": "module t\nneeds db\nstruct R { order_id: Int }\nfn main() {\n    let rows = [html(\"<a href=\\\"/o/{r.order_id}\\\">x</a>\") for r in db.query[R](\"SELECT order_id FROM orders\")]\n    print(html(\"<ul>{rows}</ul>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042",
+    "at": "case.doom:5:"
+   }
+  },
+  {
+   "name": "name-is-gone-after-it",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([n for n in [1]])\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B002",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "name-hides-a-variable",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    let n = 1\n    print([n for n in [1]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "one-name-for-key-and-value",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([k for k, k in put(map(), \"a\", 1)])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "over-a-number",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([n for n in 5])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "over-a-map-with-one-name",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([n for n in put(map(), \"a\", 1)])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "condition-is-a-number-too",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([n for n in [1] if n])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "condition-in-front",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([n if n > 1 for n in [1]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "two-loops",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([a for a in [1] for b in [2]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "get-request-changes-something-in-a-list",
+   "group": "made lists",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/\" public => home\nfn main() { db.exec(\"CREATE TABLE t (n INTEGER)\") }\nfn home(req: Request) -> Html {\n    let done = [db.exec(\"INSERT INTO t VALUES ({n})\") for n in [1]]\n    return html(\"x\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B012",
+    "at": "case.doom:6:"
+   }
+  },
+  {
+   "name": "effect-in-a-contract",
+   "group": "made lists",
+   "source": "module t\nneeds db\nfn f() -> Int\n    requires len([db.exec(\"DELETE FROM t\") for n in [1]]) == 1\n{ return 1 }\nfn main() { print(f()) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "capability-is-needed-inside-too",
+   "group": "made lists",
+   "source": "module t\nfn main() {\n    print([fs.read(p) for p in [\"a\"]])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "f-string",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(f\"{x}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "single-quotes",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    print('a')\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "backticks",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    print(`a`)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "dollar-before-a-brace",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    print(${x})\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "plus-assign",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    x += 1\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "and-assign",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = true\n    x &&= true\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "plus-plus",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    x++\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "minus-minus",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    x--\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "for-with-brackets",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    for (let i = 0; i < 3; i = i + 1) {}\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "range-with-dots",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    for i in 0..3 {}\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "switch",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    switch x { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "switch-with-brackets",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    switch (x) { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "elif",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    if true { } elif false { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "let-mut",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let mut x = 1\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "var",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    var x = 1\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "typed-let",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x: Int = 1\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "try",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    try { print(1) }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "arm-without-arrow",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    match some(1) { some(x) { print(x) } none => {} }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "arm-returns",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    match some(1) { some(x) => return, none => {} }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "arm-of-a-value-returns",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let y = match some(1) { some(x) => return x, none => 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "variant-with-its-enum",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let y = match some(1) { Option.Some(x) => x, none => 1 }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "python-comment",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    # a\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "and-as-a-word",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    if true and true { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "not-as-a-word",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    if not true { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "single-equals",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    if x = 1 { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "triple-equals",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let x = 1\n    if x === 1 { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "function-without-a-result",
+   "group": "habits",
+   "source": "module t\nfn f(x: Int) { }\nfn main() {\n    print(f(1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "method-call",
+   "group": "habits",
+   "source": "module t\nfn main() {\n    let l = [1]\n    l.push(2)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "def",
+   "group": "habits",
+   "source": "module t\ndef main():\n    pass\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "let-outside",
+   "group": "habits",
+   "source": "module t\nlet x = 1\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:2:"
+   }
+  },
+  {
+   "name": "a-file-of-a-visitor-in-a-variant-cannot-be-compared",
+   "group": "enums",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nenum Sent { Nothing, One(Upload) }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Html {\n    let photo = files[\"photo\"] else { return html(\"none\") }\n    if Sent.One(photo) == Sent.Nothing { return html(\"same\") }\n    return html(\"other\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:8:"
+   }
+  },
+  {
+   "name": "the-form-of-a-date-may-have-a-name",
+   "group": "constants",
+   "source": "module t\nconst FORM = \"DD.MM.YYYY\"\nfn main() {\n    print(time.format(time.parse(\"2026-12-30\") ?? 0, FORM))\n    print(list.sum([n * 2 for n in [1, 2, 3]]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "30.12.2026\n12\n"
+   }
+  }
+ ]
+}

@@ -22,10 +22,14 @@ pub struct Note { id: Id, text: Str }
 
 // `id.new()` makes a random id, so nobody can guess the address of a note from another one. A table that
 // counts its rows, such as `id INTEGER PRIMARY KEY`, does not compile.
-pub fn main() {
-    db.exec("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)")
-    db.exec("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, owner TEXT, text TEXT)")
+//
+// This runs once for each database. A later change to the tables is another `migrate` below it.
+migrate "001 accounts and notes" {
+    db.exec("CREATE TABLE accounts (name TEXT PRIMARY KEY, hash TEXT NOT NULL)")
+    db.exec("CREATE TABLE notes (id TEXT PRIMARY KEY, owner TEXT NOT NULL, text TEXT NOT NULL)")
 }
+
+fn main() {}
 
 // The stored password hash of a person, or none.
 fn account(name: Str) -> Option[Str] {

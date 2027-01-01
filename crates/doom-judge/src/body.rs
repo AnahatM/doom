@@ -1,18 +1,22 @@
 //! Decodes a sealed body into typed form, checking every shape and operand on the way.
 
-use crate::{refuse, Refusal, Res};
-use doom_code::route::{Access, Login, Method, Path, Route};
+use crate::login::{self, flag};
+use crate::{migrations, refuse, tools, Refusal, Res};
+use doom_code::accounts;
+use doom_code::job::{self, Job, When};
+use doom_code::lines::Lines;
+use doom_code::route::{self, Access, Body, Live, Login, Method, Path, Route};
 use doom_code::unusable;
 use doom_code::{
     limits, Arith, Builtin, Cap, Cmp, Const, Function, Instr, Manifest, Module, Program, MAGIC, VERSION,
-    VERSION_LIBRARY, VERSION_MODULES, VERSION_OUTSIDE,
+    VERSION_ACCOUNTS, VERSION_CONNECTED, VERSION_DATA, VERSION_LIBRARY, VERSION_MODULES, VERSION_SERVER,
 };
 use serde_json::{Map, Value};
 
 pub(crate) fn decode(body: &Map<String, Value>) -> Res<Program> {
     let version =
         match (body.get("magic").and_then(Value::as_str), body.get("version").and_then(Value::as_u64)) {
-            (Some(MAGIC), Some(v @ VERSION..=VERSION_OUTSIDE)) => v,
+            (Some(MAGIC), Some(v @ VERSION..=VERSION_SERVER)) => v,
             _ => return refuse("J007", "unsupported artifact version"),
         };
     let packaged = version >= VERSION_MODULES;
@@ -21,8 +25,13 @@ pub(crate) fn decode(body: &Map<String, Value>) -> Res<Program> {
     let consts = body.get("consts").and_then(Value::as_array).ok_or_else(malformed)?;
     let parts = if packaged {
         let known = ["magic", "version", "module", "modules", "consts", "verdict"];
-        let newer: &[&str] = if version >= VERSION_LIBRARY { &["routes", "login"] } else { &[] };
-        only_keys(body, &[&known, newer].concat())?;
+        let newer: &[&str] = match version {
+            VERSION_CONNECTED.. => &["routes", "login", "jobs", "tools"],
+            VERSION_LIBRARY.. => &["routes", "login"],
+            _ => &[],
+        };
+        let newest: &[&str] = if version >= VERSION_DATA { &["migrations"] } else { &[] };
+        only_keys(body, &[&known, newer, newest].concat())?;
         modules(body.get("modules").and_then(Value::as_object).ok_or_else(malformed)?, version)?
     } else {
         vec![(entry, body)]
@@ -34,6 +43,9 @@ pub(crate) fn decode(body: &Map<String, Value>) -> Res<Program> {
     for (at, (name, part)) in parts.iter().enumerate() {
         let manifest = part.get("manifest").and_then(Value::as_object).ok_or_else(malformed)?;
         let manifest = manifest.iter().map(capability).collect::<Res<Manifest>>()?;
+        if version < VERSION_CONNECTED && manifest.contains_key(&Cap::NetHeader) {
+            return refuse("J004", "capability is not part of this artifact version");
+        }
         modules.push(Module { name: (*name).into(), manifest });
         let functions = part.get("functions").and_then(Value::as_object).ok_or_else(malformed)?;
         let mut order: Vec<(&String, &Value)> = functions.iter().collect();
@@ -58,7 +70,55 @@ pub(crate) fn decode(body: &Map<String, Value>) -> Res<Program> {
     // Older versions with one module may have keys of their own.
     let (routes, login) =
         if version >= VERSION_LIBRARY { server(body, entry, &all)? } else { (Vec::new(), None) };
-    Ok(Program { modules, entry, consts, functions, routes, login })
+    let jobs = if version >= VERSION_SERVER { jobs(body, entry, &all)? } else { Vec::new() };
+    let toolbox = body.get("tools").filter(|_| version >= VERSION_CONNECTED);
+    let toolbox = toolbox.map(|t| tools::decode(t, entry, &all, &routes, login.as_ref())).transpose()?;
+    let migrations = match body.get("migrations").filter(|_| version >= VERSION_DATA) {
+        Some(found) => migrations::read(found, modules.get(entry).map(|m| &m.manifest))?,
+        None => Vec::new(),
+    };
+    // The table of lines is part of the verdict, and is read there.
+    let lines = Lines::default();
+    Ok(Program { modules, entry, consts, functions, routes, login, jobs, migrations, lines, toolbox })
+}
+
+/// What the server does by itself. Without routes and tools it would end after `main`, and no job would ever run.
+fn jobs(body: &Map<String, Value>, entry: usize, all: &All) -> Res<Vec<Job>> {
+    let Some(found) = body.get("jobs") else { return Ok(Vec::new()) };
+    let malformed = || Refusal { code: "J001", msg: "malformed job".into() };
+    let found = found.as_array().filter(|j| (1..=job::MOST).contains(&j.len())).ok_or_else(malformed)?;
+    if !["routes", "tools"].iter().any(|key| body.contains_key(*key)) {
+        return refuse("J001", "jobs without a server");
+    }
+    let mut jobs: Vec<Job> = Vec::with_capacity(found.len());
+    for j in found {
+        let j = j.as_object().ok_or_else(malformed)?;
+        only_keys(j, &["every", "daily", "handler"])?;
+        let text = |key: &str| j.get(key).map(|v| v.as_str().ok_or_else(malformed)).transpose();
+        let when = match (text("every")?, text("daily")?) {
+            (Some(time), None) => When::every(time).map(|when| (when, time)),
+            (None, Some(time)) => When::daily(time).map(|when| (when, time)),
+            _ => return Err(malformed()),
+        };
+        // A time has one form only.
+        let (when, _) = when.ok().filter(|(when, time)| when.time() == *time).ok_or_else(malformed)?;
+        let handler = text("handler")?.ok_or_else(malformed)?;
+        let job = Job { when, handler: reachable(handler, 0, entry, all, "a job")? };
+        if jobs.contains(&job) {
+            return refuse("J001", "the same job stands there twice");
+        }
+        jobs.push(job);
+    }
+    Ok(jobs)
+}
+
+/// The function of this name with so many parameters, if the server may call it: it may call what the entry
+/// module may call.
+pub(crate) fn reachable(name: &str, params: usize, entry: usize, all: &All, by: &str) -> Res<usize> {
+    let head = all.callee(name).and_then(|at| Some((at, all.heads.get(at)?)));
+    let head = head.filter(|(_, h)| h.params == Some(params) && (h.module == entry || h.public));
+    head.map(|(at, _)| at)
+        .ok_or(Refusal { code: "J004", msg: format!("{by} needs a function it does not have") })
 }
 
 /// What the server answers. The log-in comes with the routes, because none may take its requests.
@@ -71,38 +131,27 @@ fn server(body: &Map<String, Value>, entry: usize, all: &All) -> Res<(Vec<Route>
         return refuse("J006", "routes without the capability 'http.serve' in the module that runs");
     }
     let malformed = || Refusal { code: "J001", msg: "malformed route or log-in".into() };
-    // The server may call what the entry module may call.
-    let function = |name: &str, params: usize, by: &str| {
-        let head = all.callee(name).and_then(|at| Some((at, all.heads.get(at)?)));
-        let head = head.filter(|(_, h)| h.params == Some(params) && (h.module == entry || h.public));
-        head.map(|(at, _)| at)
-            .ok_or(Refusal { code: "J004", msg: format!("{by} needs a function it does not have") })
+    let function = |name: &str, params: usize, by: &str| reachable(name, params, entry, all, by);
+    let read = |l: &Value| {
+        let manifest = all.modules.get(entry).map(|m| &m.manifest);
+        login::read(l, all.version >= VERSION_ACCOUNTS, manifest, |name, params| {
+            function(name, params, "the log-in")
+        })
     };
-    let login = match login {
-        Some(l) => {
-            let l = l.as_object().ok_or_else(malformed)?;
-            only_keys(l, &["path", "account", "page"])?;
-            let text = |key: &str| l.get(key).and_then(Value::as_str).ok_or_else(malformed);
-            Some(Login {
-                path: Login::path(text("path")?).map_err(|_| malformed())?,
-                account: function(text("account")?, 1, "the log-in")?,
-                page: function(text("page")?, 1, "the log-in")?,
-            })
-        }
-        None => None,
-    };
+    let login = login.map(read).transpose()?;
     let found = found.and_then(Value::as_array).filter(|r| !r.is_empty()).ok_or_else(malformed)?;
     let mut routes: Vec<Route> = Vec::with_capacity(found.len());
     for r in found {
         let r = r.as_object().ok_or_else(malformed)?;
-        only_keys(r, &["method", "path", "handler", "guard", "login", "public", "shared"])?;
-        let text = |key: &str| r.get(key).and_then(Value::as_str);
-        // A flag is `true` or left out, so that a route has one form only.
-        let flag = |key: &str| match r.get(key) {
-            None => Ok(false),
-            Some(Value::Bool(true)) => Ok(true),
-            Some(_) => Err(malformed()),
+        let newer: &[&str] = if all.version >= VERSION_CONNECTED {
+            &["upload", "fresh", "json", "keeps", "live", "aside"]
+        } else {
+            &[]
         };
+        let known = ["method", "path", "handler", "guard", "login", "public", "shared"];
+        only_keys(r, &[&known, newer].concat())?;
+        let text = |key: &str| text_of(r, key);
+        let flag = |key: &str| flag(r, key);
         let method = text("method").and_then(Method::from_name).ok_or_else(malformed)?;
         let path = text("path").and_then(|p| Path::parse(p).ok()).ok_or_else(malformed)?;
         let shown = format!("{} {path}", method.name());
@@ -117,19 +166,73 @@ fn server(body: &Map<String, Value>, entry: usize, all: &All) -> Res<(Vec<Route>
                 return refuse("J001", msg);
             }
         };
+        let upload = flag("upload")?;
+        if upload && !method.uploads() {
+            return refuse("J001", format!("{shown}: only POST and PUT take files"));
+        }
+        let fresh = r.get("fresh").map(|_| fresh(text("fresh")).ok_or_else(malformed)).transpose()?;
+        if fresh.is_some() && access != Access::Login {
+            return refuse(
+                "J001",
+                format!("{shown}: only a route behind the log-in asks for the password again"),
+            );
+        }
+        let json = r.get("json").map(|j| tools::body_type(j).ok_or_else(malformed)).transpose()?;
+        if json.is_some() && (upload || !method.takes_json()) {
+            return refuse("J001", format!("{shown}: only POST, PUT and PATCH take JSON, and no files then"));
+        }
+        let keeps = match r.get("keeps") {
+            None => None,
+            Some(Value::String(name)) if json.is_some() => Some(function(name, 1, &shown)?),
+            Some(_) => return Err(malformed()),
+        };
+        let json = json.map(|shape| Body { shape, keeps });
+        // `true`, or the time in its one form.
+        let live = match r.get("live") {
+            None => Live::No,
+            Some(Value::Bool(true)) => Live::Asked,
+            Some(every) => {
+                let text = every.as_str().ok_or_else(malformed)?;
+                let live = Live::every(text).map_err(|_| malformed())?;
+                Some(live).filter(|l| l.time().as_deref() == Some(text)).ok_or_else(malformed)?
+            }
+        };
+        if live != Live::No && json.is_some() {
+            return refuse("J001", format!("{shown}: a page sends no JSON"));
+        }
+        if !live.fits(method) {
+            return refuse("J001", format!("{shown}: this method has no live page"));
+        }
+        let aside = flag("aside")?;
+        if aside && (method != Method::Post || upload) {
+            return refuse("J001", format!("{shown}: only a POST without files runs aside"));
+        }
+        let mut route = Route { method, path, access, shared, upload, json, live, aside, fresh, handler: 0 };
         // Behind a guard or the log-in, a handler also takes who is signed in.
         let handler = text("handler").ok_or_else(malformed)?;
-        let handler = function(handler, if access == Access::Public { 1 } else { 2 }, &shown)?;
-        let route = Route { method, path, access, shared, handler };
+        route.handler = function(handler, route.params(), &shown)?;
         if routes.iter().any(|other| other.meets(&route)) {
             return refuse("J001", format!("{shown}: two routes meet"));
         }
-        if login.as_ref().is_some_and(|l| l.owns(&route.path)) {
-            return refuse("J001", format!("{shown}: the log-in answers this request"));
-        }
         routes.push(route);
     }
+    if let Some(l) = &login {
+        let pages = l.pages(routes.iter().any(|r| r.fresh.is_some()));
+        if let Some(r) = routes.iter().find(|r| l.owns(&r.path, &pages)) {
+            let shown = format!("{} {}", r.method.name(), r.path);
+            return refuse("J001", format!("{shown}: the log-in answers this request"));
+        }
+    }
+    if route::alone(&routes) {
+        return refuse("J001", "live routes without a page that is live");
+    }
     Ok((routes, login))
+}
+
+/// The seconds after `fresh`, which have one form only.
+fn fresh(text: Option<&str>) -> Option<u32> {
+    let seconds = accounts::fresh(text?).ok()?;
+    (Some(job::written(seconds).as_str()) == text).then_some(seconds)
 }
 
 /// The modules of a package, sorted by name.
@@ -159,8 +262,12 @@ fn public(name: &str, f: &Map<String, Value>) -> Res<bool> {
     }
 }
 
+pub(crate) fn text_of<'v>(object: &'v Map<String, Value>, key: &str) -> Option<&'v str> {
+    object.get(key).and_then(Value::as_str)
+}
+
 /// A key the judge does not know could mean something to another reader of the same artifact.
-fn only_keys(object: &Map<String, Value>, known: &[&str]) -> Res<()> {
+pub(crate) fn only_keys(object: &Map<String, Value>, known: &[&str]) -> Res<()> {
     match object.keys().find(|k| !known.contains(&k.as_str())) {
         Some(key) => refuse("J001", format!("unknown key {key:?}")),
         None => Ok(()),
@@ -175,10 +282,10 @@ fn identifier(s: &str) -> bool {
 }
 
 /// What every function is checked against.
-struct All<'a> {
+pub(crate) struct All<'a> {
     /// Sorted by module and then name.
     heads: &'a [Head<'a>],
-    modules: &'a [Module],
+    pub modules: &'a [Module],
     consts: usize,
     version: u64,
 }
@@ -220,13 +327,16 @@ fn capability((name, params): (&String, &Value)) -> Res<(Cap, Vec<String>)> {
             None if cap == Cap::HttpServe && params.len() != 1 => {
                 refuse("J004", "a server has exactly one port")
             }
+            None if cap == Cap::Mail && params.len() != 1 => {
+                refuse("J004", "a module has exactly one mail server")
+            }
             None => Ok((cap, params)),
         },
         None => refuse("J001", format!("malformed capability {name:?}")),
     }
 }
 
-fn strings(v: &Value) -> Option<Vec<String>> {
+pub(crate) fn strings(v: &Value) -> Option<Vec<String>> {
     v.as_array()?.iter().map(|s| s.as_str().map(String::from)).collect()
 }
 

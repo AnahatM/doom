@@ -4,6 +4,8 @@ use crate::doom::{doom, Doom, Res, TEXT_LIMIT};
 use doom_code::limits;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::TcpStream;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub(crate) const UNPROVEN: Doom = doom("R050", "the server could not prove that it is the right one");
@@ -15,7 +17,15 @@ pub(crate) const MALFORMED: Doom = doom("R050", "the response is not valid HTTP"
 pub(crate) struct Timed {
     pub stream: TcpStream,
     pub until: Instant,
+    /// Says that the whole server ends, for a connection on which an answer can take long.
+    pub ends: Option<Ends>,
 }
+
+/// Set once, when nothing long should go on any more.
+pub(crate) type Ends = Arc<AtomicBool>;
+
+/// How long a connection waits before it looks at that again.
+const LOOK: Duration = Duration::from_millis(250);
 
 impl Timed {
     fn left(&self) -> io::Result<Option<Duration>> {
@@ -28,8 +38,19 @@ impl Timed {
 
 impl Read for Timed {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.stream.set_read_timeout(self.left()?)?;
-        self.stream.read(buf)
+        loop {
+            let left = self.left()?;
+            let wait = if self.ends.is_some() { left.map(|left| left.min(LOOK)) } else { left };
+            self.stream.set_read_timeout(wait)?;
+            match self.stream.read(buf) {
+                Err(e) if wait != left && matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::WouldBlock) => {
+                    if self.ends.as_ref().is_some_and(|ends| ends.load(Ordering::Relaxed)) {
+                        return Err(ErrorKind::ConnectionAborted.into());
+                    }
+                }
+                done => return done,
+            }
+        }
     }
 }
 
@@ -66,6 +87,16 @@ impl<'a, R: Read> Source<'a, R> {
         Source { stream, buffer: Vec::new(), at: 0 }
     }
 
+    /// The stream, to write to it.
+    pub fn stream(&mut self) -> &mut R {
+        self.stream
+    }
+
+    /// Whether more was read than was asked for.
+    pub fn ahead(&self) -> bool {
+        self.at < self.buffer.len()
+    }
+
     /// Unread bytes, reading more if there are none. Empty at the end of the stream.
     fn peek(&mut self) -> Res<&[u8]> {
         if self.at >= self.buffer.len() {
@@ -100,6 +131,21 @@ impl<'a, R: Read> Source<'a, R> {
             return Err(MALFORMED);
         }
         Ok(line.to_vec())
+    }
+
+    /// Moves exactly so many bytes to `body`, which has room for them. What was not read ahead comes straight
+    /// from the stream.
+    pub fn fill(&mut self, wanted: usize, body: &mut Vec<u8>) -> Res<()> {
+        let ready = self.buffer.get(self.at..).unwrap_or_default();
+        let ready = ready.get(..wanted.min(ready.len())).unwrap_or_default();
+        body.extend_from_slice(ready);
+        self.at += ready.len();
+        let left = wanted - ready.len();
+        let read = Read::take(&mut *self.stream, left as u64).read_to_end(body).map_err(|e| failure(&e))?;
+        if read < left {
+            return Err(BROKEN);
+        }
+        Ok(())
     }
 
     /// Moves bytes to `body`: exactly `wanted` of them, or all until the stream ends.

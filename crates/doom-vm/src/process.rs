@@ -56,3 +56,23 @@ fn collect(child: &mut Child) -> Res<String> {
     }
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
+
+#[cfg(test)]
+#[cfg(unix)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_program_has_a_limit_for_its_text_and_its_time() {
+        let code = |program: &str, args: &[&str]| {
+            run(program, &args.iter().map(|s| s.to_string()).collect::<Vec<_>>()).map_err(|d| d.code)
+        };
+        assert_eq!(code("echo", &["a"]), Ok("a\n".into()));
+        // It would go on for ever.
+        assert_eq!(code("yes", &[]), Err("R012"));
+        // It says at once that nothing more comes, and does not end.
+        let begun = Instant::now();
+        assert_eq!(code("sh", &["-c", "exec >&-; sleep 300"]), Err("R050"));
+        assert!(begun.elapsed() < TIMEOUT * 20);
+    }
+}

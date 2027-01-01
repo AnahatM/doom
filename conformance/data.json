@@ -1,0 +1,4178 @@
+{
+ "about": "Tables in versions, statements that are checked before they run, where a program stopped and what it did (SPEC.md sections 2.14, 2.15, 6.10 and 14.12).",
+ "cases": [
+  {
+   "group": "where it stopped",
+   "name": "the-line-of-a-division",
+   "source": "module t\nfn main() {\n    let n = len(\"\")\n    print(1 / n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:4 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "the-calls-that-led-there",
+   "source": "module t\nfn main() {\n    outer(0)\n}\nfn outer(n: Int) {\n    print(inner(n))\n}\nfn inner(n: Int) -> Int {\n    return 1 / n\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:9 in inner\n    called at case.doom:6 in outer\n    called at case.doom:3 in main\n"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-contract-names-its-line-and-the-caller",
+   "source": "module t\nfn main() {\n    print(half(int(input(\"n\"))))\n}\nfn half(n: Int) -> Int\n    requires n > 0\n    requires n < 10\n{\n    return n / 2\n}\n",
+   "inputs": {
+    "n": "10"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:7 in half\n    called at case.doom:3 in main\n"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-promise-names-its-line",
+   "source": "module t\nfn main() {\n    print(f(int(input(\"n\"))))\n}\nfn f(n: Int) -> Int\n    ensures result > 0\n{\n    return n\n}\n",
+   "inputs": {
+    "n": "0"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:6 in f\n"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "an-expression-over-several-lines",
+   "source": "module t\nfn main() {\n    let xs = [1]\n    let all = [\n        xs[0],\n        xs[1],\n        xs[0]\n    ]\n    print(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:6 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "in-a-made-list",
+   "source": "module t\nfn main() {\n    let all = [\n        10 / n\n        for n in [2, 1, 0]\n    ]\n    print(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:4 in main\n"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "in-a-function-that-a-made-list-calls",
+   "source": "module t\nfn main() {\n    let all = [f(n) for n in [1, 0]]\n    print(all)\n}\nfn f(n: Int) -> Int {\n    return 1 / n\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:7 in f\n    called at case.doom:3 in main\n"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "after-a-loop-that-was-left",
+   "source": "module t\nfn main() {\n    let n = 0\n    while true {\n        n = n + 1\n        if n > 3 { break }\n    }\n    print([1][n])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:8 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "behind-a-branch",
+   "source": "module t\nfn main() {\n    let n = 0\n    if n == 0 {\n        n = 0\n    } else {\n        n = 1\n    }\n    print(5 % n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:9 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "in-the-condition-of-a-loop",
+   "source": "module t\nfn main() {\n    let n = 2\n    while 4 / n > 0 {\n        n = n - 1\n        print(n)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "1\n0\n",
+    "code": "    at case.doom:4 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "in-an-arm",
+   "source": "module t\nenum E { A, B(Int) }\nfn main() {\n    let e = E.B(0)\n    match e {\n        A => print(0),\n        B(n) => {\n            print(1 / n)\n        }\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:8 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-variable-that-changes-in-one-step",
+   "source": "module t\nfn main() {\n    let n = 9223372036854775806\n    n = n + 1\n    n = n + 1\n    print(n)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:5 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-statement-of-the-database",
+   "source": "module t\nneeds db\nstruct R { n: Int }\nfn main() {\n    let v = input(\"v\")\n    db.exec(\"CREATE TABLE t (n)\")\n    db.exec(\"\"\"\n        INSERT INTO t\n        VALUES ({v})\n        \"\"\")\n    for r in db.query[R](\"SELECT n FROM t\") { print(r.n) }\n}\n",
+   "inputs": {
+    "v": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:11 in main"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "the-budget",
+   "source": "module t\nfn main() {\n    let n = 0\n    while true {\n        n = n + 1\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "DOOMED[R010]"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-recursion-is-not-told-in-full",
+   "source": "module t\nfn main() { print(f(0)) }\nfn f(n: Int) -> Int {\n    return f(n + 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    called at case.doom:4 in f\n    and 195 calls before that\n"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "the-file-of-another-module",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n",
+    "src/main.doom": "module main\nimport util\nfn main() {\n    util.show(0)\n}\n",
+    "src/util.doom": "module util\npub fn show(n: Int) {\n    print(1 / n)\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at src/util.doom:3 in show\n    called at src/main.doom:4 in main\n"
+   }
+  },
+  {
+   "group": "where it stopped",
+   "name": "no-folder-of-this-computer",
+   "files": {
+    "t.doom": "module t\nfn main() { print([1][1]) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "    at t.doom:2 in main\n"
+    }
+   ]
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-file-from-elsewhere-has-only-its-name",
+   "files": {
+    "a/t.doom": "module t\nfn main() { print([1][1]) }\n",
+    "b/x": ""
+   },
+   "steps": [
+    {
+     "in": "b",
+     "args": [
+      "build",
+      "../a/t.doom",
+      "-o",
+      "t.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "b",
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "    at t.doom:2 in main\n"
+    }
+   ]
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-strange-name-is-replaced",
+   "files": {
+    "a`b.doom": "module t\nfn main() { print([1][1]) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "a`b.doom",
+      "-o",
+      "t.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "    at t.doom:2 in main\n"
+    }
+   ]
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-forged-line-breaks-the-seal",
+   "files": {
+    "t.doom": "module t\nfn main() { print([1][1]) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "replace": [
+      "t.doomed",
+      "\"t.doom\"]",
+      "\"u.doom\"]"
+     ]
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 2,
+     "code": "J002"
+    }
+   ]
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-test-says-where",
+   "files": {
+    "t.doom": "module t\npub fn f(n: Int) -> Int {\n    return 1 / n\n}\nfn main() {}\n",
+    "t_test.doom": "module t_test\nimport t\nfn test_f() -> Bool {\n    return t.f(0) == 1\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "test",
+      "t_test.doom"
+     ],
+     "exit": 1,
+     "stdout": "FAILED  test_f\nt_test.doom:3: it was stopped: DOOMED[R003]: division by zero\n    at t.doom:3 in f\n    called at t_test.doom:4 in test_f\n0 passed, 1 failed\n"
+    }
+   ]
+  },
+  {
+   "group": "where it stopped",
+   "name": "a-server-tells-its-operator-and-no-visitor",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => show\nfn main() {}\nfn show(req: Request) -> Html {\n    let n = int(req.query[\"n\"] ?? \"1\")\n    let part = share(n)\n    return html(\"{part}\")\n}\nfn share(n: Int) -> Int { return 10 / n }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /?n=0 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /?n=2 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "5"
+    }
+   ],
+   "expect": {
+    "code": "(this request was stopped, fail-closed)\n    at case.doom:10 in share\n    called at case.doom:7 in show\n"
+   }
+  },
+  {
+   "group": "trace",
+   "name": "calls-results-and-conditions",
+   "files": {
+    "t.doom": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let key = secret(\"KEY\")\n    print(greet(input(\"name\"), key))\n}\nfn greet(name: Str, key: Str) -> Str {\n    if name == \"\" { return \"nobody\" }\n    return \"hello {name}\"\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "env": {
+      "DOOM_SECRET_KEY": "hunter2-hunter2"
+     },
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "name=Ann"
+     ],
+     "exit": 0,
+     "code": "greet(\"Ann\", [REDACTED])\n",
+     "stdout": "hello Ann\n"
+    },
+    {
+     "env": {
+      "DOOM_SECRET_KEY": "hunter2-hunter2"
+     },
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "name=Ann"
+     ],
+     "exit": 0,
+     "code": "condition is false\n"
+    },
+    {
+     "env": {
+      "DOOM_SECRET_KEY": "hunter2-hunter2"
+     },
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "name=Ann"
+     ],
+     "exit": 0,
+     "code": "greet gives \"hello Ann\"\n"
+    },
+    {
+     "env": {
+      "DOOM_SECRET_KEY": "hunter2-hunter2"
+     },
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "name=Ann"
+     ],
+     "exit": 0,
+     "code": "t.doom:5             print(\"hello Ann\")\n"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "a-secret-never-shows",
+   "files": {
+    "t.doom": "module t\nneeds secrets(\"KEY\")\nfn main() {\n    let key = secret(\"KEY\")\n    print(greet(input(\"name\"), key))\n}\nfn greet(name: Str, key: Str) -> Str {\n    if name == \"\" { return \"nobody\" }\n    return \"hello {name}\"\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "env": {
+      "DOOM_SECRET_KEY": "hunter2-hunter2"
+     },
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace-json",
+      "--input",
+      "name=Ann",
+      "--trace-file",
+      "trace"
+     ],
+     "exit": 0,
+     "stdout": "hello Ann\n"
+    },
+    {
+     "replace": [
+      "trace",
+      "\"name\":\"secret\",\"value\":\"[REDACTED]\"}",
+      "x"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "a-trace-in-a-file-replaces-nothing",
+   "files": {
+    "t.doom": "module t\nfn main() { print(1) }\n",
+    "trace": "mine"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace-file",
+      "trace"
+     ],
+     "exit": 1,
+     "code": "cannot write the trace",
+     "stdout": ""
+    },
+    {
+     "replace": [
+      "trace",
+      "mine",
+      "x"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "lines-of-json",
+   "files": {
+    "t.doom": "module t\nfn main() {\n    print(1)\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace-json"
+     ],
+     "exit": 0,
+     "code": "{\"args\":[\"1\"],\"depth\":0,\"event\":\"effect\",\"file\":\"t.doom\",\"function\":\"main\",\"line\":3,\"name\":\"print\",\"value\":\"none\"}\n"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "text-from-outside-stays-on-its-line",
+   "files": {
+    "t.doom": "module t\nfn main() { print(len(input(\"x\"))) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "x=\u001b[2J\ntrace  t.doom:9  \u202e"
+     ],
+     "exit": 0,
+     "code": "input(\"x\") gives \"\\u001b[2J\\u000atrace  t.doom:9  \\u202e\"\n"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "a-long-value-is-cut",
+   "files": {
+    "t.doom": "module t\nfn main() { print(len(text.repeat(input(\"x\"), 1000))) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "x=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+     ],
+     "exit": 0,
+     "code": "a\" and 120 more\n",
+     "stdout": "200000\n"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "values-of-the-database",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nfn main() {\n    let v = \"x\"\n    db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\")\n    db.exec(\"INSERT INTO t (a) VALUES ({v})\")\n    print(len(db.query[R](\"SELECT a FROM t\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace"
+     ],
+     "exit": 0,
+     "code": "db.exec(\"INSERT INTO t (a) VALUES (?)\", [\"x\"]) gives 1\n",
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace"
+     ],
+     "exit": 0,
+     "code": "db.query(\"SELECT a FROM t\", []) gives [[\"x\"]]\n"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "where-it-stops",
+   "files": {
+    "t.doom": "module t\nfn main() {\n    print([1][len(input(\"n\"))])\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "n=a"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R002]: index out of bounds\nDOOMED[R002]: index out of bounds (execution"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "a-password-in-a-form-is-hidden",
+   "files": {
+    "t.doom": "module t\nfn main() {\n    let r = Request { method: \"POST\", path: map(), query: map(), form: put(map(), \"password\", input(\"password\")), headers: map(), body: \"\" }\n    print(len(keys(ask(r))))\n}\nfn ask(r: Request) -> Map[Str] { return r.form }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--trace",
+      "--input",
+      "password=hunter2-hunter2"
+     ],
+     "exit": 0,
+     "code": "ask([\"POST\", {}, {}, {\"password\": [REDACTED]}, {}, \"\"])\n",
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "one-test",
+   "files": {
+    "t_test.doom": "module t_test\nfn test_a() -> Bool { return f(2) == 4 }\nfn test_b() -> Bool { return f(3) == 5 }\nfn f(n: Int) -> Int { return n * 2 }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "test",
+      "t_test.doom",
+      "--trace",
+      "test_a"
+     ],
+     "exit": 0,
+     "stdout": "trace  t_test.doom:2          test_a()\ntrace  t_test.doom:4            f(2)\ntrace  t_test.doom:4            f gives 4\ntrace  t_test.doom:2          test_a gives true\nok      test_a\n1 passed, 0 failed\n"
+    },
+    {
+     "args": [
+      "test",
+      "t_test.doom",
+      "--trace",
+      "test_c"
+     ],
+     "exit": 1,
+     "code": "there is no test \"test_c\""
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "a-deployed-program-has-no-trace--trace",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS t (a TEXT)\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed",
+      "--trace"
+     ],
+     "exit": 2,
+     "code": "the Deployfile decides"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "a-deployed-program-has-no-trace--trace-json",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS t (a TEXT)\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed",
+      "--trace-json"
+     ],
+     "exit": 2,
+     "code": "the Deployfile decides"
+    }
+   ]
+  },
+  {
+   "group": "trace",
+   "name": "a-deployed-program-has-no-trace--trace-file",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nfn main() { db.exec(\"CREATE TABLE IF NOT EXISTS t (a TEXT)\") }\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed",
+      "--trace-file",
+      "x"
+     ],
+     "exit": 2,
+     "code": "the Deployfile decides"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-wrong-column",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id, nmae FROM customers\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: no column 'nmae' in customers; did you mean 'name'?"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: no column 'nmae' in customers; did you mean 'name'?"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-wrong-column-with-a-short-name-for-the-table",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT c.id, c.nam FROM customers c\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: no column 'nam' in customers; did you mean 'name'?"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: no column 'nam' in customers; did you mean 'name'?"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-wrong-column-in-a-condition",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"DELETE FROM customers WHERE agee > 3\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: no column 'agee' in customers; did you mean 'age'?"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: no column 'agee' in customers; did you mean 'age'?"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-wrong-column-in-an-insert",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"INSERT INTO customers (id, neme) VALUES ('a', 'b')\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: no column 'neme' in customers; did you mean 'name'?"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: no column 'neme' in customers; did you mean 'name'?"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-wrong-column-in-an-update",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"UPDATE customers SET nmae = 'x'\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: no column 'nmae' in customers"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: no column 'nmae' in customers"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-column-like-no-other",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id, zzzzzzzz FROM customers\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: no column 'zzzzzzzz' in customers\n"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: no column 'zzzzzzzz' in customers\n"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-wrong-table",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id, name FROM custmers\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: there is no table 'custmers'; did you mean 'customers'?"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: there is no table 'custmers'; did you mean 'customers'?"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-table-that-nobody-makes",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id, name FROM people\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: there is no table 'people'; if another program makes it, name its database with --db"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: there is no table 'people'; if another program makes it, name its database with --db"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-syntax-error",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"DELETE customers WHERE age = 1\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: this is no SQL, near \"customers\""
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: this is no SQL, near \"customers\""
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "not-finished",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"DELETE FROM customers WHERE\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: the database would refuse this: incomplete input"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: the database would refuse this: incomplete input"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "the-line-in-a-long-text",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"\"\"\n        DELETE FROM customers\n        WHERE name = 'x'\n        AND agee > 3\n        \"\"\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:9: error[B046]: no column 'agee'"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:9: warning[B046]: no column 'agee'"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "the-line-behind-a-value-in-quotes",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    let v = \"x\"\n    db.exec(\"\"\"\n        DELETE FROM customers\n        WHERE name = '{v}'\n        AND agee > {v}\n        \"\"\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:10: error[B046]: no column 'agee'"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:10: warning[B046]: no column 'agee'"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "too-few-columns",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id FROM customers\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: this query gives 1 column, and the struct has 2 fields"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: this query gives 1 column, and the struct has 2 fields"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "too-many-columns",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT * FROM customers\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: this query gives 6 columns, and the struct has 2 fields"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: this query gives 6 columns, and the struct has 2 fields"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "too-many-values",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"INSERT INTO customers (id, name) VALUES ('a', 'b', 'c')\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: the database would refuse this: 3 values for 2 columns"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: the database would refuse this: 3 values for 2 columns"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-function-that-is-not-there",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id, uper(name) FROM customers\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: the database would refuse this: no such function: uper"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: the database would refuse this: no such function: uper"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-text-is-no-number",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { name: Int }\nfn main() {\n    db.exec(\"CREATE TABLE c (name TEXT)\")\n    for c in db.query[C](\"SELECT name FROM c\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: 'name' of c is TEXT, so it never fits the field 'name', which is Int"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: 'name' of c is TEXT, so it never fits the field 'name', which is Int"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-text-is-no-answer",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { ok: Option[Bool] }\nfn main() {\n    db.exec(\"CREATE TABLE c (ok VARCHAR(5))\")\n    for c in db.query[C](\"SELECT ok FROM c\") { print(c.ok ?? false) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: 'ok' of c is VARCHAR(5), so it never fits the field 'ok', which is Bool"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: 'ok' of c is VARCHAR(5), so it never fits the field 'ok', which is Bool"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-fraction-is-no-whole-number",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { p: Int }\nfn main() {\n    db.exec(\"CREATE TABLE c (p REAL)\")\n    for c in db.query[C](\"SELECT p FROM c\") { print(c.p) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: 'p' of c is REAL, so it never fits the field 'p', which is Int"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: 'p' of c is REAL, so it never fits the field 'p', which is Int"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "everything-is-reported-at-once",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"DELETE FROM a\")\n    db.exec(\"DELETE FROM b\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: there is no table 'b'"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:7: warning[B046]: there is no table 'b'"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-second-statement-in-one-text",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"DELETE FROM customers; DROP TABLE customers\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: the database would refuse this: a template must hold exactly one SQL statement"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: the database would refuse this: a template must hold exactly one SQL statement"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "another-file-is-out-of-reach",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.exec(\"ATTACH 'x.db' AS x\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: the database would refuse this: not authorized"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: the database would refuse this: not authorized"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "the-tables-of-the-runtime",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    db.query(\"SELECT name FROM _doom_migrations\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:6: error[B046]: there is no table '_doom_migrations'"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:6: warning[B046]: there is no table '_doom_migrations'"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-right-program",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id, name FROM customers ORDER BY lower(name) LIMIT 5\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "tables-in-any-order",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    db.query(\"SELECT a, b, c FROM t\")\n    db.exec(\"CREATE INDEX i ON t (b)\")\n    db.exec(\"ALTER TABLE t ADD COLUMN c TEXT DEFAULT ''\")\n    db.exec(\"CREATE TABLE t (a TEXT, b TEXT)\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "tables-of-another-module",
+   "files": {
+    "t.doom": "module t\nimport store\nneeds db\nfn main() {\n    store.open()\n    db.query(\"SELECT a FROM t\")\n}\n",
+    "store.doom": "module store\nneeds db\npub fn open() { db.exec(\"CREATE TABLE t (a TEXT)\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-column-that-comes-later",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str, b: Str }\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    db.exec(\"ALTER TABLE t ADD COLUMN b TEXT DEFAULT ''\")\n    db.query[R](\"SELECT * FROM t\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "tables-that-are-taken-away",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE a (x TEXT)\")\n    db.exec(\"ALTER TABLE a RENAME TO b\")\n    db.query(\"SELECT x FROM b\")\n    db.query(\"SELECT y FROM c\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:5: note: the statements for the database are not checked: "
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "tables-in-two-ways",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    if input(\"a\") == \"\" { db.exec(\"CREATE TABLE a (x TEXT)\") } else { db.exec(\"CREATE TABLE a (y TEXT)\") }\n    db.query(\"SELECT y FROM a\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "note: the statements for the database are not checked: "
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "no-tables-at-all",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() { db.query(\"SELECT y FROM c\") }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:3: note: the statements for the database are not checked: "
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-statement-that-was-made-to-be-slow",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE a (x TEXT)\")\n    db.exec(\"CREATE TABLE b AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) AS m FROM n\")\n    db.query(\"SELECT x FROM a\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "note: the statements for the database are not checked: "
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "views-that-double",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE v0 (a TEXT)\")\n    db.exec(\"CREATE VIEW v1 AS SELECT x.a FROM v0 x, v0 y\")\n    db.exec(\"CREATE VIEW v2 AS SELECT x.a FROM v1 x, v1 y\")\n    db.exec(\"CREATE VIEW v3 AS SELECT x.a FROM v2 x, v2 y\")\n    db.exec(\"CREATE VIEW v4 AS SELECT x.a FROM v3 x, v3 y\")\n    db.exec(\"CREATE VIEW v5 AS SELECT x.a FROM v4 x, v4 y\")\n    db.exec(\"CREATE VIEW v6 AS SELECT x.a FROM v5 x, v5 y\")\n    db.exec(\"CREATE VIEW v7 AS SELECT x.a FROM v6 x, v6 y\")\n    db.exec(\"CREATE VIEW v8 AS SELECT x.a FROM v7 x, v7 y\")\n    db.exec(\"CREATE VIEW v9 AS SELECT x.a FROM v8 x, v8 y\")\n    db.exec(\"CREATE VIEW v10 AS SELECT x.a FROM v9 x, v9 y\")\n    db.exec(\"CREATE VIEW v11 AS SELECT x.a FROM v10 x, v10 y\")\n    db.exec(\"CREATE VIEW v12 AS SELECT x.a FROM v11 x, v11 y\")\n    db.exec(\"CREATE VIEW v13 AS SELECT x.a FROM v12 x, v12 y\")\n    db.exec(\"CREATE VIEW v14 AS SELECT x.a FROM v13 x, v13 y\")\n    db.exec(\"CREATE VIEW v15 AS SELECT x.a FROM v14 x, v14 y\")\n    db.query(\"SELECT a FROM v15\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:20: error[B046]: the database would refuse this: too many FROM clause terms"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:20: warning[B046]: the database would refuse this: too many FROM clause terms"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-column-that-is-left-out",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT, b TEXT)\")\n    db.exec(\"INSERT INTO t (b) VALUES ('x')\")\n    for r in db.query[R](\"SELECT a FROM t\") { print(r.a) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "'a' of t can be NULL, and 'a' cannot hold that: line 6 leaves it out"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-column-that-is-set-to-null",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT, b TEXT)\")\n    db.exec(\"UPDATE t SET a = NULL WHERE b = 'x'\")\n    for r in db.query[R](\"SELECT a FROM t\") { print(r.a) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "line 6 sets it to NULL"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-column-of-an-outer-join",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT NOT NULL, b TEXT NOT NULL)\")\n    db.exec(\"CREATE TABLE u (a TEXT NOT NULL, b TEXT NOT NULL)\")\n    for r in db.query[R](\"SELECT u.a FROM t LEFT JOIN u ON u.b = t.b\") { print(r.a) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "the join gives NULL where nothing fits"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "a-sum-of-nothing",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { n: Int }\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER NOT NULL)\")\n    for r in db.query[R](\"SELECT sum(n) FROM t\") { print(r.n) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "sum() gives NULL if there are no rows"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "numbers-in-a-text-field",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { n: Str }\nfn main() {\n    db.exec(\"CREATE TABLE t (n INTEGER NOT NULL)\")\n    for r in db.query[R](\"SELECT n FROM t\") { print(r.n) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "a number in it does not fit the field 'n', which is Str"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "no-note-without-a-reason",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str, n: Int }\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT, b TEXT DEFAULT '')\")\n    db.exec(\"INSERT INTO t (a) VALUES ('x')\")\n    for r in db.query[R](\"SELECT a, count(*) FROM t\") { print(r.a) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom",
+      "--json"
+     ],
+     "exit": 0,
+     "stdout": "{\"capabilities\":\"db\",\"findings\":[],\"hardened\":[],\"ok\":true}\n"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "json-has-line-and-advice",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct C { id: Id, name: Str }\nfn main() {\n    db.exec(\"CREATE TABLE IF NOT EXISTS customers (id TEXT PRIMARY KEY, name TEXT NOT NULL, age INTEGER NOT NULL, price REAL NOT NULL, note TEXT, n INTEGER)\")\n    for c in db.query[C](\"SELECT id, nmae FROM customers\") { print(c.name) }\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom",
+      "--json"
+     ],
+     "exit": 1
+    },
+    {
+     "args": [
+      "build",
+      "t.doom",
+      "--json"
+     ],
+     "exit": 0,
+     "stdout": "{\"artifact\":\"t.doomed\",\"capabilities\":\"db\",\"findings\":[],\"hardened\":[],\"ok\":true,\"signed\":\"no\",\"warnings\":[{\"code\":\"B046\",\"file\":\"t.doom\",\"fix\":\"Correct the name or the number of columns. Give the struct one field for each selected column, in this order, with the type that the table declares. If the table is new, add a migration for it. If another program makes it, give a database that has it: doom check --db app.sqlite.\",\"line\":6,\"message\":\"no column 'nmae' in customers; did you mean 'name'?\",\"title\":\"a statement does not fit the tables\"}]}\n"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "the-tables-of-a-database",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nfn main() { for r in db.query[R](\"SELECT a FROM other\") { print(r.a) } }\n",
+    "u.doom": "module u\nneeds db\nstruct R { a: Str }\nfn main() { for r in db.query[R](\"SELECT b FROM other\") { print(r.a) } }\n"
+   },
+   "steps": [
+    {
+     "sql": [
+      "app.db",
+      "CREATE TABLE other (a TEXT)"
+     ]
+    },
+    {
+     "args": [
+      "check",
+      "t.doom",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "check",
+      "u.doom",
+      "--db",
+      "app.db"
+     ],
+     "exit": 1,
+     "code": "no column 'b' in other"
+    },
+    {
+     "absent": [
+      "none.db"
+     ],
+     "args": [
+      "check",
+      "t.doom",
+      "--db",
+      "none.db"
+     ],
+     "exit": 1,
+     "code": "there is no database none.db"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "nothing-in-the-database-changes",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    db.exec(\"DROP TABLE other\")\n    db.exec(\"DELETE FROM other\")\n    db.exec(\"CREATE TABLE new (a TEXT)\")\n}\n"
+   },
+   "steps": [
+    {
+     "sql": [
+      "app.db",
+      "CREATE TABLE other (a TEXT)",
+      "INSERT INTO other VALUES ('x')"
+     ]
+    },
+    {
+     "args": [
+      "check",
+      "t.doom",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0
+    },
+    {
+     "write": {
+      "u.doom": "module u\nneeds db\nstruct R { a: Str, n: Int }\nfn main() {\n    for r in db.query[R](\"SELECT a, (SELECT count(*) FROM sqlite_schema) FROM other\") { print(\"{r.a} {r.n}\") }\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "u.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "u.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "x 1\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "each-runs-once",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    },
+    {
+     "args": [
+      "db",
+      "status",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-new-one-runs-on-what-is-there",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    print(db.query(\"SELECT b, c FROM a\"))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "[[x, 7]]\n"
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "[[x, 7]]\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "they-run-before-main-and-are-on-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n",
+    "audit": [
+     {
+      "event": "db.migrated",
+      "migration": "001 a"
+     },
+     {
+      "event": "db.migrated",
+      "migration": "002 b"
+     }
+    ]
+   },
+   "args": [
+    "--audit"
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "one-that-was-changed",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R046]",
+     "stdout": ""
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "changed after it ran; undo that, and write a new one (execution stopped, fail-closed)\n    at migration \"001 a\"",
+     "stdout": ""
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "one-with-a-blank-more",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT  NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R046]",
+     "stdout": ""
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "migration \"001 a\"",
+     "stdout": ""
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "one-that-is-missing",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R046]",
+     "stdout": ""
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "is not in the program (execution stopped, fail-closed)\n    at migration \"002 b\"",
+     "stdout": ""
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "one-with-another-name",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 c\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R046]",
+     "stdout": ""
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "migration \"002 b\"",
+     "stdout": ""
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "another-order",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"000 z\" {\n    db.exec(\"CREATE TABLE z (a TEXT)\")\n}\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R046]",
+     "stdout": ""
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "stand in another order than they ran; a new one comes last",
+     "stdout": ""
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "one-in-between",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"001b\" {\n    db.exec(\"CREATE TABLE z (a TEXT)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R046]",
+     "stdout": ""
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "migration \"002 b\"",
+     "stdout": ""
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "all-or-nothing",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002\" {\n    db.exec(\"CREATE TABLE z (a TEXT)\")\n    db.exec(\"INSERT INTO z VALUES ('x')\")\n    db.exec(\"INSERT INTO a (b) VALUES (NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R050]: database rejected the statement (execution stopped, fail-closed)\n    at migration \"002\", statement 3",
+     "stdout": ""
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002\" {\n    db.exec(\"CREATE TABLE z (a TEXT)\")\n}\nfn main() {\n    print(len(db.query(\"SELECT a FROM z\")))\n}\n"
+     }
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "0\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-database-from-before",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE IF NOT EXISTS a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n    print(db.query(\"SELECT b, c FROM a\"))\n}\n"
+   },
+   "steps": [
+    {
+     "sql": [
+      "app.db",
+      "CREATE TABLE a (b TEXT NOT NULL)",
+      "INSERT INTO a VALUES ('old')"
+     ]
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "[[old, 7]]\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-program-without-migrations",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n",
+    "u.doom": "module u\nneeds db\nfn main() { print(len(db.query(\"SELECT b FROM a\"))) }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "build",
+      "u.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "u.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-record-that-somebody-forged",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "sql": [
+      "app.db",
+      "UPDATE _doom_migrations SET name = char(27) || '[2J' || char(10) || 'ok'"
+     ]
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "    at a migration with a broken name\n",
+     "stdout": ""
+    },
+    {
+     "args": [
+      "db",
+      "status",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-record-of-another-form",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "sql": [
+      "app.db",
+      "CREATE TABLE _doom_migrations (x TEXT)"
+     ]
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 3,
+     "code": "the record of the migrations could not be read",
+     "stdout": ""
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-long-one-has-a-budget-of-its-own",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"1\" {\n    db.exec(\"CREATE TABLE n (i INTEGER)\")\n    db.exec(\"INSERT INTO n WITH RECURSIVE x(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM x WHERE i < 200000) SELECT i FROM x\")\n}\nfn main() {\n    print(db.query(\"SELECT max(i) FROM n\"))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--fuel",
+      "100000"
+     ],
+     "exit": 0,
+     "stdout": "[[200000]]\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-read-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.query(\"SELECT name FROM _doom_migrations\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-count-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.query(\"SELECT count(*) FROM _Doom_Migrations\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-delete-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"DELETE FROM _doom_migrations\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-update-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"UPDATE _doom_migrations SET digest = 'x'\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-insert-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO _doom_migrations VALUES ('x', 9, 'y', 0)\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-drop-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"DROP TABLE _doom_migrations\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-rename-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"ALTER TABLE a RENAME TO _doom_b\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-make-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"CREATE TABLE _doom_b (a TEXT)\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-trigger-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"CREATE TRIGGER x AFTER INSERT ON a BEGIN DELETE FROM _doom_migrations; END\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-index-the-record",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"CREATE INDEX x ON _doom_migrations (name)\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-program-cannot-copy-its-database",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"VACUUM INTO 'copy.db'\")\n    print(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-value-in-one",
+   "source": "module t\nneeds db\nmigrate \"a\" {\n    db.exec(\"CREATE TABLE a (b TEXT DEFAULT '{x}')\")\n}\nconst x = \"y\"\nfn main() {\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "something-else-in-one",
+   "source": "module t\nneeds db\nmigrate \"a\" {\n    print(1)\n}\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-secret-in-one",
+   "source": "module t\nneeds db, secrets(\"K\")\nmigrate \"a\" {\n    db.exec(\"CREATE TABLE a (b TEXT)\")\n    let k = secret(\"K\")\n}\nfn main() { print(secret(\"K\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-query-in-one",
+   "source": "module t\nneeds db\nmigrate \"a\" { db.query(\"SELECT 1\") }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-loop-in-one",
+   "source": "module t\nneeds db\nmigrate \"a\" { for x in [1] { db.exec(\"CREATE TABLE a (b TEXT)\") } }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-function-call-in-one",
+   "source": "module t\nneeds db\nmigrate \"a\" { f() }\nfn f() { db.exec(\"CREATE TABLE a (b TEXT)\") }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "joined-text-in-one",
+   "source": "module t\nneeds db\nmigrate \"a\" { db.exec(\"CREATE TABLE a \" + \"(b TEXT)\") }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "an-empty-one",
+   "source": "module t\nneeds db\nmigrate \"a\" {}\nfn main() { db.exec(\"CREATE TABLE a (b TEXT)\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "without-the-permission",
+   "source": "module t\nmigrate \"a\" { db.exec(\"CREATE TABLE a (b TEXT)\") }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "case.doom:2"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-same-name-twice",
+   "source": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:6"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-name-with-an-escape",
+   "source": "module t\nneeds db\nmigrate \"a\\nb\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "no-name",
+   "source": "module t\nneeds db\nmigrate { db.exec(\"CREATE TABLE a (b TEXT)\") }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "one-that-numbers-records",
+   "source": "module t\nneeds db\nmigrate \"a\" {\n    db.exec(\"CREATE TABLE a (id INTEGER PRIMARY KEY, b TEXT)\")\n}\nfn main() {\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-key-in-one",
+   "source": "module t\nneeds db\nmigrate \"a\" {\n    db.exec(\"CREATE TABLE a (b TEXT)\")\n    db.exec(\"INSERT INTO a VALUES ('AKIAIOSFODNN7EXAMPLE')\")\n}\nfn main() {\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B033",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "one-in-another-module",
+   "files": {
+    "t.doom": "module t\nimport store\nfn main() { store.f() }\n",
+    "store.doom": "module store\nneeds db\nmigrate \"a\" { db.exec(\"CREATE TABLE a (b TEXT)\") }\npub fn f() { db.exec(\"DELETE FROM a\") }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "store.doom:3"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "the-word-is-free-elsewhere",
+   "source": "module t\nfn main() {\n    let migrate = 2\n    print(migrate(migrate))\n}\nfn migrate(migrate: Int) -> Int { return migrate + 1 }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3\n"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "a-mistake-is-found-before-it-runs",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002\" {\n    db.exec(\"ALTER TABLE b ADD COLUMN c TEXT\")\n}\nfn main() {\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: there is no table 'b'"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-column-that-old-rows-cannot-have",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c TEXT NOT NULL\")\n}\nfn main() {\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0,
+     "code": "t.doom:7: note: 'c' is NOT NULL and has no DEFAULT, so this stops as soon as a has a row"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "statements-fit-the-tables-after-the-last-one",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nmigrate \"003\" {\n    db.exec(\"ALTER TABLE a DROP COLUMN b\")\n}\nfn main() {\n    db.query(\"SELECT c FROM a\")\n    db.query(\"SELECT b FROM a\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:14: error[B046]: no column 'b' in a"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "the-layout",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate   \"a\"{db.exec( \"CREATE TABLE a (b TEXT)\" )}\nmigrate \"b\" {\ndb.exec(\"DELETE FROM a\") db.exec(\"DELETE FROM a\")}\nfn main(){}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "fmt",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "replace": [
+      "t.doom",
+      "migrate \"a\" { db.exec(\"CREATE TABLE a (b TEXT)\") }\nmigrate \"b\" {\n    db.exec(\"DELETE FROM a\")\n    db.exec(\"DELETE FROM a\")\n}\nfn main() {}\n",
+      "x"
+     ]
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "tests-find-the-tables",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\npub fn add() -> Int { return db.exec(\"INSERT INTO a (b) VALUES ('x')\") }\nfn main() {\n}\n",
+    "t_test.doom": "module t_test\nimport t\nfn test_add() -> Bool { return t.add() == 1 }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "test",
+      "t_test.doom"
+     ],
+     "exit": 0,
+     "stdout": "ok      test_add\n1 passed, 0 failed\n"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "no-migrations-in-tests",
+   "files": {
+    "t_test.doom": "module t_test\nneeds db\nmigrate \"a\" { db.exec(\"CREATE TABLE a (b TEXT)\") }\nfn test_a() -> Bool { return true }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "test",
+      "t_test.doom"
+     ],
+     "exit": 1,
+     "code": "a file with tests has no migrations"
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-server-has-them-before-its-first-visitor",
+   "files": {
+    "t.doom": "module t\nneeds db, http.serve(\"$PORT\")\nroute GET \"/\" public => show\nmigrate \"1\" { db.exec(\"CREATE TABLE a (b TEXT)\") }\nfn main() {}\nfn show(req: Request) -> Html {\n    let n = len(db.query(\"SELECT b FROM a\"))\n    return html(\"{n}\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    }
+   ],
+   "start": {
+    "args": [
+     "run",
+     "t.doomed",
+     "--db",
+     "app.db"
+    ]
+   },
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    }
+   ],
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "servers and people",
+   "name": "review-names-what-is-taken-away",
+   "files": {
+    "a/t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n",
+    "b/t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002\" {\n    db.exec(\"DROP TABLE a\")\n}\nfn main() {\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "review",
+      "a/t.doom",
+      "b/t.doom"
+     ],
+     "exit": 4,
+     "stdout": "t -> t: 1 changed, 1 of them wider\nWIDER  migration  new migration \"002\", which deletes a table  (t.doom:6)\n"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "review-of-a-harmless-one",
+   "files": {
+    "a/t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n",
+    "b/t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "review",
+      "a/t.doom",
+      "b/t.doom"
+     ],
+     "exit": 0,
+     "stdout": "t -> t: 2 changed, and nothing became wider\n       migration  new migration \"002 b\"  (t.doom:6)\n       table      table a has now c INTEGER NOT NULL\n"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "review-of-one-that-was-changed",
+   "files": {
+    "a/t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n}\n",
+    "b/t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "review",
+      "a/t.doom",
+      "b/t.doom"
+     ],
+     "exit": 4
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "status",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"t.doom\"\n[grants]\ndb = true\n",
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "app.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n}\n"
+     }
+    },
+    {
+     "args": [
+      "db",
+      "status",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0
+    },
+    {
+     "absent": [
+      "none.db"
+     ],
+     "args": [
+      "db",
+      "status",
+      "--db",
+      "none.db"
+     ],
+     "exit": 1,
+     "code": "there is no database none.db"
+    },
+    {
+     "write": {
+      "t.doom": "module t\nneeds db\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n}\n"
+     }
+    },
+    {
+     "args": [
+      "db",
+      "status",
+      "--db",
+      "app.db"
+     ],
+     "exit": 1,
+     "code": "R046"
+    },
+    {
+     "args": [
+      "db",
+      "status"
+     ],
+     "exit": 1,
+     "code": "--db FILE"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "a-copy",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n    print(len(db.query(\"SELECT b FROM a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "1\n"
+    },
+    {
+     "args": [
+      "db",
+      "backup",
+      "copy.db",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "copied to copy.db\n"
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "copy.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed",
+      "--db",
+      "app.db"
+     ],
+     "exit": 0,
+     "stdout": "2\n"
+    },
+    {
+     "args": [
+      "db",
+      "backup",
+      "copy.db",
+      "--db",
+      "app.db"
+     ],
+     "exit": 1,
+     "code": "something is there already"
+    },
+    {
+     "args": [
+      "db",
+      "backup",
+      "t.doom",
+      "--db",
+      "app.db"
+     ],
+     "exit": 1,
+     "code": "something is there already"
+    },
+    {
+     "args": [
+      "db",
+      "backup",
+      "no/copy.db",
+      "--db",
+      "app.db"
+     ],
+     "exit": 1,
+     "code": "cannot write"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "a-server-tries-them-first",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n}\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed"
+     ],
+     "exit": 0
+    },
+    {
+     "write": {
+      "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c TEXT NOT NULL\")\n}\nfn main() {\n}\n"
+     }
+    },
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 1,
+     "code": "J012"
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "a-server-refuses-one-that-was-changed",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed"
+     ],
+     "exit": 0
+    },
+    {
+     "write": {
+      "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT)\")\n}\nfn main() {\n}\n"
+     }
+    },
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 2,
+     "code": "J012"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "a-server-takes-a-new-one",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n    db.exec(\"INSERT INTO a (b) VALUES ('x')\")\n}\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed"
+     ],
+     "exit": 0
+    },
+    {
+     "write": {
+      "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nmigrate \"002 b\" {\n    db.exec(\"ALTER TABLE a ADD COLUMN c INTEGER NOT NULL DEFAULT 7\")\n}\nfn main() {\n}\n"
+     }
+    },
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "db",
+      "status"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "db",
+      "status",
+      "--db",
+      "app.db"
+     ],
+     "exit": 1,
+     "code": "leave out --db"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "a-server-knows-its-own-tables",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "sql": [
+      "srv/app.db",
+      "CREATE TABLE a (z TEXT)"
+     ]
+    },
+    {
+     "write": {
+      "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n"
+     }
+    },
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 1,
+     "code": "J012"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "a-server-refuses-what-it-cannot-try",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE a (b TEXT)\")\n    db.exec(\"CREATE TABLE c AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) AS m FROM n\")\n}\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\ndb = true\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "write": {
+      "dev/app.doom": "module app\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE a (b TEXT)\")\n    db.exec(\"CREATE TABLE c AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) AS m FROM n\")\n}\n"
+     }
+    },
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 1,
+     "code": "J012"
+    }
+   ]
+  },
+  {
+   "group": "servers and people",
+   "name": "a-server-may-not-allow-a-database",
+   "files": {
+    "dev/Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"app.doom\"\n[grants]\ndb = true\n",
+    "dev/app.doom": "module app\nneeds db\nmigrate \"001 a\" {\n    db.exec(\"CREATE TABLE a (b TEXT NOT NULL)\")\n}\nfn main() {\n}\n",
+    "dev/ann.doomkey": "doomkey-private ed25519 9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60\n",
+    "dev/eve.doomkey": "doomkey-private ed25519 c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7\n",
+    "srv/Deployfile": "[server]\nkey = \"server.doomkey.pub\"\nnarrow = true\n[trust]\nkeys = [\"ann.doomkey.pub\"]\n[grants]\n[files]\nroot = \"site\"\nlog = \"effects.log\"\ndatabase = \"app.db\"\n",
+    "srv/ann.doomkey.pub": "doomkey-public ed25519 d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\n",
+    "srv/eve.doomkey.pub": "doomkey-public ed25519 fc51cd8e6218a1a38da47ed00230f0580816ed13ba3303ac5deb911548908025\n",
+    "srv/server.doomkey": "doomkey-private ed25519 4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb\n",
+    "srv/server.doomkey.pub": "doomkey-public ed25519 3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c\n",
+    "srv/site/public/a.txt": "public text"
+   },
+   "steps": [
+    {
+     "in": "dev",
+     "args": [
+      "pack",
+      "--sign",
+      "ann.doomkey",
+      "-o",
+      "../srv/app.doompack"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "deploy",
+      "app.doompack",
+      "--key",
+      "server.doomkey"
+     ],
+     "exit": 0
+    },
+    {
+     "in": "srv",
+     "args": [
+      "run",
+      "app.deployed"
+     ],
+     "exit": 3,
+     "code": "DOOMED[R020]"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-query-that-writes",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    print(len(db.query[R](\"INSERT INTO t (a) VALUES ('x') RETURNING a\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: db.query only reads; use db.exec to change data"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-an-untyped-query-that-writes",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.query(\"DELETE FROM t\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: db.query only reads"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-question-mark",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    print(len(db.query[R](\"SELECT a FROM t WHERE a = ?\")))\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: a value stands in a hole, as {name}, and not as ? or :name"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-named-value",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.exec(\"UPDATE t SET a = :name\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: a value stands in a hole"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-question-mark-beside-a-hole",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    let v = \"x\" db.exec(\"UPDATE t SET a = {v} WHERE a = ?\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: a value stands in a hole"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-vacuum",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.exec(\"VACUUM\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: no program may use VACUUM; doom db backup copies a database"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-copy",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.exec(\"/* a */ vacuum into 'copy.db'\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: no program may use VACUUM"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-statistics-of-all-tables",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.exec(\"ANALYZE\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: the database would refuse this: not authorized"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-rows-of-a-virtual-table",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.exec(\"INSERT INTO f (x) VALUES ('a')\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: a virtual table such as this one needs a PRAGMA, which no program may use"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-search-in-a-virtual-table",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.query(\"SELECT x FROM f WHERE f MATCH 'a'\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: a virtual table such as this one needs a PRAGMA"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-pragma-as-a-table",
+   "files": {
+    "t.doom": "module t\nneeds db\nstruct R { a: Str }\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT NOT NULL)\") }\nmigrate \"2\" { db.exec(\"CREATE VIRTUAL TABLE f USING fts5(x)\") }\nfn main() {\n    db.query(\"SELECT name FROM pragma_table_info('t')\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:7: error[B046]: "
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "never-a-table-that-cannot-be-made",
+   "files": {
+    "t.doom": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (a TEXT)\")\n    db.exec(\"CREATE VIRTUAL TABLE r USING rtree(id, a, b)\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 1,
+     "code": "t.doom:5: error[B046]"
+    },
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 3,
+     "code": "R050"
+    }
+   ]
+  },
+  {
+   "group": "statements and tables",
+   "name": "statistics-of-one-table",
+   "files": {
+    "t.doom": "module t\nneeds db\nmigrate \"1\" { db.exec(\"CREATE TABLE t (a TEXT)\") }\nfn main() {\n    db.exec(\"ANALYZE t\")\n    db.query(\"SELECT a FROM t WHERE a = '?' OR a = ':name' -- ?\")\n}\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "migrations",
+   "name": "a-statement-with-with-runs-again",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE t (a INTEGER)\")\n    for i in [1, 2, 3] {\n        db.exec(\"WITH x AS (SELECT {i} AS n) INSERT INTO t SELECT n FROM x\")\n        print(db.query(\"WITH x AS (SELECT sum(a) AS s FROM t) SELECT s FROM x\"))\n    }\n    db.exec(\"ALTER TABLE t ADD COLUMN b TEXT DEFAULT 'y'\")\n    print(db.query(\"WITH x AS (SELECT * FROM t WHERE a = 2) SELECT * FROM x\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[[1]]\n[[3]]\n[[6]]\n[[2, y]]\n"
+   }
+  },
+  {
+   "group": "migrations",
+   "name": "triggers-that-lead-to-each-other-twice",
+   "source": "module t\nneeds db\nfn main() {\n    db.exec(\"CREATE TABLE u0 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u1 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u2 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u3 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u4 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u5 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u6 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u7 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u8 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u9 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u10 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u11 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u12 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u13 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u14 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u15 (a INTEGER)\")\n    db.exec(\"CREATE TABLE u16 (a INTEGER)\")\n    db.exec(\"CREATE TRIGGER g0 AFTER INSERT ON u0 WHEN NEW.a < 2 BEGIN INSERT INTO u1 VALUES (NEW.a + 1); INSERT INTO u1 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g1 AFTER INSERT ON u1 WHEN NEW.a < 2 BEGIN INSERT INTO u2 VALUES (NEW.a + 1); INSERT INTO u2 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g2 AFTER INSERT ON u2 WHEN NEW.a < 2 BEGIN INSERT INTO u3 VALUES (NEW.a + 1); INSERT INTO u3 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g3 AFTER INSERT ON u3 WHEN NEW.a < 2 BEGIN INSERT INTO u4 VALUES (NEW.a + 1); INSERT INTO u4 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g4 AFTER INSERT ON u4 WHEN NEW.a < 2 BEGIN INSERT INTO u5 VALUES (NEW.a + 1); INSERT INTO u5 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g5 AFTER INSERT ON u5 WHEN NEW.a < 2 BEGIN INSERT INTO u6 VALUES (NEW.a + 1); INSERT INTO u6 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g6 AFTER INSERT ON u6 WHEN NEW.a < 2 BEGIN INSERT INTO u7 VALUES (NEW.a + 1); INSERT INTO u7 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g7 AFTER INSERT ON u7 WHEN NEW.a < 2 BEGIN INSERT INTO u8 VALUES (NEW.a + 1); INSERT INTO u8 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g8 AFTER INSERT ON u8 WHEN NEW.a < 2 BEGIN INSERT INTO u9 VALUES (NEW.a + 1); INSERT INTO u9 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g9 AFTER INSERT ON u9 WHEN NEW.a < 2 BEGIN INSERT INTO u10 VALUES (NEW.a + 1); INSERT INTO u10 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g10 AFTER INSERT ON u10 WHEN NEW.a < 2 BEGIN INSERT INTO u11 VALUES (NEW.a + 1); INSERT INTO u11 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g11 AFTER INSERT ON u11 WHEN NEW.a < 2 BEGIN INSERT INTO u12 VALUES (NEW.a + 1); INSERT INTO u12 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g12 AFTER INSERT ON u12 WHEN NEW.a < 2 BEGIN INSERT INTO u13 VALUES (NEW.a + 1); INSERT INTO u13 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g13 AFTER INSERT ON u13 WHEN NEW.a < 2 BEGIN INSERT INTO u14 VALUES (NEW.a + 1); INSERT INTO u14 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g14 AFTER INSERT ON u14 WHEN NEW.a < 2 BEGIN INSERT INTO u15 VALUES (NEW.a + 1); INSERT INTO u15 VALUES (NEW.a + 2); END\")\n    db.exec(\"CREATE TRIGGER g15 AFTER INSERT ON u15 WHEN NEW.a < 2 BEGIN INSERT INTO u16 VALUES (NEW.a + 1); INSERT INTO u16 VALUES (NEW.a + 2); END\")\n    for i in list.range(0, 1000) { db.exec(\"INSERT INTO u0 VALUES (0)\") }\n    print(db.query(\"SELECT (SELECT count(*) FROM u0), (SELECT count(*) FROM u1), (SELECT count(*) FROM u2)\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[[1000, 2000, 2000]]\n"
+   }
+  }
+ ]
+}

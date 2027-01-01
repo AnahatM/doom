@@ -17,7 +17,8 @@ First it builds every program of the conformance suites and the examples. Then i
 All but the random programs are written in Rust, in crates/doom-vm/src/fuzz.rs and crates/doom-cli/tests/fuzz.rs, and say
 there what must never happen. Whatever breaks a rule is kept in the folder that is shown at the end. --hours
 counts the time of all processor cores together. No program that is tried can start another program or use
-the network, and files are in a temporary folder.
+the network, and files are in a temporary folder. If something failed, that folder stays, "failures/why.txt" in it says all
+that is known about it, and the exit code is 1.
 """
 import secret_programs
 import argparse, glob, json, os, random, re, shutil, subprocess, sys, tempfile, time
@@ -40,6 +41,14 @@ def processor_seconds(process):
 # Other work on this computer goes first.
 QUIET = {"creationflags": subprocess.BELOW_NORMAL_PRIORITY_CLASS} if os.name == "nt" else {"preexec_fn": lambda: os.nice(10)}
 
+def asked(raw):
+    """A request of a case. What a visit kept from an earlier answer is mostly the session, or a code in a form."""
+    head, end, body = raw.partition("\r\n\r\n")
+    if "$LENGTH" in head:
+        body = re.sub(r"\$[A-Z0-9_]+", "123456", body)
+        head = head.replace("$LENGTH", str(len(body.encode("utf-8", "replace"))))
+    return re.sub(r"\$(?!PORT)[A-Z_]+", "$SESSION", head + end + body)
+
 def programs():
     """Every case and example: its files, the name of the entry, its requests and its replies."""
     for path in sorted(glob.glob(os.path.join(HERE, "*.json"))):
@@ -49,10 +58,8 @@ def programs():
             entry = "main.doom" if "main.doom" in files else "app.doom"
             if "source" in c: files[entry] = c["source"]
             if entry not in files: continue
-            files = {k: v.replace("$PORT", "8080") for k, v in files.items()}
-            # What a visit kept from an earlier answer is mostly the session.
-            asked = [re.sub(r"\$(?!PORT)[A-Z_]+", "$SESSION", v["send"]) for v in c.get("visits", [])]
-            yield files, entry, asked, c.get("serve", [])
+            files = {k: v.replace("$PORT", "8080").replace("$MAIL", "9925") for k, v in files.items()}
+            yield files, entry, [asked(v["send"]) for v in c.get("visits", []) if "send" in v], c.get("serve", [])
     for path in glob.glob(os.path.join(ROOT, "examples", "*.doom")):
         yield {"app.doom": open(path, encoding="utf-8").read()}, "app.doom", [], []
 
@@ -90,8 +97,9 @@ def tests(target):
     made = [json.loads(l) for l in done.stdout.splitlines() if '"executable":"' in l]
     return {m["target"]["name"]: m["executable"] for m in made if m["profile"]["test"]}
 
-def attack(program, test, folder, seconds, threads, seed):
-    """Runs one process for each thread. Returns what they counted, what is wrong, and their processor time."""
+def attack(program, test, folder, seconds, threads, seed, failures):
+    """Runs one process for each thread. Returns what they counted, what is wrong, and their processor time. All that is
+    known about a failure goes into the folder `failures`."""
     def start(part):
         env = {**os.environ, "DOOM_FUZZ_DIR": folder, "DOOM_FUZZ_SECONDS": str(int(seconds)), "DOOM_FUZZ_PART": str(part), "DOOM_FUZZ_SEED": str(seed)}
         return subprocess.Popen([program, test, "--exact", "--ignored", "--nocapture"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", **QUIET)
@@ -100,11 +108,25 @@ def attack(program, test, folder, seconds, threads, seed):
     total, bad = {}, []
     for part, (process, out) in enumerate(zip(processes, outs)):
         lines = out.splitlines()
-        bad += [l for l in lines if l.startswith(("FAILED", "panic", "DIFFERENT"))]
+        wrong = [l for l in lines if l.startswith(("FAILED", "panic", "DIFFERENT"))]
         result = next((json.loads(l[7:]) for l in lines if l.startswith("RESULT ")), None)
-        if result is None: bad.append(f"a process ended with {process.returncode} while it tried what is in current-{part}.txt")
+        early = result is None
+        if early: wrong.append(f"a process of {test} ended with {process.returncode} before its time")
         else: add(total, {**result["ended"], "tried": result["tried"]})
+        if wrong: explain(failures, test, seed, part, folder, wrong, lines[-200:] if early else [])
+        bad += wrong
     return total, bad, sum(map(processor_seconds, processes))
+
+def explain(failures, test, seed, part, folder, wrong, last):
+    """Writes down why a process failed. What it tried last is copied, because the next attack writes over it."""
+    tried = os.path.join(folder, f"current-{part}.txt")
+    copy = f"{test.split('::')[-1]}-{seed}-{part}.txt"
+    if last and os.path.exists(tried): shutil.copyfile(tried, os.path.join(failures, copy))
+    else: copy = None
+    with open(os.path.join(failures, "why.txt"), "a", encoding="utf-8") as f:
+        f.write(f"{test}, seed {seed}, thread {part}\n" + "".join(f"  {l}\n" for l in wrong))
+        if copy: f.write(f"  what it tried last is in {copy}\n")
+        if last: f.write("  its last lines:\n" + "".join(f"    {l}\n" for l in last))
 
 def add(total, more):
     for k, v in more.items(): total[k] = total.get(k, 0) + v
@@ -126,6 +148,7 @@ def main():
     ap.add_argument("--doom", default=None, help="the doom command [default: the one in --target-dir]")
     a = ap.parse_args()
     folder = tempfile.mkdtemp(prefix="doom-fuzz-")
+    failures = os.path.join(folder, "failures")
     exe = ".exe" if os.name == "nt" else ""
     subprocess.run(["cargo", "build", "--release", "--offline", "--target-dir", a.target_dir, "-p", "doom-cli"], cwd=ROOT, check=True)
     built = tests(a.target_dir)
@@ -143,13 +166,13 @@ def main():
             started, spent = time.monotonic(), 0
             if name == "reference":
                 spent = known(folder, seconds, a.threads, seed)
-                result, bad, more = attack(built["doom_vm"], "fuzz::agrees_with_the_reference", folder, seconds, a.threads, seed)
+                result, bad, more = attack(built["doom_vm"], "fuzz::agrees_with_the_reference", folder, seconds, a.threads, seed, failures)
             elif name == "secrets":
-                result, bad, more = attack(built["doom_vm"], "fuzz::a_secret_makes_no_difference", os.path.join(folder, "secrets"), seconds, a.threads, seed)
+                result, bad, more = attack(built["doom_vm"], "fuzz::a_secret_makes_no_difference", os.path.join(folder, "secrets"), seconds, a.threads, seed, failures)
             elif name == "artifacts":
-                result, bad, more = attack(built["doom_vm"], "fuzz::attacks", folder, seconds, a.threads, seed)
+                result, bad, more = attack(built["doom_vm"], "fuzz::attacks", folder, seconds, a.threads, seed, failures)
             else:
-                result, bad, more = attack(built["fuzz"], "attacks", folder, seconds, a.threads, seed)
+                result, bad, more = attack(built["fuzz"], "attacks", folder, seconds, a.threads, seed, failures)
             used += spent + more
             busy = min(1.0, max(0.1, (spent + more) / (time.monotonic() - started) / a.threads))
             add(total, result)
@@ -157,7 +180,7 @@ def main():
         failed |= bool(bad)
         for line in bad[:20]: print("  " + line[:2000])
     if failed:
-        print(f"what failed is in {folder}")
+        print(f"what failed is in {failures}, and why.txt there says how")
         return 1
     shutil.rmtree(folder)
     print("nothing broke a rule")

@@ -4,6 +4,7 @@
 //! `[limits] fuel`, which sets the budget. An entry that is not understood is an error, never skipped.
 
 use crate::dependencies::{self, Dependencies};
+use crate::shown::Shown;
 use doom_code::flaws::holds_key;
 use doom_code::{covered, hex, unusable, valid_root, Cap, Manifest, Program};
 use serde_json::{json, Value};
@@ -32,6 +33,8 @@ pub(crate) struct Doomfile {
     modules: BTreeMap<String, (u32, Manifest)>,
     pub dependencies: Dependencies,
     pub fuel: Option<u64>,
+    /// Requests that a server answers at the same time.
+    pub workers: Option<u8>,
     pub require_signature: bool,
     /// Public key files, relative to the Doomfile. If there are any, one of them must have signed.
     pub keys: Vec<PathBuf>,
@@ -71,7 +74,7 @@ pub(crate) fn text(name: &str) -> Res<Option<String>> {
 
 /// The file of `doom judge --policy`: the `[grants]` of a Doomfile and nothing else.
 pub(crate) fn policy(path: &Path) -> Result<Doomfile, String> {
-    let wrong = |why: &str| format!("cannot use the policy {}: {why}", path.display());
+    let wrong = |why: &str| format!("cannot use the policy {}: {why}", path.shown());
     let bytes = crate::read_up_to(path, MAX_SIZE).map_err(|e| wrong(&e.to_string()))?;
     let bytes = bytes.ok_or_else(|| wrong("it is too large"))?;
     let text = std::str::from_utf8(&bytes).map_err(|_| wrong("it is not valid UTF-8"))?;
@@ -101,6 +104,11 @@ impl Doomfile {
 
     pub fn grants(&self) -> &Manifest {
         &self.grants
+    }
+
+    /// The tighter ceilings, by module.
+    pub fn ceilings(&self) -> BTreeMap<String, Manifest> {
+        self.modules.iter().map(|(name, (_, ceiling))| (name.clone(), ceiling.clone())).collect()
     }
 
     /// The ceiling of the whole package as a value.
@@ -147,6 +155,9 @@ impl Doomfile {
         if let Some(dependencies) = self.dependencies.rules() {
             rules["dependencies"] = dependencies;
         }
+        if let Some(workers) = self.workers {
+            rules["workers"] = json!(workers);
+        }
         Ok(rules)
     }
 
@@ -172,6 +183,7 @@ impl Doomfile {
         }
         out.extend(self.dependencies.described());
         out.push(self.fuel.map_or("fuel: the usual limit".into(), |n| format!("fuel: {n}")));
+        out.extend(self.workers.map(|n| format!("workers: {n}")));
         let keys: Vec<_> = self.keys.iter().map(|k| k.display().to_string()).collect();
         out.push(match (self.require_signature, keys.as_slice()) {
             (false, _) => "artifacts: no signature needed".into(),
@@ -249,6 +261,18 @@ pub(crate) fn inside(path: &str) -> bool {
 
 pub(crate) fn problem<T>(line: u32, msg: impl Into<String>) -> Res<T> {
     Err(Problem { line, msg: msg.into() })
+}
+
+/// A number from 1 to `most`.
+pub(crate) fn number(key: &str, line: u32, v: &Spanned<DeValue>, most: u64) -> Res<u64> {
+    let n = v.get_ref().as_integer().and_then(|n| u64::from_str_radix(n.as_str(), n.radix()).ok());
+    n.filter(|n| (1..=most).contains(n))
+        .ok_or_else(|| Problem { line, msg: format!("'{key}' must be a number from 1 to {most}") })
+}
+
+/// How many requests that only read a server may answer at the same time.
+pub(crate) fn workers(key: &str, line: u32, v: &Spanned<DeValue>) -> Res<u8> {
+    number(key, line, v, doom_vm::WORKERS as u64).map(|n| n as u8)
 }
 
 /// The text of the file, to turn positions into lines.
@@ -391,8 +415,17 @@ impl<'t> Source<'t> {
 
     fn limits(&self, section: &DeTable, file: &mut Doomfile) -> Res<()> {
         for (key, line, value) in self.entries(section) {
+            if key == "workers" {
+                file.workers = Some(workers(key, line, value)?);
+                continue;
+            }
             let "fuel" = key else {
-                return problem(line, format!("unknown entry '{key}' in [limits]"));
+                let there = if crate::deployfile::LIMITS.contains(&key) {
+                    "; this one belongs into the Deployfile, because it is up to the server and not to the program"
+                } else {
+                    ""
+                };
+                return problem(line, format!("unknown entry '{key}' in [limits]{there}"));
             };
             let fuel = value.get_ref().as_integer();
             file.fuel = fuel.and_then(|n| u64::from_str_radix(n.as_str(), n.radix()).ok());
@@ -492,6 +525,9 @@ mod tests {
         assert!(!with("[trust]\nkeys = []\n").unwrap().require_signature);
         assert_eq!(with("[limits]\nfuel = 0x10\n").unwrap().fuel, Some(16));
         assert_eq!(with("[limits]\nfuel = 2_000\n").unwrap().fuel, Some(2_000));
+        assert_eq!(with("[limits]\nworkers = 2\n").unwrap().workers, Some(2));
+        // An approval from before this entry still counts for a file without it.
+        assert!(with("").unwrap().rules().unwrap().get("workers").is_none());
     }
 
     #[test]
@@ -512,6 +548,9 @@ mod tests {
             (7, "[grants]\ndb = true\ndb = false\n"),
             (6, "[limits]\nmemory = 1\n"),
             (6, "[limits]\nfuel = -1\n"),
+            (6, "[limits]\nworkers = 0\n"),
+            (6, "[limits]\nworkers = 9\n"),
+            (6, "[limits]\nworkers = true\n"),
             (6, "[limits]\nfuel = 1.5\n"),
             (6, "[limits]\nfuel = 99999999999999999999\n"),
             (6, "[trust]\nrequire_signature = \"yes\"\n"),

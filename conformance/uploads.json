@@ -1,0 +1,2113 @@
+{
+ "about": "Files that visitors send: routes with upload and the functions of SPEC.md section 14.10. $PORT stands for a free port. A byte that is no UTF-8 stands as a lone surrogate, U+DC80 to U+DCFF.",
+ "cases": [
+  {
+   "group": "what arrives",
+   "name": "a-file-and-a-field",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 314\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nT\u00e9a & more\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"title=T\u00e9a \\u0026 more\",\"photo: a.png 35 png\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "two-files",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 346\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"b\"; filename=\"b.png\"\r\nContent-Type: image/png\r\n\r\n%PDF-1.7\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"a: a.png 35 png\",\"b: b.png 8 pdf\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "no-file-was-chosen",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 279\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"title=x\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "an-empty-file",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 177\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"x.png\"\r\nContent-Type: image/png\r\n\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"photo: x.png 0 \"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "an-empty-form",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 43\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "the-end-without-a-line-end",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 129\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nb\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--",
+     "status": 200,
+     "body": "[\"a=b\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "lines-in-a-value-stay",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 140\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n\r\n2\n--\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"a=1\\u000d\\u000a\\u000d\\u000a2\\u000a--\\u000a\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "the-type-that-a-visitor-says-means-nothing",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 345\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n<html>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"b\"; filename=\"b.html\"\r\nContent-Type: text/html\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"a: a.png 6 \",\"b: b.html 35 png\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "a-name-can-be-anything",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 389\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"../../etc/passwd\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"b\"; filename=\"\u202egnp.exe\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"a: ../../etc/passwd 35 png\",\"b: \u202egnp.exe 35 png\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "a-name-becomes-no-markup",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Html {\n    let name = match files[\"a\"] { some(f) => upload.name(f), none => \"\" }\n    return html(\"{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 235\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"<img src=x onerror=alert(1)>.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "&lt;img src=x onerror=alert(1)&gt;.png"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "put-works-too",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute PUT \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "PUT / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"a: a.png 35 png\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "an-ordinary-form-and-json-in-the-same-program",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nroute POST \"/say\" public => say\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\nfn say(req: Request) -> Json { return json(req.form) }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "1"
+    },
+    {
+     "send": "POST /say HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\n\r\na=b",
+     "status": 200,
+     "body": "{\"a\":\"b\"}"
+    },
+    {
+     "send": "POST /say HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 415
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what arrives",
+   "name": "text-of-a-file",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name in [\"a\", \"b\", \"c\", \"d\"] {\n        let found = match files[name] { some(f) => upload.text(f), none => none }\n        all = push(all, match found { some(t) => t, none => \"none\" })\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 446\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.csv\"\r\nContent-Type: text/csv\r\n\r\ncaf\u00e9,1\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"b\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udcff\udcfe\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"c\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\na\u0000b\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "[\"caf\u00e9,1\\u000d\\u000a\",\"none\",\"none\",\"none\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-jpeg",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 183\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udcff\udcd8\udcff\udce0\u0000\u0010JFIF\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"jpg\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-gif",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 181\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nGIF89a\u0001\u0000\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"gif\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-webp",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 189\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nRIFF$\u0000\u0000\u0000WEBPVP8 \r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"webp\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-zip",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 179\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPK\u0003\u0004\u0014\u0000\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"zip\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-mp4",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 197\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\u0000\u0000\u0000\u0018ftypisom\u0000\u0000\u0002\u0000isommp41\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"mp4\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-an-svg",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 244\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-a-page",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 213\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n<!DOCTYPE html><script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-a-text",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 178\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nhello\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-a-program",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 178\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nMZ\udc90\u0000\u0003\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-a-picture-with-a-byte-before-it",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 209\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n \udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-markup-that-names-a-picture",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 188\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n<!--\udc89PNG\r\n\u001a\n-->\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "kinds",
+   "name": "kind-of-heic",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let kind = match files[\"a\"] { some(f) => upload.kind(f), none => \"?\" }\n    return json(kind)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 197\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\u0000\u0000\u0000\u0018ftypheic\u0000\u0000\u0000\u0000mif1heic\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "the-same-field-twice",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 219\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n2\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "the-same-file-field-twice",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 373\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-field-and-a-file-with-one-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 296\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "no-end",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 88\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-body-that-is-empty",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 0\r\n\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "something-before-the-first-line",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 134\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "something-after-the-end",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 132\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\nx",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-second-form-after-the-end",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 262\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"b\"\r\n\r\n2\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "line-feeds-alone",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 126\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\nContent-Disposition: form-data; name=\"a\"\n\n1\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-line-feed-before-the-line",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 130\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "the-line-inside-of-a-value",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 171\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx------WebKitFormBoundary7MA4YWxkTrZu0gWy\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "space-after-the-line",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 132\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW \r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "two-forms-of-a-file-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 174\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"; filename*=UTF-8''a.html\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "the-other-form-of-a-file-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 156\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename*=UTF-8''a.html\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "two-file-names",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 168\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"; filename=\"a.html\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-name-without-quotes",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 129\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=a\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-backslash-in-a-file-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 151\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a\\\".png\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-field-without-a-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 121\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-field-with-an-empty-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 130\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "no-lines-before-the-value",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 89\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "two-dispositions",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 173\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "another-disposition",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 132\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: attachment; name=\"a\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-form-inside-of-a-form",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 202\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a\"\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\n\r\ny\r\n--x--\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-transfer-encoding-of-a-part",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 183\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a\"\r\nContent-Transfer-Encoding: base64\r\n\r\neA==\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-charset-of-a-file",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 186\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a\"\r\nContent-Type: text/plain; charset=utf-7\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-type-of-a-field",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 164\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\nContent-Type: application/json\r\n\r\n{}\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-field-that-names-a-charset",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 143\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"_charset_\"\r\n\r\nutf-7\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-folded-line",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 147\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\";\r\n filename=\"a\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "another-header",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 145\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\nX-Path: /etc\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-control-character-in-a-value",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 133\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\na\u0000b\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-value-that-is-no-utf-8",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n\udcff\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-control-character-in-a-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 132\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\u0007\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "content-without-a-file-name",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 144\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-boundary-in-quotes",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=\"----WebKitFormBoundary7MA4YWxkTrZu0gW\"\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "no-boundary",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "an-empty-boundary",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-second-boundary",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW; boundary=x\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-charset-of-the-form",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW; charset=utf-8\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-boundary-that-is-too-long",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "another-multipart",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/mixed; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 415
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "no-type",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 415
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "an-ordinary-form",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 415
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "json-for-files",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/json\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 415
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-packed-body",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Encoding: gzip\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 415
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-transfer-encoding",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nTransfer-Encoding: chunked\r\nContent-Length: 131\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "from-another-site",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: cross-site\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 403
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "too-large",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 16777217\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 413
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "too-many-parts",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 1923\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a0\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a1\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a2\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a3\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a4\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a5\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a6\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a7\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a8\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a9\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a10\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a11\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a12\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a13\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a14\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a15\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a16\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a17\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a18\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a19\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a20\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 413
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "twenty-parts",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 1843\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a00\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a01\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a02\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a03\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a04\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a05\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a06\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a07\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a08\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a09\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a10\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a11\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a12\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a13\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a14\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a15\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a16\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a17\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a18\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a19\"\r\n\r\n1\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "long-lines-before-a-part",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let all = []\n    for name, value in req.form { all = push(all, \"{name}={value}\") }\n    for name, f in files {\n        let called = upload.name(f)\n        let size = upload.size(f)\n        let kind = upload.kind(f)\n        all = push(all, \"{name}: {called} {size} {kind}\")\n    }\n    return json(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 3144\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\r\n\r\nx\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 400
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "refused",
+   "name": "a-route-without-upload-takes-no-files",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public => add\nfn main() {}\nfn add(req: Request) -> Json { return json(req.form) }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 415
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "storing",
+   "name": "stored-as-it-is-and-never-replaced",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/a.png\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"true\""
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a00ff3c7363726970743e616c6572742831293c2f7363726970743e",
+     "headers": [
+      "Content-Type: image/png"
+     ]
+    },
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 181\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"false\""
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "89504e470d0a1a0a00ff3c7363726970743e616c6572742831293c2f7363726970743e"
+    }
+   ],
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "fs.write",
+      "path": "data/a.png"
+     }
+    ]
+   }
+  },
+  {
+   "group": "storing",
+   "name": "what-another-program-stored-stays",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/a.png\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"false\""
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "hex": "78"
+    }
+   ],
+   "binary": {
+    "data/a.png": "78"
+   },
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "storing",
+   "name": "a-jpeg-has-two-endings",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/a.JPEG\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 177\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udcff\udcd8\udcff\udce0\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"true\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-page-named-like-a-picture",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a.png HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 179\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n<html>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-picture-named-like-a-page",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a.html HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-picture-named-like-an-svg",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a.svg HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-page-named-like-a-page",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a.html HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 179\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n<html>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-another-picture",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a.gif HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-no-ending",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-hidden-name",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=.a.png HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-device",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=con.png HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-point-at-the-end",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a.png. HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R040"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-way-out",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=..%2Fa.png HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-stream",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=a.html%3Aa.png HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R021"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "never-a-folder-that-is-not-there",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let name = match req.query[\"n\"] { some(n) => n, none => \"\" }\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/{name}\"), none => false }\n    return json(str(done))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST /?n=x%2Fa.png HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500,
+     "body": "500 Internal Server Error\n"
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R050"
+   }
+  },
+  {
+   "group": "storing",
+   "name": "a-doomed-request-leaves-nothing",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/f/{name}\" public => show\nfn show(req: Request) -> Answer {\n    let name = match req.path[\"name\"] { some(n) => n, none => \"\" }\n    return file(\"data/{name}\")\n}\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    let done = match files[\"a\"] { some(f) => upload.save(f, \"data/a.png\"), none => false }\n    let n = len(files) - 1\n    return json(str(5 / n))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500
+    },
+    {
+     "send": "GET /f/a.png HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "stdout": "",
+    "code": "R003",
+    "audit": [
+     {
+      "event": "fs.undone",
+      "files": 1,
+      "left": 0
+     }
+    ]
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "upload-with-get",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "upload-with-delete",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute DELETE \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "upload-with-patch",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute PATCH \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "upload-before-public",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" upload public => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "upload-twice",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-handler-without-files",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request) -> Json { return json(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "a-handler-with-other-files",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Str]) -> Json { return json(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "files-without-upload",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "files-before-the-user",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" guard(who) upload => add\nfn main() {}\nfn who(req: Request) -> Option[Str] { return none }\nfn add(req: Request, files: Map[Upload], user: Str) -> Json { return json(user) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "upload-is-taken",
+   "source": "module t\nstruct Upload { a: Int }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "group": "declarations",
+   "name": "the-word-upload-is-still-a-name",
+   "source": "module t\nfn main() {\n    let upload = 5\n    print(upload)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "compared",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(str(f == f))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "shown",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(\"{f}\")\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "as-json",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(f)\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "hashed",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(hash(f))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "in-a-struct-that-is-compared",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(str(H { f: f } == H { f: f }))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "in-a-list-that-is-compared",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(str([f] == [f]))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "looked-for",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(str(list.contains([f], f)))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "counted-once",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(len(list.unique([f])))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "written",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        fs.write(\"data/a\", f)\n        return json(1)\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "saved-and-nobody-asks",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        upload.save(f, \"data/a.png\")\n        return json(1)\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B041"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "saved-as-a-page",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(str(upload.save(f, \"data/a.html\")))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "saved-as-an-svg",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(str(upload.save(f, \"data/a.svg\")))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "saved-as-a-text",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        let n = id.new()\n        return json(str(upload.save(f, \"data/{n}.txt\")))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "saved-elsewhere",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(str(upload.save(f, \"other/a.png\")))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B011"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "made-up",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nstruct H { f: Upload }\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files {\n        return json(upload.kind(upload.sample(\"a\", \"00\")))\n    }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "saved-without-permission",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files { if upload.save(f, \"data/a.png\") { return json(1) } }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "its-kind-is-no-server",
+   "source": "module t\nneeds http.serve(\"$PORT\"), net(\"a.example\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    for name, f in files { return json(net.send(upload.kind(f), \"x\")) }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "a-password-as-a-file",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    match files[\"password\"] { some(f) => { if upload.save(f, \"data/a.png\") { return json(1) } } none => {} }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "the-text-of-a-password",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute POST \"/\" public upload => add\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json {\n    match files[\"password\"] { some(f) => { return json(match upload.text(f) { some(t) => 1, none => 0 }) } none => {} }\n    return json(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "a file is only a file",
+   "name": "a-get-route-that-reaches-a-save",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\")\nroute POST \"/\" public upload => add\nroute GET \"/\" public => home\nfn main() {}\nfn add(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }\nfn keep(files: Map[Upload]) { for n, f in files { if upload.save(f, \"data/a.png\") { return } } }\nfn home(req: Request) -> Json { keep(map())\n return json(1) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B012"
+   }
+  },
+  {
+   "group": "people",
+   "name": "a-name-from-the-form-needs-the-person",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" guard(who) upload => add\nroute GET \"/f\" public => list_them\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn list_them(req: Request) -> Json { return json(fs.list(\"data\")) }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        let title = match req.form[\"title\"] { some(t) => t, none => \"\" }\n        done = upload.save(f, \"data/{title}.png\")\n    }\n    return json(\"{user} {done}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "people",
+   "name": "the-kind-needs-the-person-too",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" guard(who) upload => add\nroute GET \"/f\" public => list_them\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn list_them(req: Request) -> Json { return json(fs.list(\"data\")) }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        let title = match req.form[\"title\"] { some(t) => t, none => \"\" }\n        done = upload.save(f, \"data/a.{kind}\")\n    }\n    return json(\"{user} {done}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "people",
+   "name": "each-person-has-names-of-their-own",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" guard(who) upload => add\nroute GET \"/f\" public => list_them\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn list_them(req: Request) -> Json { return json(fs.list(\"data\")) }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        let title = match req.form[\"title\"] { some(t) => t, none => \"\" }\n        done = upload.save(f, \"data/{user}-{title}.{kind}\")\n    }\n    return json(\"{user} {done}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nX-User: ann\r\nContent-Length: 302\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\ntea\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"ann true\""
+    },
+    {
+     "send": "GET /f HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "[\"ann-tea.png\",\"notes.txt\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "people",
+   "name": "no-way-into-the-files-of-others",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" guard(who) upload => add\nroute GET \"/f\" public => list_them\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn list_them(req: Request) -> Json { return json(fs.list(\"data\")) }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        let title = match req.form[\"title\"] { some(t) => t, none => \"\" }\n        done = upload.save(f, \"data/{user}/{title}.{kind}\")\n    }\n    return json(\"{user} {done}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nX-User: ann\r\nContent-Length: 305\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\n../bob\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 500
+    }
+   ],
+   "binary": {
+    "data/ann/x": "78"
+   },
+   "expect": {
+    "stdout": "",
+    "code": "R037"
+   }
+  },
+  {
+   "group": "people",
+   "name": "shared-names",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" guard(who) shared upload => add\nroute GET \"/f\" public => list_them\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn list_them(req: Request) -> Json { return json(fs.list(\"data\")) }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        let title = match req.form[\"title\"] { some(t) => t, none => \"\" }\n        done = upload.save(f, \"data/{title}.png\")\n    }\n    return json(\"{user} {done}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nX-User: ann\r\nContent-Length: 302\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\ntea\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 200,
+     "body": "\"ann true\""
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "people",
+   "name": "nobody-is-signed-in",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.write(\"data/\"), fs.read(\"data/\")\nroute POST \"/\" guard(who) upload => add\nroute GET \"/f\" public => list_them\nfn who(req: Request) -> Option[Str] { return req.headers[\"x-user\"] }\nfn list_them(req: Request) -> Json { return json(fs.list(\"data\")) }\nfn main() {}\nfn add(req: Request, user: Str, files: Map[Upload]) -> Json {\n    let done = false\n    for name, f in files {\n        let kind = upload.kind(f)\n        let title = match req.form[\"title\"] { some(t) => t, none => \"\" }\n        done = upload.save(f, \"data/{user}.png\")\n    }\n    return json(\"{user} {done}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "POST / HTTP/1.1\r\nHost: localhost:$PORT\r\nSec-Fetch-Site: same-origin\r\nContent-Type: multipart/form-data; boundary=----WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Length: 208\r\n\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW\r\nContent-Disposition: form-data; name=\"a\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n\udc89PNG\r\n\u001a\n\u0000\udcff<script>alert(1)</script>\r\n------WebKitFormBoundary7MA4YWxkTrZu0gW--\r\n",
+     "status": 403
+    },
+    {
+     "send": "GET /f HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "[\"notes.txt\"]"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "tests",
+   "name": "a-test-makes-up-a-file",
+   "files": {
+    "app.doom": "module app\npub fn describe(files: Map[Upload]) -> Str {\n    match files[\"photo\"] {\n        some(f) => { return upload.kind(f) + \" \" + upload.name(f) }\n        none => { return \"nothing\" }\n    }\n}\nfn main() { print(describe(map())) }\n",
+    "app_test.doom": "module app_test\nimport app\nneeds fs.write(\"out/\")\nfn test_kind() -> Bool { return app.describe(put(map(), \"photo\", upload.sample(\"a.gif\", \"89504e470d0a1a0a\"))) == \"png a.gif\" }\nfn test_text() -> Bool { return match upload.text(upload.sample(\"a\", \"6869\")) { some(t) => t == \"hi\", none => false } }\nfn test_save() -> Bool { return upload.save(upload.sample(\"a\", \"89504e470d0a1a0a\"), \"out/a.png\") }\nfn r040_no_hex() { print(upload.size(upload.sample(\"a\", \"8\"))) }\nfn r040_another_kind() { if upload.save(upload.sample(\"a\", \"6869\"), \"out/a.png\") { print(\"stored\") } }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "steps": [
+    {
+     "args": [
+      "test",
+      "app_test.doom"
+     ],
+     "exit": 0
+    }
+   ],
+   "expect": {}
+  },
+  {
+   "group": "tests",
+   "name": "only-a-test-does",
+   "files": {
+    "x_test.doom": "module x_test\nfn main() { print(upload.kind(upload.sample(\"a\", \"00\"))) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R050",
+    "stdout": ""
+   }
+  }
+ ]
+}

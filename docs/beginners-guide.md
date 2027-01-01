@@ -1,8 +1,10 @@
 # How to write programs in Doom: a beginner’s guide in five examples
 
-Anahat Mudgal · Version 0.1.0 · December 2026
+Anahat Mudgal · Version 0.2.0 · January 2027
 
-Doom is a programming language with built-in security. You write ordinary code, and a program with a known security flaw does not build. This guide teaches the basics with five small programs, and you need no security knowledge to follow it.
+Doom is a programming language with built-in security. You write ordinary code, and a program with a known security flaw does not build. This guide
+teaches the basics with five small programs. After it you can write one of your own that keeps data, reads files or answers a browser. You need no
+security knowledge to follow it.
 
 | Example | What the program does | What you learn |
 | --- | --- | --- |
@@ -10,7 +12,7 @@ Doom is a programming language with built-in security. You write ordinary code, 
 | 2. Shopping list | Adds up prices and finds things | Structs, lists, loops, maps, `match` |
 | 3. Diary | Keeps notes in files | Files, and asking for permission with `needs` |
 | 4. Contact book | Stores phone numbers | Databases |
-| 5. Message board | Shows a web page with a form | Web pages |
+| 5. Message board | Shows a web page with a form | Web pages, and a way to accounts |
 
 ## Before you start
 
@@ -26,7 +28,8 @@ On macOS and Linux:
 curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh
 ```
 
-You can also try Doom first without installing anything: [the web site](https://doom.anahatmudgal.com/) has the whole compiler in it. The commands in this guide are the same on every system. Writing and running a program takes three steps:
+You can also try Doom first without installing anything: [the web site](https://doom.anahatmudgal.com/) has the whole compiler in it. The commands in
+this guide are the same on every system. Writing and running a program takes three steps:
 
 1. Write the program in a text file whose name ends in `.doom`, such as `bill.doom`.
 2. Build it with `doom build bill.doom`. Doom checks the program and, if all is well, writes `bill.doomed`.
@@ -34,7 +37,7 @@ You can also try Doom first without installing anything: [the web site](https://
 
 `doom check bill.doom` looks for mistakes and writes nothing. In VS Code, Neovim and Sublime Text you see them while you type; `doom guide editors` says how.
 
-Doom 0.1 is an early preview: good for learning and experiments, and not yet for real services.
+Doom is an early preview: good for learning and experiments, and not yet for real services.
 
 ## Example 1: split a bill
 
@@ -92,7 +95,7 @@ Each person pays 33.
 | `int(...)` | Turns text into a whole number. |
 | `if people < 1 { ... }` | Runs the block only if the condition is true. The braces are required. |
 | `%` | The remainder of a division: `100 % 3` is 1. |
-| `"Each person pays {each}."` | Puts the value of `each` into the text. Only the plain name of a variable can stand in the braces. |
+| `"Each person pays {each}."` | Puts the value of `each` into the text. The name of a variable can stand in the braces, or a field of it. Give anything else a name first, as `each` here. |
 
 Doom has whole numbers only, so count money in cents if you need them.
 
@@ -101,17 +104,18 @@ Doom has whole numbers only, so count money in cents if you need them.
 Forget the first `int(...)` and write `let total = input("total")`. Doom does not build the program, and it says where to look:
 
 ```
-bill.doom:15: error[B040]: argument 1 of 'share' is Int, found Str
-bill.doom:16: error[B040]: '%' needs Int, found Str
+bill.doom:15: error[B040]: argument 1 of 'share' is Int, found Str; read it with int(x), which stops if it is no number, or with text.decimal(x, 0), which gives an Option
+bill.doom:16: error[B040]: '%' needs Int, found Str; read it with int(x), which stops if it is no number, or with text.decimal(x, 0), which gives an Option
 build refused: no artifact was produced
 ```
 
-`Str` is the type of text. The number after the file name is the line.
+`Str` is the type of text. The number after the file name is the line, and behind the semicolon stands what to do.
 
 Wrong input is caught while the program runs. With `--input total=abc` it stops instead of guessing:
 
 ```
 DOOMED[R040]: input is not an integer (execution stopped, fail-closed)
+    at bill.doom:9 in main
 ```
 
 **Your turn:** add a tip in percent. One way is to read the bill into `bill`, and then write `let tip = bill * int(input("tip")) / 100` and `let total = bill + tip`.
@@ -130,7 +134,8 @@ fn share(total: Int, people: Int) -> Int
 }
 ```
 
-`requires` is what the caller has to see to, and `ensures` is what the function gives in return. `result` is the value it returns. Now ask Doom which of these can never go wrong:
+`requires` is what the caller has to see to, and `ensures` is what the function gives in return. `result` is the value it returns. Now ask Doom which
+of these can never go wrong:
 
 ```
 doom prove bill.doom
@@ -140,6 +145,9 @@ It answers:
 
 ```
 bill.doom:5: checked  requires  total >= 0
+    the call in line 19, in 'main', does not show it: too little is known about 'total'
+    write around line 19:
+        if total >= 0 { ... }
 bill.doom:6: proved   requires  people > 0
 bill.doom:7: proved   ensures   result <= total
 bill.doom:9: proved   division  total / people
@@ -147,13 +155,17 @@ bill.doom:20: proved   division  total % people
 4 proved, 1 checked at run time
 ```
 
-`people > 0` is proved, because `main` returns early if nobody pays. `total >= 0` is up to whoever types the number, so the machine checks it in every call. With `--input total=-5` the program stops:
+`people > 0` is proved, because `main` returns early if nobody pays. `total >= 0` is up to whoever types the number, so the machine checks it in every
+call. With `--input total=-5` the program stops:
 
 ```
 DOOMED[R042]: a function was called in a way that its contract forbids (execution stopped, fail-closed)
+    at bill.doom:5 in share
+    called at bill.doom:19 in main
 ```
 
-**Your turn:** make it impossible to call `share` with a negative total. Add `if total < 0 { return }` to `main`, and `doom prove` finds nothing left to check.
+**Your turn:** make it impossible to call `share` with a negative total. The answer says how. `if total < 0 { return }` in `main` does the same, and
+then `doom prove` finds nothing left to check.
 
 ## Example 2: a shopping list
 
@@ -177,9 +189,8 @@ fn main() {
 
     let total = 0
     for item in items {
-        let name = item.name
         let price = cost(item)
-        print("{name}: {price}")
+        print("{item.name}: {price}")
         total = total + price
     }
     print("Total: {total}")
@@ -222,7 +233,7 @@ With `--input find=soap` the last line is `No idea where soap is.`
 | `[ ..., ... ]` | A list. All its items here have the type `Item`. |
 | `items = push(items, ...)` | `push` makes a new list with one more item. Store it in the variable to keep it. |
 | `for item in items { ... }` | Runs the block once for each item. |
-| `let name = item.name` | Copies the field into a variable, because `{item.name}` can’t stand in a text. |
+| `"{item.name}: {price}"` | Puts a field of the item and a variable into a text. |
 | `map()` | An empty map. A map finds a value by its name, like a phone book. |
 | `put(m, "bread", "shelf 1")` | Makes a new map with one more entry. |
 | `shelves[wanted]` | Looks something up. The answer is `some(...)` if it is there and `none` if it is not. |
@@ -233,9 +244,11 @@ With `--input find=soap` the last line is `No idea where soap is.`
 Delete the `none` line. In many languages the program would run, and fail on the day somebody looks for soap. Doom asks for the missing case now:
 
 ```
-shopping.doom:27: error[B001]: a match needs both a 'some(name)' arm and a 'none' arm
+shopping.doom:26: error[B001]: a match on an Option needs a 'some(name)' arm and a 'none' arm and no other, and a match on an enum needs an arm for each variant
 build refused: no artifact was produced
 ```
+
+If you have an answer for that case, there is a shorter way. `let place = shelves[wanted] ?? "nowhere"` gives the text behind `??` where nothing was found.
 
 **Your turn:** print `Over budget!` if the total is more than 20.
 
@@ -305,13 +318,16 @@ diary.doom:10: error[B010]: 'fs.read' needs capability 'fs.read', which this mod
 build refused: no artifact was produced
 ```
 
-Now put the line back, build, and try to get out of the folder with `--input day=../contacts`. In file names `..` means “one folder up”, and attackers use it to read files they shouldn’t see. The program has no check for this, and doesn’t need one:
+Now put the line back, build, and try to get out of the folder with `--input day=../contacts`. In file names `..` means “one folder up”, and attackers
+use it to read files they shouldn’t see. The program has no check for this, and doesn’t need one:
 
 ```
 DOOMED[R021]: path escapes the granted roots (execution stopped, fail-closed)
+    at diary.doom:11 in main
 ```
 
-**Your turn:** allow only small letters in the name of the day. Write `let day = expect(input("day"), "[a-z]+")`. `expect` stops the program if the text doesn’t fit the pattern.
+**Your turn:** allow only small letters in the name of the day. Write `let day = expect(input("day"), "[a-z]+")`. `expect` stops the program if the
+text doesn’t fit the pattern.
 
 ## Example 4: a contact book in a database
 
@@ -320,6 +336,10 @@ This program saves phone numbers in a database and finds them again. Doom has th
 ```
 module contacts
 needs db
+
+migrate "001 contacts" {
+    db.exec("CREATE TABLE contacts (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL)")
+}
 
 struct Contact { name: Str, phone: Str }
 
@@ -333,7 +353,6 @@ fn find(name: Str) -> List[Contact] {
 }
 
 fn main() {
-    db.exec("CREATE TABLE IF NOT EXISTS contacts (id TEXT PRIMARY KEY, name TEXT, phone TEXT)")
     let name = input("name")
     let phone = input("phone")
     if phone != "" {
@@ -343,8 +362,7 @@ fn main() {
     let count = len(found)
     print("Found: {count}")
     for contact in found {
-        let number = contact.phone
-        print("{name}: {number}")
+        print("{contact.name}: {contact.phone}")
     }
 }
 ```
@@ -371,6 +389,7 @@ Ann: 555-0101
 | Code | What it means |
 | --- | --- |
 | `needs db` | Asks for permission to use the database. |
+| `migrate "001 contacts" { ... }` | Makes the table. It runs once for each database, before `main`. To change the table later, write a second one below it. |
 | `fn add(name: Str, phone: Str)` | A function without `->` gives nothing back. |
 | `id.new()` | Makes a random id for the new contact. Nobody can guess it. |
 | `db.exec("...")` | Runs a database command that changes something. The commands are in SQL, the usual language of databases. |
@@ -388,14 +407,15 @@ The best-known attack on databases is SQL injection: somebody types a piece of S
 doom run contacts.doomed --db contacts.db --input "name=x' OR '1'='1"
 ```
 
-In Doom it prints `Found: 0`. Whatever people type stays a value and never becomes part of the command, so Doom looks for a person with this strange name. A real name such as O’Brien works for the same reason.
+In Doom it prints `Found: 0`. Whatever people type stays a value and never becomes part of the command, so Doom looks for a person with this strange
+name. A real name such as O’Brien works for the same reason.
 
 ### Make a mistake on purpose
 
 Many tutorials number their records 1, 2, 3 with `id INTEGER PRIMARY KEY`. Whoever sees number 17 then knows that 16 exists. Doom refuses it and names the solution:
 
 ```
-contacts.doom:16: error[B042]: the column 'id' numbers the records, so anyone can guess the others; make it 'TEXT PRIMARY KEY' or 'TEXT', and fill it with id.new()
+contacts.doom:5: error[B042]: the column 'id' numbers the records, so anyone can guess the others; make it 'TEXT PRIMARY KEY' or 'TEXT', and fill it with id.new()
 build refused: no artifact was produced
 ```
 
@@ -412,31 +432,37 @@ needs db, http.serve("8080")
 route GET "/" public => show
 route POST "/" public => add
 
+migrate "001 messages" {
+    db.exec("CREATE TABLE messages (name TEXT NOT NULL, text TEXT NOT NULL)")
+}
+
 struct Message { name: Str, text: Str }
 
-fn main() {
-    db.exec("CREATE TABLE IF NOT EXISTS messages (name TEXT, text TEXT)")
-}
-
-// One field of the form, or empty text if it is missing.
-fn field(form: Map[Str], name: Str) -> Str {
-    return match form[name] { some(text) => text, none => "" }
-}
+fn main() {}
 
 fn show(req: Request) -> Html {
-    let items = html("")
-    for message in db.query[Message]("SELECT name, text FROM messages") {
-        let name = message.name
-        let text = message.text
-        items = html("{items}<li><b>{name}</b>: {text}</li>")
-    }
-    let form = html("<form method=\"post\" action=\"/\"><input name=\"name\" placeholder=\"Name\"> <input name=\"text\" placeholder=\"Message\"> <button>Send</button></form>")
-    return html("<!DOCTYPE html><html lang=\"en\"><head><title>Message board</title></head><body><h1>Message board</h1><ul>{items}</ul>{form}</body></html>")
+    let messages = db.query[Message]("SELECT name, text FROM messages")
+    let items = [html("<li><b>{m.name}</b>: {m.text}</li>") for m in messages]
+    return html("""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head><title>Message board</title></head>
+        <body>
+        <h1>Message board</h1>
+        <ul>{items}</ul>
+        <form method="post" action="/">
+            <input name="name" placeholder="Name">
+            <input name="text" placeholder="Message">
+            <button>Send</button>
+        </form>
+        </body>
+        </html>
+        """)
 }
 
 fn add(req: Request) -> Answer {
-    let name = field(req.form, "name")
-    let text = field(req.form, "text")
+    let name = req.form["name"] ?? ""
+    let text = req.form["text"] ?? ""
     db.exec("INSERT INTO messages (name, text) VALUES ({name}, {text})")
     return redirect("/")
 }
@@ -449,7 +475,8 @@ doom build board.doom
 doom run board.doomed --db board.db
 ```
 
-It prints `serving http://127.0.0.1:8080` and keeps running. Open `http://localhost:8080/` in your browser and send a message. Only your own computer can reach the page. Press Ctrl+C to stop the server.
+It prints `serving http://127.0.0.1:8080` and keeps running. Open `http://localhost:8080/` in your browser and send a message. Only your own computer
+can reach the page. Press Ctrl+C to stop the server.
 
 ### The syntax
 
@@ -459,11 +486,12 @@ It prints `serving http://127.0.0.1:8080` and keeps running. Open `http://localh
 | `route GET "/" public => show` | When a browser opens the page `/`, the function `show` answers. |
 | `route POST "/" public => add` | When somebody sends the form, the function `add` answers. |
 | `public` | Everybody may use this route. You always have to say who may, so no page is open by accident. |
-| `fn main()` | Runs once, before the server starts. Here it prepares the table. |
+| `fn main() {}` | Runs once, before the server starts. Here it has nothing to do. |
 | `req: Request` | What the browser sent. `req.form` is a map with the fields of the form. |
-| `return match ... { ... }` | A `match` can also give a value: the text of the field, or `""`. |
+| `req.form["name"] ?? ""` | The field with this name, or empty text if it is missing. |
+| `[html("<li>...") for m in messages]` | A list with one piece of a page for each message. |
 | `html("...")` | Makes a piece of a web page. Pieces can go into other pieces, as `{items}` does. |
-| `\"` | A quotation mark inside a text. |
+| `"""` | Begins and ends a text of several lines. Quotation marks can stand in it as they are. |
 | `redirect("/")` | Sends the browser back to the page. Its type is `Answer`. |
 
 ### Try to break in
@@ -474,7 +502,8 @@ Send this as a message:
 <script>alert('hi')</script>
 ```
 
-On a careless site this would run as code in the browser of every visitor. Here it appears on the page as plain text, because `html` makes every value safe for the place where it stands.
+On a careless site this would run as code in the browser of every visitor. Here it appears on the page as plain text, because `html` makes every value
+safe for the place where it stands.
 
 A form that another web site sends to your board is refused too, with the answer 403. You wrote no code for either.
 
@@ -483,11 +512,36 @@ A form that another web site sends to your board is refused too, with the answer
 Opening a page should never change anything. Put `db.exec("DELETE FROM messages")` on a new first line of `show`, and Doom refuses the program:
 
 ```
-board.doom:19: error[B012]: GET / runs db.exec(), but any web site can make a visitor's browser send a GET request; use a POST route for what changes something
+board.doom:16: error[B012]: GET / runs db.exec(), but any web site can make a visitor's browser send a GET request; use a POST route for what changes something
 build refused: no artifact was produced
 ```
 
 **Your turn:** sort the messages by name. Add `ORDER BY name` at the end of the `SELECT` query.
+
+### A nicer one, and one with accounts
+
+You do not have to write pages by hand. This makes a folder with the same kind of board, which looks like a finished site, on a telephone too:
+
+```
+doom new board --web
+cd board
+doom dev --db board.sqlite
+```
+
+`doom dev` runs the program and starts it again whenever you save a file. The pages come from a library called `ui`: `doom guide ui` shows every table, form
+and chart that it has, each with its code.
+
+And this one lets people join with their e-mail address, sign in, and keep notes that nobody else can read:
+
+```
+doom new notes --login
+cd notes
+doom dev --db notes.sqlite --sessions notes.sessions --mail-folder mail
+```
+
+Choose *Join* and look into the folder `mail`. The mail with the link is there, because `--mail-folder` writes mail into files instead of sending it. One line in
+`src/main.doom`, which begins with `login`, is all that the program says about accounts. Doom has the pages for passwords, lost passwords and codes from an app.
+Take `owner = {user}` out of a query in `src/notes.doom`, and Doom refuses the program: it would show people the notes of others.
 
 ## Syntax on one page
 
@@ -511,12 +565,14 @@ build refused: no artifact was produced
 | Write a function | `fn double(n: Int) -> Int { return n * 2 }` |
 | Describe a thing | `struct Pet { name: Str, age: Int }` |
 | Copy a thing with one change | `pet with { age: 4 }` |
-| Use a value that may be missing | `match x { some(v) => v, none => 0 }` |
+| Use a value that may be missing | `x ?? 0`, or `match x { some(v) => v, none => 0 }` |
+| Make a list from another list | `[name for name in names if name != ""]` |
 | Check the form of a text | `expect(input("code"), "[a-z]+")` |
 | Say what a function needs | `requires people > 0` |
 | Say what a function promises | `ensures result >= 0` |
 
-In a condition, `&&` means “and”, `||` means “or”, and `!` means “not”. The types you met are `Int` (whole number), `Str` (text), `Bool` (`true` or `false`), `List[...]`, `Map[...]`, `Option[...]` (a value or `none`), `Id`, `Html` and your own structs.
+In a condition, `&&` means “and”, `||` means “or”, and `!` means “not”. The types you met are `Int` (whole number), `Str` (text), `Bool` (`true` or
+`false`), `List[...]`, `Map[...]`, `Option[...]` (a value or `none`), `Id`, `Html` and your own structs.
 
 ## When Doom says no
 
@@ -553,9 +609,9 @@ doom guide language
 
 ## Where to go next
 
-- Start a project of your own with `doom new shop`. It makes a folder with a program and a test.
-- Give the message board accounts and passwords. Doom has a log-in built in, and `examples/notes.doom` in the project uses it.
-- Write tests for your functions with `doom test`. It also makes up values of its own and looks for one that breaks a promise. `examples/notes_test.doom` has some tests.
+- Start a project of your own with `doom new shop`. It makes a folder with a program and a test, and the other kinds are `--web`, `--login`, `--api` and `--tool`.
+- Write tests for your functions with `doom test`. It also makes up values of its own and looks for one that breaks a promise.
+  `examples/notes_test.doom` has some tests.
 - Prove more: every sum, limit and position in `examples/bank.doom` is proved.
 - Split a larger program into several files. The folder `examples/package` shows how.
 - Look up a rule in `SPEC.md`, the full description of the language.

@@ -4,16 +4,29 @@
 //! its own. The types of locals are inferred by unification. Labels are a separate pass: a type
 //! says what a value is, a label says where it came from.
 
+#[path = "types_connected.rs"]
+pub(crate) mod connected;
+#[path = "types_forms.rs"]
+mod forms;
+#[path = "types_library.rs"]
+mod library;
+
 use crate::routes::{Found, Server};
-use crate::scope::{Scope, REQUEST, RESPONSE};
-use crate::{contracts, sql, Report};
+use crate::scope::{Named, Scope, PAGES, REQUEST, RESPONSE};
+use crate::{advice, contracts, sql, Report};
+use connected::Shaped;
+use doom_code::accounts::Keeper;
 use doom_code::html::{self, Piece};
 use doom_code::id::names_record;
-use doom_code::route::{Access, Login};
+use doom_code::job::Job;
+use doom_code::route::{Access, Live, Login};
 use doom_code::sql::{shown, Shown};
 use doom_code::{limits, Builtin};
-use doom_syntax::{BinOp, Expr, ExprKind, For, Function, Param, Stmt, StmtKind, StrLit, TypeExpr, UnOp};
+use doom_syntax::{
+    AllAny, BinOp, Expr, ExprKind, For, Function, Stmt, StmtKind, StrLit, Struct, TypeExpr, UnOp, UNWRAPPED,
+};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 /// Position in [`Types::table`].
 type Id = usize;
@@ -35,6 +48,8 @@ enum Ty {
     Json,
     /// What a handler answers if a page alone does not say it.
     Answer,
+    /// A file that a visitor sent.
+    Upload,
     Unit,
     /// An element of a list literal such as `[1, "a"]`, or a cell of an untyped query. It cannot
     /// be written in source, and only its text form can be used.
@@ -43,10 +58,26 @@ enum Ty {
     Map(Id),
     Option(Id),
     Struct(usize),
+    Enum(usize),
 }
 
-const PLAIN: [Ty; 10] =
-    [Ty::Error, Ty::Int, Ty::Bool, Ty::Str, Ty::Html, Ty::Unit, Ty::Mixed, Ty::Json, Ty::Answer, Ty::Id];
+const TAKE_OUT: &str = "; open the Option first: x ?? value, let y = x else { return }, or match x { ... }";
+const UNTYPED: &str =
+    "a row of this query has no names; declare a struct with a field for each column, and write \
+                       db.query[Name](\"SELECT ...\")";
+const PLAIN: [Ty; 11] = [
+    Ty::Error,
+    Ty::Int,
+    Ty::Bool,
+    Ty::Str,
+    Ty::Html,
+    Ty::Unit,
+    Ty::Mixed,
+    Ty::Json,
+    Ty::Answer,
+    Ty::Id,
+    Ty::Upload,
+];
 const ERROR: Id = 0;
 const INT: Id = 1;
 const BOOL: Id = 2;
@@ -57,6 +88,7 @@ const MIXED: Id = 6;
 const JSON: Id = 7;
 const ANSWER: Id = 8;
 const ID: Id = 9;
+const UPLOAD: Id = 10;
 
 /// `None` when the paths that lead here gave the variable different types.
 type Env<'a> = BTreeMap<&'a str, Option<Id>>;
@@ -69,8 +101,10 @@ pub(crate) type At = (usize, u32);
 pub(crate) struct Facts<'a> {
     /// For each struct, the position of each field.
     pub fields: Vec<HashMap<&'a str, usize>>,
-    /// The field position read by each `x.field`.
-    pub read: HashMap<At, usize>,
+    /// The struct and the field position read by each `x.field`.
+    pub read: HashMap<At, (usize, usize)>,
+    /// Each `answer.status` and `answer.body`, and whether it is the latter.
+    pub answered: HashMap<At, bool>,
     /// Each `+` that adds numbers.
     pub sums: HashSet<At>,
     /// The struct built by each literal and each `with`.
@@ -78,7 +112,11 @@ pub(crate) struct Facts<'a> {
     /// The column types of each typed query.
     pub columns: HashMap<At, Vec<String>>,
     /// The shape each `json`, `json.parse` and `json.read` passes to the runtime.
-    pub shapes: HashMap<At, Vec<String>>,
+    pub shapes: HashMap<At, Shaped>,
+    /// The type of the JSON that each route takes, by the position of the route.
+    pub bodies: HashMap<usize, Shaped>,
+    /// The arguments of each tool, by its position.
+    pub arguments: HashMap<usize, Shaped>,
     /// Each `x.field` that reads the number of a record, if `x` came from the database.
     pub records: HashSet<At>,
     /// Each `json` that writes the number of a record if its value came from the database, and the
@@ -86,8 +124,47 @@ pub(crate) struct Facts<'a> {
     pub written: HashMap<At, &'a str>,
     /// Each `x[i]` whose `x` is a list.
     pub lists: HashSet<At>,
+    /// The type inside each `[]`, `map()` and `none`, which nothing in it shows.
+    pub inside: HashMap<At, Shape>,
     /// What each value in a SQL template is, by the template.
     pub bound: HashMap<At, Vec<Bound>>,
+    /// The enum that each `match` takes apart, by the value.
+    pub chosen: HashMap<At, usize>,
+    /// Each hole of an HTML template that holds a list of pieces.
+    pub pieces: HashSet<At>,
+    /// Each HTML template in which a value can leave out its attribute, or stands in a `<meta>`.
+    pub choices: HashSet<At>,
+}
+
+/// A type, as far as the prover knows what to do with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Shape {
+    Int,
+    Bool,
+    Str,
+    List(Rc<Shape>),
+    Map(Rc<Shape>),
+    Option(Rc<Shape>),
+    Struct(usize),
+    Enum(usize),
+    Other,
+}
+
+/// What a type means in a module.
+pub(crate) fn shape(scope: &Scope, module: usize, t: &TypeExpr) -> Shape {
+    let inner = || Rc::new(t.arg.as_ref().map_or(Shape::Other, |a| shape(scope, module, a)));
+    match t.name.as_str() {
+        "Int" => Shape::Int,
+        "Bool" => Shape::Bool,
+        "Str" => Shape::Str,
+        "List" => Shape::List(inner()),
+        "Map" => Shape::Map(inner()),
+        "Option" => Shape::Option(inner()),
+        name => {
+            let known = scope.known_structure(module, name).map(Shape::Struct);
+            known.or_else(|| scope.known_enum(module, name).map(Shape::Enum)).unwrap_or(Shape::Other)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,15 +189,25 @@ enum Later {
     Length(Id),
     /// Must have an order, as an item of a list that is sorted.
     Ordered(Id),
-    /// Must be one plain value, which `list.contains` can look for.
-    Single(Id),
+    /// Must be one plain value, because this function compares it.
+    Single(&'static str, Id),
     Equal(Id, Id),
     /// Must be escaped text where it stands: markup is only understood between tags.
     Plain(Id),
+    /// Can also be a list of Html, which stands for its items: the hole with this number.
+    Pieces(u32, Id),
+    /// The whole value of an attribute, in the template with this number. An Option can leave it out.
+    Optional(u32, Id),
+    /// The same for the attribute of this name, which is there or not.
+    Flag(u32, Box<str>, Id),
     /// Must have a JSON form, for the expression with this number.
     Json(u32, Id),
+    /// The same, or JSON that is written already.
+    Answer(u32, Id),
     /// Must be something a request can send.
     Body(Id),
+    /// The type inside the empty value of the expression with this number.
+    Inside(u32, Id),
 }
 
 struct Types<'a, 'r> {
@@ -129,14 +216,16 @@ struct Types<'a, 'r> {
     module: usize,
     /// Field names and types of each struct, in order.
     structs: Vec<Vec<(&'a str, Id)>>,
+    /// The types of what each variant of each enum holds.
+    enums: Vec<Vec<Vec<Id>>>,
+    /// The variables where each loop around this place begins again.
+    loops: Vec<Env<'a>>,
     signatures: Vec<(Vec<Id>, Id)>,
     table: Vec<Ty>,
     later: Vec<(u32, Later)>,
     result: Id,
     /// Fields that a query fills with the number of a record: struct and position.
     numbers: BTreeSet<(usize, usize)>,
-    /// The field that each `x.field` reads.
-    reads: Vec<(At, (usize, usize))>,
     /// The structs that each `json` writes.
     writes: Vec<(At, Vec<usize>)>,
     facts: Facts<'a>,
@@ -148,12 +237,13 @@ pub(crate) fn check<'a>(scope: &'a Scope<'a>, server: &Server, report: &mut Repo
         scope,
         module: 0,
         structs: Vec::new(),
+        enums: Vec::new(),
+        loops: Vec::new(),
         signatures: Vec::new(),
         table: PLAIN.to_vec(),
         later: Vec::new(),
         result: UNIT,
         numbers: BTreeSet::new(),
-        reads: Vec::new(),
         writes: Vec::new(),
         facts: Facts::default(),
         report,
@@ -168,12 +258,18 @@ pub(crate) fn check<'a>(scope: &'a Scope<'a>, server: &Server, report: &mut Repo
             None => UNIT,
         };
         if f.public {
-            t.refuse_private(&f.name, &f.params, f.result.as_ref());
+            t.refuse_private(&f.name, f.params.iter().map(|p| &p.ty).chain(&f.result));
         }
         t.signatures.push((params, result));
     }
-    server.routes.iter().for_each(|r| t.route(r));
+    server.routes.iter().enumerate().for_each(|(at, r)| t.route(at, r));
+    server.tools.all.iter().enumerate().for_each(|(at, found)| t.tool(at, found));
     server.login.iter().for_each(|(l, line)| t.login(l, *line));
+    server.jobs.iter().for_each(|(j, line)| t.job(j, *line));
+    for (i, (module, s)) in scope.structs.iter().enumerate().filter(|(_, (_, s))| !s.keeps.is_empty()) {
+        t.enter(*module);
+        t.promises(i, s);
+    }
     for (i, (module, f)) in scope.functions.iter().enumerate() {
         t.enter(*module);
         t.function(i, f);
@@ -211,7 +307,8 @@ impl<'a> Types<'a, '_> {
             let named = |(_, (name, t)): &(usize, &(&str, Id))| names_record(name) && self.whole(*t);
             numbers.extend(fields.iter().enumerate().filter(named).map(|(at, _)| (s, at)));
         }
-        self.facts.records.extend(self.reads.iter().filter(|r| numbers.contains(&r.1)).map(|r| r.0));
+        let read = self.facts.read.iter().filter(|(_, field)| numbers.contains(field));
+        self.facts.records = read.map(|(at, _)| *at).collect();
         for (at, structs) in &self.writes {
             let mut found = structs.iter().filter_map(|s| numbers.range((*s, 0)..=(*s, usize::MAX)).next());
             let field = found.next().and_then(|(s, at)| self.structs.get(*s)?.get(*at));
@@ -228,7 +325,7 @@ impl<'a> Types<'a, '_> {
         for (module, s) in &scope.structs {
             self.enter(*module);
             if s.public {
-                self.refuse_private(&s.name, &s.fields, None);
+                self.refuse_private(&s.name, s.fields.iter().map(|f| &f.ty));
             }
             let mut at = HashMap::new();
             let mut fields = Vec::new();
@@ -241,33 +338,52 @@ impl<'a> Types<'a, '_> {
             self.structs.push(fields);
             self.facts.fields.push(at);
         }
-        self.refuse_endless_structs();
+        for (module, e) in &scope.enums {
+            self.enter(*module);
+            if e.public {
+                self.refuse_private(&e.name, e.variants.iter().flat_map(|v| &v.values));
+            }
+            let held = e.variants.iter().map(|v| v.values.iter().map(|t| self.written(t)).collect());
+            let held = held.collect();
+            self.enums.push(held);
+        }
+        self.refuse_endless();
     }
 
-    /// Other modules could receive a value of a private struct but never name its type.
-    fn refuse_private(&mut self, name: &str, params: &[Param], result: Option<&TypeExpr>) {
-        for mut t in params.iter().map(|p| &p.ty).chain(result) {
+    /// Other modules could receive a value of a private type but never name it.
+    fn refuse_private<'t>(&mut self, name: &str, types: impl Iterator<Item = &'t TypeExpr>) {
+        for mut t in types {
             while let Some(inner) = &t.arg {
                 t = inner;
             }
-            let found = self.scope.structure(self.module, &t.name).ok();
-            let found = found.and_then(|i| self.scope.structs.get(i));
-            if let Some((_, s)) = found.filter(|(_, s)| !s.public) {
-                self.error(t.line, format!("'{name}' is public, so its type '{}' must be 'pub' too", s.name));
+            let public = match self.scope.named(self.module, &t.name) {
+                Ok(Named::Struct(i)) => self.scope.structs.get(i).map(|(_, s)| s.public),
+                Ok(Named::Enum(i)) => self.scope.enums.get(i).map(|(_, e)| e.public),
+                Err(_) => None,
+            };
+            if public == Some(false) {
+                self.error(t.line, format!("'{name}' is public, so its type '{}' must be 'pub' too", t.name));
             }
         }
     }
 
-    /// A struct that holds itself directly could never be built.
-    fn refuse_endless_structs(&mut self) {
-        let mut waiting = vec![0usize; self.structs.len()];
-        let mut holders = vec![Vec::new(); self.structs.len()];
-        for (i, fields) in self.structs.iter().enumerate() {
-            for (_, t) in fields {
-                if let (_, Ty::Struct(held)) = self.resolve(*t) {
-                    holders.get_mut(held).into_iter().for_each(|h: &mut Vec<usize>| h.push(i));
-                    waiting.get_mut(i).into_iter().for_each(|n| *n += 1);
-                }
+    /// A struct that holds itself directly could never be built. For an enum the rule is the same, so that
+    /// both are read in one way. The enums are counted after the structs.
+    fn refuse_endless(&mut self) {
+        let structs = self.structs.len();
+        let mut waiting = vec![0usize; structs + self.enums.len()];
+        let mut holders = vec![Vec::new(); waiting.len()];
+        let fields = self.structs.iter().map(|fields| fields.iter().map(|f| f.1).collect::<Vec<_>>());
+        let values = self.enums.iter().map(|variants| variants.concat());
+        for (i, held) in fields.chain(values).enumerate() {
+            for t in held {
+                let held = match self.kind(t) {
+                    Ty::Struct(held) => held,
+                    Ty::Enum(held) => structs + held,
+                    _ => continue,
+                };
+                holders.get_mut(held).into_iter().for_each(|h: &mut Vec<usize>| h.push(i));
+                waiting.get_mut(i).into_iter().for_each(|n| *n += 1);
             }
         }
         let mut ready: Vec<usize> = (0..waiting.len()).filter(|i| waiting.get(*i) == Some(&0)).collect();
@@ -282,15 +398,12 @@ impl<'a> Types<'a, '_> {
             }
         }
         let scope = self.scope;
-        for ((module, s), n) in scope.structs.iter().zip(waiting) {
-            if n > 0 {
-                self.enter(*module);
-                let msg = format!(
-                    "no '{}' could ever be built, because it would contain itself; use Option",
-                    s.name
-                );
-                self.report.error(s.line, "B040", msg);
-            }
+        let structs = scope.structs.iter().map(|(module, s)| (*module, s.line, &s.name));
+        let all = structs.chain(scope.enums.iter().map(|(module, e)| (*module, e.line, &e.name)));
+        for ((module, line, name), _) in all.zip(waiting).filter(|(_, n)| *n > 0) {
+            self.enter(module);
+            let msg = format!("no '{name}' could ever be built, because it would contain itself; use Option");
+            self.report.error(line, "B040", msg);
         }
     }
 
@@ -310,7 +423,10 @@ impl<'a> Types<'a, '_> {
             (Some(_), None) => {
                 self.error(t.line, format!("'{0}' needs the type it holds, such as {0}[Int]", t.name))
             }
-            (None, Some(_)) => self.error(t.line, format!("'{}' takes no type in brackets", t.name)),
+            (None, Some(_)) => {
+                let own = advice::of_type(&t.name, std::iter::empty());
+                self.error(t.line, format!("'{}' takes no type in brackets{own}", t.name))
+            }
             (None, None) => match t.name.as_str() {
                 "Int" => INT,
                 "Bool" => BOOL,
@@ -319,9 +435,11 @@ impl<'a> Types<'a, '_> {
                 "Html" => HTML,
                 "Json" => JSON,
                 "Answer" => ANSWER,
+                "Upload" => UPLOAD,
                 "Unit" => self.error(t.line, "'Unit' can only be the result of a function"),
-                name => match self.scope.structure(self.module, name) {
-                    Ok(i) => self.new_type(Ty::Struct(i)),
+                name => match self.scope.named(self.module, name) {
+                    Ok(Named::Struct(i)) => self.new_type(Ty::Struct(i)),
+                    Ok(Named::Enum(i)) => self.new_type(Ty::Enum(i)),
                     Err(why) => self.error(t.line, why),
                 },
             },
@@ -341,37 +459,94 @@ impl<'a> Types<'a, '_> {
     }
 
     /// A guard says who is signed in, and only then does its handler run, with that answer.
-    fn route(&mut self, found: &Found) {
+    fn route(&mut self, at: usize, found: &Found) {
         self.enter(0);
         let request = Ty::Struct(REQUEST);
         let access = found.route.access;
         let signed_in = access != Access::Public;
         let wanted: &[Ty] = if signed_in { &[request, Ty::Str] } else { &[request] };
-        if let Some((params, result)) = self.signature(found.route.handler) {
-            if params != wanted || !matches!(result, Ty::Html | Ty::Json | Ty::Answer) {
+        if let Some((mut params, result)) = self.signature(found.route.handler) {
+            let upload = found.route.upload;
+            let takes = !upload || self.is_files(params.pop());
+            let takes = takes && (!found.json || (self.body_of(at, found) && params.pop().is_some()));
+            if !takes || params != wanted || !matches!(result, Ty::Html | Ty::Json | Ty::Answer) {
                 let who = if signed_in { ", user: Str" } else { "" };
+                let last = match (upload, found.json) {
+                    (true, _) => ", files: Map[Upload]",
+                    (_, true) => ", body: SomeStruct",
+                    _ => "",
+                };
                 let msg = format!(
-                    "{} needs a handler 'fn(req: Request{who}) -> Html', '-> Json' or '-> Answer'",
-                    found.shown()
+                    "{} needs a handler 'fn(req: Request{who}{last}) -> Html', '-> Json' or '-> Answer'; {}",
+                    found.shown(),
+                    match result {
+                        Ty::Str => "make a page from a text with html(\"...\")",
+                        _ if found.json && !takes => {
+                            "the last parameter is what the JSON has to be: a struct, a List or a Map"
+                        }
+                        _ if signed_in && params.len() == 1 => {
+                            "the second parameter says who is signed in, and belongs into its queries"
+                        }
+                        _ => "this one has other parameters or another result",
+                    }
                 );
                 self.error(found.line, msg);
             }
         }
-        let Access::Guard(guard) = access else { return };
+        let answer = self.signature(found.route.handler).map(|(_, result)| result);
+        if found.route.live != Live::No && matches!(answer, Some(Ty::Json)) {
+            self.error(
+                found.line,
+                format!("{} is live, so it answers with a page: -> Html or -> Answer", found.shown()),
+            );
+        }
+        if let Access::Guard(guard) = access {
+            self.guard(guard, &found.shown(), found.line);
+        }
+    }
+
+    /// Checks the function that says who is there, for a route or a tool.
+    fn guard(&mut self, guard: usize, by: &str, line: u32) {
         if let Some((params, result)) = self.signature(guard) {
-            if params != [request] || !self.maybe_str(result) {
+            if params != [Ty::Struct(REQUEST)] || !self.maybe_str(result) {
                 let msg = format!(
-                    "{} needs a guard 'fn(req: Request) -> Option[Str]' that says who is signed in, or none",
-                    found.shown()
+                    "{by} needs a guard 'fn(req: Request) -> Option[Str]' that says who is signed in, or none"
                 );
-                self.error(found.line, msg);
+                self.error(line, msg);
             }
+        }
+    }
+
+    /// Nobody waits for the answer of a job, and nobody gives it anything.
+    fn job(&mut self, job: &Job, line: u32) {
+        self.enter(0);
+        if self
+            .signature(job.handler)
+            .is_some_and(|(params, result)| !params.is_empty() || result != Ty::Unit)
+        {
+            let msg =
+                "a job needs a function without parameters and result, 'fn() { ... }'; what it finds out \
+                       belongs into the database or the log";
+            self.error(line, msg);
         }
     }
 
     fn login(&mut self, login: &Login, line: u32) {
         self.enter(0);
-        if let Some((params, result)) = self.signature(login.account) {
+        let Keeper::Program(account) = login.keeper else {
+            if let Some((params, result)) = self.signature(login.page) {
+                // Which page it is comes first, for whoever wants to know.
+                let said = params.strip_prefix(&[Ty::Enum(PAGES)]).unwrap_or(&params);
+                if said != [Ty::Str, Ty::Html] || result != Ty::Html {
+                    let msg = "a log-in with accounts needs a function 'fn(title: Str, form: Html) -> Html' that makes \
+                               the page around each form of Doom, or 'fn(page: account.Page, title: Str, form: Html) \
+                               -> Html' to know which page it is";
+                    self.error(line, msg);
+                }
+            }
+            return;
+        };
+        if let Some((params, result)) = self.signature(account) {
             if params != [Ty::Str] || !self.maybe_str(result) {
                 let msg = "the log-in needs first a function 'fn(name: Str) -> Option[Str]' that gives the \
                            stored password hash of a person, or none";
@@ -469,16 +644,13 @@ impl<'a> Types<'a, '_> {
     fn struct_name(&self, i: usize) -> String {
         match self.scope.structs.get(i) {
             Some((module, s)) if *module == self.module || i < self.scope.built_in => s.name.clone(),
-            Some((module, s)) => {
-                let owner = self.scope.modules.get(*module).map_or("?", |m| m.name.as_str());
-                format!("{owner}.{}", s.name)
-            }
+            Some((module, s)) => format!("{}.{}", self.scope.spelled(self.module, *module), s.name),
             None => "?".into(),
         }
     }
 
     fn show(&self, mut id: Id) -> String {
-        let structure;
+        let named;
         let mut open = String::new();
         let mut depth = 0;
         let name = loop {
@@ -493,11 +665,16 @@ impl<'a> Types<'a, '_> {
                 Ty::Html => break "Html",
                 Ty::Json => break "Json",
                 Ty::Answer => break "Answer",
+                Ty::Upload => break "Upload",
                 Ty::Unit => break "Unit",
                 Ty::Mixed => break "mixed",
                 Ty::Struct(i) => {
-                    structure = self.struct_name(i);
-                    break structure.as_str();
+                    named = self.struct_name(i);
+                    break named.as_str();
+                }
+                Ty::Enum(i) => {
+                    named = self.enum_name(i);
+                    break named.as_str();
                 }
                 Ty::Unknown(_) | Ty::Same(_) | Ty::Error => break "?",
             };
@@ -519,29 +696,49 @@ impl<'a> Types<'a, '_> {
         id
     }
 
+    /// How to make the wanted type out of the one that is there, if that is known.
+    fn convert(&self, found: Id, wanted: Id) -> &'static str {
+        match (self.kind(found), self.kind(wanted)) {
+            (Ty::Option(_), Ty::Option(_)) => "",
+            (Ty::Option(_), _) => TAKE_OUT,
+            (Ty::Str, Ty::Int) => {
+                "; read it with int(x), which stops if it is no number, or with text.decimal(x, 0), which gives an Option"
+            }
+            (Ty::Int | Ty::Bool | Ty::Id, Ty::Str) => "; write str(x), or \"{x}\"",
+            (Ty::Str, Ty::Id) => "; id.parse(x) gives an Option[Id]",
+            (Ty::Str, Ty::Html) => "; write html(\"<p>{x}</p>\")",
+            (Ty::Html | Ty::Json, Ty::Answer) => "; write page(x)",
+            (Ty::Int, Ty::Bool) => "; compare it, as in x > 0",
+            (Ty::Str, Ty::Bool) => "; compare it, as in x != \"\"",
+            (_, Ty::Option(_)) => "; write some(x)",
+            _ => "",
+        }
+    }
+
     fn want(&mut self, found: Id, wanted: Id, what: &str, line: u32) -> bool {
         let fits = self.unify(found, wanted);
         if !fits {
-            let msg = format!("{what} needs {}, found {}", self.show(wanted), self.show(found));
+            let own = self.convert(found, wanted);
+            let msg = format!("{what} needs {}, found {}{own}", self.show(wanted), self.show(found));
             self.error(line, msg);
         }
         fits
     }
 
     fn check_later(&mut self) {
+        // Values of no known type that are the whole value of an attribute.
+        let mut mixed = Vec::new();
         for (line, check) in std::mem::take(&mut self.later) {
             match check {
-                Later::Text(what, t) => {
-                    if let Err(why) = self.text(t) {
-                        self.error(line, format!("{what} needs a value with a text form; {why}"));
-                    }
-                }
+                Later::Text(what, t) => self.shows(what, t, line),
                 Later::Parameter(t) => {
                     if !matches!(
                         self.kind(t),
                         Ty::Int | Ty::Bool | Ty::Str | Ty::Id | Ty::Html | Ty::Json | Ty::Mixed | Ty::Error
                     ) {
-                        let msg = format!("a SQL value is Str, Id, Int or Bool, found {}", self.show(t));
+                        let advice = self.advice(t);
+                        let msg =
+                            format!("a SQL value is Str, Id, Int or Bool, found {}{advice}", self.show(t));
                         self.error(line, msg);
                     }
                 }
@@ -575,21 +772,95 @@ impl<'a> Types<'a, '_> {
                         self.error(line, msg);
                     }
                 }
-                Later::Single(t) => {
-                    if !matches!(self.kind(t), Ty::Int | Ty::Bool | Ty::Str | Ty::Id | Ty::Error) {
+                Later::Single(what, t) => {
+                    let single = match self.kind(t) {
+                        // The type is not known if nothing was ever put into the list.
+                        Ty::Int | Ty::Bool | Ty::Str | Ty::Id | Ty::Unknown(_) | Ty::Error => true,
+                        Ty::Enum(e) => self.enums.get(e).is_some_and(|all| all.iter().all(Vec::is_empty)),
+                        _ => false,
+                    };
+                    if !single {
                         let msg = format!(
-                            "list.contains() looks for an Int, Bool, Str or Id, found {}",
+                            "{what} an Int, Bool, Str or Id, or an enum whose variants hold nothing, found {}",
                             self.show(t)
                         );
                         self.error(line, msg);
                     }
                 }
-                Later::Plain(t) => {
-                    if self.kind(t) == Ty::Html {
-                        self.error(line, "Html fits only between tags; an attribute or a title needs a Str");
+                Later::Plain(t) => self.no_markup(t, line),
+                Later::Optional(template, t) => {
+                    self.no_markup(t, line);
+                    match self.kind(t) {
+                        Ty::Option(inner) if matches!(self.kind(inner), Ty::Unknown(_)) => {}
+                        // A list would be written with its brackets.
+                        Ty::Option(inner) if matches!(self.kind(inner), Ty::List(_)) => {
+                            let msg = format!("an attribute has one value or none, found {}", self.show(t));
+                            self.error(line, msg);
+                        }
+                        Ty::Option(inner) => {
+                            if self.kind(inner) == Ty::Mixed {
+                                mixed.push((template, line));
+                            }
+                            self.shows("an attribute", inner, line);
+                        }
+                        // Beside an attribute that can be left out, the runtime takes a list for an Option.
+                        Ty::List(inner) if !matches!(self.innermost(t), Some((_, Ty::Html))) => {
+                            let join =
+                                if self.kind(inner) == Ty::Str { "; write text.join(x, \" \")" } else { "" };
+                            let msg =
+                                format!("an attribute has one value or none, found {}{join}", self.show(t));
+                            self.error(line, msg);
+                        }
+                        other => {
+                            if other == Ty::Mixed {
+                                mixed.push((template, line));
+                            }
+                            self.shows("an interpolation", t, line);
+                            continue;
+                        }
+                    }
+                    self.facts.choices.insert((self.module, template));
+                }
+                Later::Flag(template, name, t) => {
+                    if !matches!(self.kind(t), Ty::Bool | Ty::Error) {
+                        let msg = format!(
+                            "'{name}' says something by being there, so its value is a Bool, found {}{}",
+                            self.show(t),
+                            self.convert(t, BOOL)
+                        );
+                        self.error(line, msg);
+                    }
+                    self.facts.choices.insert((self.module, template));
+                }
+                Later::Pieces(hole, t) => {
+                    if let Ty::List(inner) = self.kind(t) {
+                        if self.kind(inner) == Ty::Html {
+                            self.facts.pieces.insert((self.module, hole));
+                        } else if matches!(self.innermost(inner), Some((_, Ty::Html))) {
+                            let msg = format!("html() joins a List[Html], found {}", self.show(t));
+                            self.error(line, msg);
+                        }
                     }
                 }
-                Later::Json(at, t) => self.shape("json()", at, t, line),
+                Later::Inside(at, t) => {
+                    let inner = match self.kind(t) {
+                        Ty::List(t) | Ty::Map(t) | Ty::Option(t) => self.outline(t, 0),
+                        _ => Shape::Other,
+                    };
+                    self.facts.inside.insert((self.module, at), inner);
+                }
+                Later::Json(at, t) => {
+                    // Whoever writes JSON twice by mistake gets a text in quotes, or data that nobody expects.
+                    let twice = matches!(self.innermost(t), Some((_, Ty::Json)));
+                    let shaped = if twice {
+                        Err("Json is written already; as a part of something else it is the field of a struct"
+                            .into())
+                    } else {
+                        self.shaped(t)
+                    };
+                    self.shape("json()", at, shaped, line);
+                }
+                Later::Answer(at, t) => self.shape("json.answer()", at, self.shaped(t), line),
                 Later::Body(t) => {
                     let form = matches!(self.kind(t), Ty::Map(v) if self.unify(v, STR));
                     if !form && !matches!(self.kind(t), Ty::Str | Ty::Json | Ty::Error) {
@@ -602,6 +873,7 @@ impl<'a> Types<'a, '_> {
                 }
                 Later::Equal(a, b) => {
                     let same = self.unify(a, b) && !matches!(self.innermost(a), None | Some((_, Ty::Unit)));
+                    let same = same && !self.holds_upload(a);
                     if !same && (self.text(a).is_err() || self.text(b).is_err()) {
                         let msg = format!("{} cannot be compared with {}", self.show(a), self.show(b));
                         self.error(line, msg);
@@ -609,34 +881,52 @@ impl<'a> Types<'a, '_> {
                 }
             }
         }
+        for (template, line) in mixed {
+            if self.facts.choices.contains(&(self.module, template)) {
+                // It could be a list, which the runtime would take for an Option.
+                let msg = "the type of this value is not known, and beside an attribute that can be left out it has to be; give str(x) a name with 'let' first";
+                self.error(line, msg);
+            }
+        }
+    }
+
+    fn shows(&mut self, what: &str, t: Id, line: u32) {
+        if let Err(why) = self.text(t) {
+            self.error(line, format!("{what} needs a value with a text form; {why}"));
+        }
+    }
+
+    fn no_markup(&mut self, t: Id, line: u32) {
+        if matches!(self.innermost(t), Some((_, Ty::Html))) {
+            self.error(line, "Html fits only between tags; an attribute or a title needs a Str");
+        }
+    }
+
+    fn outline(&self, t: Id, depth: u32) -> Shape {
+        let inner = |t| Rc::new(self.outline(t, depth + 1));
+        match self.kind(t) {
+            _ if depth > 8 => Shape::Other,
+            Ty::Int => Shape::Int,
+            Ty::Bool => Shape::Bool,
+            Ty::Str => Shape::Str,
+            Ty::List(t) => Shape::List(inner(t)),
+            Ty::Map(t) => Shape::Map(inner(t)),
+            Ty::Option(t) => Shape::Option(inner(t)),
+            Ty::Struct(s) => Shape::Struct(s),
+            Ty::Enum(e) => Shape::Enum(e),
+            _ => Shape::Other,
+        }
     }
 
     /// Records the shape of a type that crosses into or out of JSON.
-    fn shape(&mut self, what: &str, at: u32, t: Id, line: u32) {
-        // Structs in the order they are met. Each is described once, so they may hold each other.
-        let mut met = Vec::new();
-        let mut shape = Vec::new();
-        let mut why = None;
-        match self.json(t, &mut met) {
-            Ok(text) => shape.push(text),
-            Err(e) => why = Some(e),
-        }
-        while let Some(s) = met.get(shape.len().saturating_sub(1)).copied().filter(|_| why.is_none()) {
-            let fields = self.structs.get(s).cloned().unwrap_or_default();
-            let mut texts = Vec::new();
-            for (name, t) in fields {
-                match self.json(t, &mut met) {
-                    Ok(text) => texts.push(format!("{name}:{text}")),
-                    Err(e) => why = Some(format!("field '{name}' of {}: {e}", self.struct_name(s))),
-                }
+    fn shape(&mut self, what: &str, at: u32, shaped: Result<Shaped, String>, line: u32) {
+        match shaped {
+            Ok(shaped) => {
+                self.writes.push(((self.module, at), shaped.structs.clone()));
+                self.facts.shapes.insert((self.module, at), shaped);
             }
-            shape.push(texts.join(","));
+            Err(why) => drop(self.error(line, format!("{what}: {why}"))),
         }
-        self.writes.push(((self.module, at), met));
-        if let Some(why) = why {
-            self.error(line, format!("{what}: {why}"));
-        }
-        self.facts.shapes.insert((self.module, at), shape);
     }
 
     /// A type as [`doom_code::shape`] writes it.
@@ -660,6 +950,7 @@ impl<'a> Types<'a, '_> {
                         Ty::Bool => "Bool".into(),
                         Ty::Str => "Str".into(),
                         Ty::Id => "Id".into(),
+                        Ty::Json => "Json".into(),
                         Ty::Struct(s) => {
                             let at = met.iter().position(|m| *m == s).unwrap_or(met.len());
                             if at == met.len() {
@@ -668,7 +959,7 @@ impl<'a> Types<'a, '_> {
                             (at + 1).to_string()
                         }
                         Ty::Unknown(_) => return Err("the type of this one is not known".into()),
-                        _ => return Err(format!("{} has no JSON form", self.show(id))),
+                        _ => return Err(format!("{} has no JSON form{}", self.show(id), self.advice(id))),
                     };
                     return Ok(format!("{open}{name}{}", "]".repeat(depth)));
                 }
@@ -695,7 +986,7 @@ impl<'a> Types<'a, '_> {
                 _ => break,
             }
         }
-        Err(format!("{} has none", self.show(t)))
+        Err(format!("{} has none{}", self.show(t), self.advice(t)))
     }
 
     // ---- statements
@@ -714,13 +1005,27 @@ impl<'a> Types<'a, '_> {
         self.result = result;
         let ends = self.block(&f.body, &mut env);
         if !ends && !matches!(self.kind(result), Ty::Unit | Ty::Error) {
-            let msg = format!("'{}' can end without returning {}", f.name, self.show(result));
+            let msg = format!(
+                "'{}' can end without returning {}; every way through it ends with 'return ...', also the last line",
+                f.name,
+                self.show(result)
+            );
             self.error(f.line, msg);
         }
         self.check_later();
     }
 
-    /// Whether every path through the statements returns.
+    /// What a struct keeps speaks of its fields.
+    fn promises(&mut self, at: usize, s: &'a Struct) {
+        let fields = self.structs.get(at).into_iter().flatten();
+        let env: Env = fields.map(|(name, t)| (*name, Some(*t))).collect();
+        for c in &s.keeps {
+            self.condition(&c.cond, &mut env.clone());
+        }
+        self.check_later();
+    }
+
+    /// Whether every path through the statements leaves them by `return`, `break` or `continue`.
     fn block(&mut self, stmts: &'a [Stmt], env: &mut Env<'a>) -> bool {
         let mut ends = false;
         for s in stmts {
@@ -740,7 +1045,8 @@ impl<'a> Types<'a, '_> {
                 if env.contains_key(name.as_str()) {
                     let old = self.variable(name, s.line, env);
                     if !self.unify(old, t) {
-                        let msg = format!("'{name}' is {}, not {}", self.show(old), self.show(t));
+                        let own = self.convert(t, old);
+                        let msg = format!("'{name}' is {}, not {}{own}", self.show(old), self.show(t));
                         self.error(s.line, msg);
                     }
                 }
@@ -749,7 +1055,9 @@ impl<'a> Types<'a, '_> {
                 let t = e.as_ref().map_or(UNIT, |e| self.expr(e, env));
                 let result = self.result;
                 if !self.unify(t, result) {
-                    let msg = format!("this function returns {}, not {}", self.show(result), self.show(t));
+                    let own = self.convert(t, result);
+                    let msg =
+                        format!("this function returns {}, not {}{own}", self.show(result), self.show(t));
                     self.error(s.line, msg);
                 }
                 return true;
@@ -776,15 +1084,69 @@ impl<'a> Types<'a, '_> {
                 let ends = (ends, self.block(none, &mut second));
                 return self.join(env, second, ends);
             }
-            StmtKind::While(cond, body) => {
-                self.condition(cond, env);
-                let mut after = env.clone();
-                self.block(body, &mut after);
-                self.repeat(env, after, s.line);
+            StmtKind::LetElse(name, value, other) => {
+                let inner = self.opened(value, "'let ... else'", env);
+                if !self.block(other, &mut env.clone()) {
+                    let msg = format!(
+                        "after this 'else' the variable '{name}' would have no value, so the block has to end \
+                         with 'return', 'break' or 'continue' on every path; 'option ?? value' gives another value"
+                    );
+                    self.error(s.line, msg);
+                }
+                env.insert(name, Some(inner));
+            }
+            StmtKind::Choose(value, arms) => {
+                let of = self.chosen(value, arms, env);
+                let start = env.clone();
+                let mut ends = true;
+                for arm in arms {
+                    let mut own = start.clone();
+                    let left = self.arm(of, arm, &mut own, |t, env| t.block(&arm.body, env));
+                    // `env` is what the arms before this one left behind, if one of them goes on.
+                    ends = self.join(env, own, (ends, left));
+                }
+                return ends;
+            }
+            StmtKind::Break | StmtKind::Continue => {
+                // Both go to a place where the variables have to be as they were before the loop.
+                if let Some(mut start) = self.loops.pop() {
+                    self.repeat(&mut start, env.clone(), s.line);
+                    self.loops.push(start);
+                }
+                return true;
+            }
+            StmtKind::Check(cond) => self.condition(cond, env),
+            StmtKind::While(l) => {
+                for c in &l.invariants {
+                    self.condition(&c.cond, env);
+                }
+                self.condition(&l.cond, env);
+                if let Some(c) = &l.decreases {
+                    let t = self.expr(&c.cond, env);
+                    self.want(t, INT, "'decreases'", c.line);
+                }
+                let after = env.clone();
+                self.body(&l.body, env, after, s.line, |_| {});
             }
             StmtKind::For(f) => self.iterate(f, s.line, env),
         }
         false
+    }
+
+    /// The body of a loop, which begins with `after`. `clean` removes the names that only it has.
+    fn body(
+        &mut self,
+        body: &'a [Stmt],
+        env: &mut Env<'a>,
+        mut after: Env<'a>,
+        line: u32,
+        clean: impl FnOnce(&mut Env<'a>),
+    ) {
+        self.loops.push(std::mem::take(env));
+        self.block(body, &mut after);
+        clean(&mut after);
+        *env = self.loops.pop().unwrap_or_default();
+        self.repeat(env, after, line);
     }
 
     fn condition(&mut self, cond: &'a Expr, env: &mut Env<'a>) {
@@ -793,23 +1155,41 @@ impl<'a> Types<'a, '_> {
     }
 
     fn iterate(&mut self, f: &'a For, line: u32, env: &mut Env<'a>) {
-        let over = self.expr(&f.over, env);
-        let item = self.unknown();
-        let (wanted, form) = match f.key {
-            Some(_) => (Ty::Map(item), "'for key, value in'"),
-            None => (Ty::List(item), "'for item in'"),
-        };
-        let wanted = self.new_type(wanted);
-        let item = if self.want(over, wanted, form, line) { item } else { ERROR };
+        let item = self.visited(&f.over, f.key.is_some(), line, env);
+        if !f.invariants.is_empty() {
+            let mut env = env.clone();
+            if contracts::counts(&f.invariants) && env.insert(contracts::DONE, Some(INT)).is_some() {
+                let msg = "in an 'invariant' of a 'for', 'done' is the number of rounds that are over; pick \
+                           another name for the variable";
+                self.report.error(line, "B005", msg);
+            }
+            for c in &f.invariants {
+                self.condition(&c.cond, &mut env);
+            }
+        }
         let mut after = env.clone();
         let old_key = f.key.as_ref().map(|k| (k, after.insert(k, Some(STR))));
         let old_item = after.insert(&f.item, Some(item));
-        self.block(&f.body, &mut after);
-        restore(&mut after, &f.item, old_item);
-        if let Some((key, old)) = old_key {
-            restore(&mut after, key, old);
+        self.body(&f.body, env, after, line, |after| {
+            restore(after, &f.item, old_item);
+            if let Some((key, old)) = old_key {
+                restore(after, key, old);
+            }
+        });
+    }
+
+    /// The type of the items that `for` finds in `over`.
+    fn visited(&mut self, over: &'a Expr, keys: bool, line: u32, env: &mut Env<'a>) -> Id {
+        let over = self.expr(over, env);
+        let item = self.unknown();
+        let (wanted, form) =
+            if keys { (Ty::Map(item), "'for key, value in'") } else { (Ty::List(item), "'for item in'") };
+        let wanted = self.new_type(wanted);
+        if self.want(over, wanted, form, line) {
+            item
+        } else {
+            ERROR
         }
-        self.repeat(env, after, line);
     }
 
     /// Merges the state at the end of two branches into `env`, the state of the first.
@@ -817,13 +1197,10 @@ impl<'a> Types<'a, '_> {
         if ends.0 {
             *env = second;
         } else if !ends.1 {
-            env.retain(|name, _| second.contains_key(name));
-            for (name, t) in env.iter_mut() {
-                *t = match (*t, second.get(name).copied().flatten()) {
-                    (Some(a), Some(b)) if self.unify(a, b) => Some(a),
-                    _ => None,
-                };
-            }
+            crate::meet(env, &second, |a, b| match (a, b) {
+                (Some(a), Some(b)) if self.unify(a, b) => Some(a),
+                _ => None,
+            });
         }
         ends.0 && ends.1
     }
@@ -862,11 +1239,14 @@ impl<'a> Types<'a, '_> {
         items.iter().map(|e| self.expr(e, env)).collect()
     }
 
-    fn holes(&mut self, t: &'a StrLit, line: u32, env: &Env<'a>, check: fn(Id) -> Later) {
-        for name in &t.holes {
-            let t = self.variable(name, line, env);
-            self.later.push((line, check(t)));
-        }
+    /// Checks each value in a template, and gives their types.
+    fn holes(&mut self, t: &'a StrLit, env: &mut Env<'a>, check: fn(Id) -> Later) -> Vec<Id> {
+        let one = |hole: &'a Expr| {
+            let t = self.expr(hole, env);
+            self.later.push((hole.line, check(t)));
+            t
+        };
+        t.holes.iter().map(one).collect()
     }
 
     // Small functions for the larger forms keep the stack used by nested expressions small.
@@ -875,11 +1255,17 @@ impl<'a> Types<'a, '_> {
             ExprKind::Int(_) => INT,
             ExprKind::Bool(_) => BOOL,
             ExprKind::Str(t) => {
-                self.holes(t, e.line, env, |t| Later::Text("an interpolation", t));
+                self.holes(t, env, |t| Later::Text("an interpolation", t));
                 STR
             }
             ExprKind::Var(name) => self.variable(name, e.line, env),
-            ExprKind::List(items) => self.list(items, e.line, env),
+            ExprKind::List(items) => {
+                let list = self.list(items, e.line, env);
+                if items.is_empty() {
+                    self.later.push((e.line, Later::Inside(e.id, list)));
+                }
+                list
+            }
             ExprKind::Unary(op, a) => {
                 let t = self.expr(a, env);
                 let (wanted, what) = match op {
@@ -910,14 +1296,27 @@ impl<'a> Types<'a, '_> {
                 }
                 JSON
             }
-            ExprKind::Call(name, args) => self.call(name, args, e.line, env),
+            ExprKind::Call(name, args) if name == Builtin::JsonAnswer.name() => {
+                let types = self.all(args, env);
+                if let [_, value] = types.as_slice() {
+                    self.later.push((e.line, Later::Answer(e.id, *value)));
+                }
+                self.json_answer(&types, e.line)
+            }
+            ExprKind::Call(name, args) => {
+                let result = self.call(name, args, e.line, env);
+                if name == Builtin::Map.source_name() {
+                    self.later.push((e.line, Later::Inside(e.id, result)));
+                }
+                result
+            }
             ExprKind::Query(row, args) => self.query(e, row, args, env),
             ExprKind::Parse(ty, args) => {
                 for t in self.all(args, env) {
                     self.want(t, STR, "json.parse[...]", e.line);
                 }
                 let result = self.written(ty);
-                self.shape("json.parse[...]", e.id, result, e.line);
+                self.shape("json.parse[...]", e.id, self.read(result), e.line);
                 result
             }
             ExprKind::Read(ty, args) => {
@@ -925,12 +1324,18 @@ impl<'a> Types<'a, '_> {
                     self.want(t, STR, "json.read[...]", e.line);
                 }
                 let result = self.written(ty);
-                self.shape("json.read[...]", e.id, result, e.line);
+                self.shape("json.read[...]", e.id, self.read(result), e.line);
                 self.container(Ty::Option, result, e.line)
+            }
+            ExprKind::Schema(ty, args) => {
+                self.all(args, env);
+                self.schema(ty, e.id, e.line)
             }
             ExprKind::None => {
                 let inner = self.unknown();
-                self.new_type(Ty::Option(inner))
+                let none = self.new_type(Ty::Option(inner));
+                self.later.push((e.line, Later::Inside(e.id, none)));
+                none
             }
             ExprKind::Some(a) => {
                 let inner = self.expr(a, env);
@@ -945,6 +1350,27 @@ impl<'a> Types<'a, '_> {
             ExprKind::Match(value, name, some, none) => {
                 self.match_value(e.line, value, name, some, none, env)
             }
+            ExprKind::If(cond, a, b) => {
+                self.condition(cond, env);
+                let values = [self.expr(a, env), self.expr(b, env)];
+                self.same(&values, "the values of this 'if'", e.line)
+            }
+            ExprKind::Choose(value, arms) => self.choose(value, arms, e.line, env),
+            ExprKind::Each(each) => self.each(each, e.line, env),
+            ExprKind::Variant(of, at, values) => self.variant(*of, *at, values, env),
+            ExprKind::VariantName(of, value) => {
+                let t = self.expr(value, env);
+                let wanted = self.new_type(Ty::Enum(*of));
+                self.want(t, wanted, "'name'", e.line);
+                STR
+            }
+            ExprKind::VariantParse(of, text) => {
+                let t = self.expr(text, env);
+                self.want(t, STR, "'parse'", e.line);
+                let inner = self.new_type(Ty::Enum(*of));
+                self.new_type(Ty::Option(inner))
+            }
+            ExprKind::AllAny(each) => self.all_any(each, e.line, env),
         }
     }
 
@@ -999,8 +1425,16 @@ impl<'a> Types<'a, '_> {
                     .error(line, "'+' does not join Html; put the parts in one html(\"...\") template")
             }
             _ => {
+                let own = match (self.kind(a), self.kind(b)) {
+                    (Ty::Option(_), _) | (_, Ty::Option(_)) => TAKE_OUT,
+                    (Ty::Str, _) | (_, Ty::Str) => {
+                        "; join texts with \"... {x}\", or add numbers with int(x) + 1"
+                    }
+                    (Ty::List(_), _) => "; add an item with push(xs, x)",
+                    _ => "",
+                };
                 let msg =
-                    format!("'+' needs two Int or two Str, found {} and {}", self.show(a), self.show(b));
+                    format!("'+' needs two Int or two Str, found {} and {}{own}", self.show(a), self.show(b));
                 return self.error(line, msg);
             }
         };
@@ -1012,6 +1446,9 @@ impl<'a> Types<'a, '_> {
     fn index(&mut self, of: Id, at: Id, line: u32) -> Id {
         match self.kind(of) {
             Ty::List(item) => {
+                if self.kind(item) == Ty::Mixed && self.kind(at) == Ty::Str {
+                    return self.error(line, UNTYPED);
+                }
                 self.want(at, INT, "the index of a list", line);
                 item
             }
@@ -1024,7 +1461,13 @@ impl<'a> Types<'a, '_> {
                 self.error(line, "the type of this value is not known; use a typed query or a struct")
             }
             _ => {
-                let msg = format!("only List and Map can be indexed, found {}", self.show(of));
+                let own = match self.kind(of) {
+                    Ty::Str => "; take a part of a text with text.slice(s, from, to)",
+                    Ty::Struct(_) => "; read a field with x.name",
+                    Ty::Option(_) => TAKE_OUT,
+                    _ => "",
+                };
+                let msg = format!("only List and Map can be indexed, found {}{own}", self.show(of));
                 self.error(line, msg)
             }
         }
@@ -1035,8 +1478,16 @@ impl<'a> Types<'a, '_> {
         match self.kind(t) {
             Ty::Struct(i) => return Some(i),
             Ty::Error => {}
-            _ => {
-                let msg = format!("{what} needs a struct, found {}", self.show(t));
+            Ty::List(item) if self.kind(item) == Ty::Mixed => drop(self.error(line, UNTYPED)),
+            other => {
+                let own = match other {
+                    Ty::Map(_) => "; read an entry with x[\"name\"], which gives an Option".into(),
+                    Ty::List(_) => {
+                        "; take one item with x[0], or go through them with for item in x { }".into()
+                    }
+                    _ => self.advice(t),
+                };
+                let msg = format!("{what} needs a struct, found {}{own}", self.show(t));
                 self.error(line, msg);
             }
         }
@@ -1048,17 +1499,43 @@ impl<'a> Types<'a, '_> {
         let found = at.and_then(|at| Some((at, self.structs.get(of)?.get(at)?.1)));
         if found.is_none() {
             let owner = self.struct_name(of);
-            self.error(line, format!("'{owner}' has no field '{name}'"));
+            let all = self.structs.get(of).into_iter().flatten().map(|f| f.0).collect::<Vec<_>>().join(", ");
+            self.error(line, format!("'{owner}' has no field '{name}'; it has {all}"));
         }
         found
     }
 
     fn field(&mut self, e: &Expr, base: Id, name: &str) -> Id {
+        if self.kind(base) == Ty::Answer {
+            return self.answered(e, name);
+        }
         let Some(of) = self.struct_of(base, &format!("'.{name}'"), e.line) else { return ERROR };
         let Some((at, t)) = self.field_type(of, name, e.line) else { return ERROR };
-        self.facts.read.insert((self.module, e.id), at);
-        self.reads.push(((self.module, e.id), (of, at)));
+        self.facts.read.insert((self.module, e.id), (of, at));
         t
+    }
+
+    /// What a test may read of an answer. A handler has no use for it: it makes the answer last.
+    fn answered(&mut self, e: &Expr, name: &str) -> Id {
+        if !self.scope.modules.get(self.module).is_some_and(|m| m.name.ends_with("_test")) {
+            let msg = "only a test can look into an Answer, in a file named *_test.doom; decide what to answer before \
+                       you make it";
+            return self.error(e.line, msg);
+        }
+        let body = match name {
+            "status" => false,
+            "body" => true,
+            _ => {
+                return self
+                    .error(e.line, format!("'Answer' has no field '{name}'; a test reads status and body"))
+            }
+        };
+        self.facts.answered.insert((self.module, e.id), body);
+        if body {
+            STR
+        } else {
+            INT
+        }
     }
 
     /// Checks `name: value, ...` against the struct and returns the names given.
@@ -1111,14 +1588,29 @@ impl<'a> Types<'a, '_> {
 
     /// Checks the value of a `match` and returns the type inside its Option.
     fn optional(&mut self, value: &'a Expr, env: &mut Env<'a>) -> Id {
+        self.opened(value, "'match'", env)
+    }
+
+    /// Checks that `value` is an Option, which `what` opens, and returns the type inside.
+    fn opened(&mut self, value: &'a Expr, what: &str, env: &mut Env<'a>) -> Id {
         let t = self.expr(value, env);
+        if let Ty::Enum(of) = self.kind(t) {
+            let msg = format!("{what} needs an Option, found the enum '{}'; its arms are its variants, as in 'match state {{ Open => ... }}'", self.enum_name(of));
+            return self.error(value.line, msg);
+        }
         let inner = self.unknown();
         let wanted = self.new_type(Ty::Option(inner));
-        if self.want(t, wanted, "'match'", value.line) {
-            inner
-        } else {
-            ERROR
+        if self.unify(t, wanted) {
+            return inner;
         }
+        let own = match self.kind(t) {
+            Ty::Int if what == "'match'" => {
+                ": compare it with 'if', or read a text that may be no number with text.decimal(x, 0)"
+            }
+            _ => ", so use it as it is",
+        };
+        let msg = format!("{what} needs an Option, found {}; it is never missing{own}", self.show(t));
+        self.error(value.line, msg)
     }
 
     fn match_value(
@@ -1130,16 +1622,37 @@ impl<'a> Types<'a, '_> {
         none: &'a Expr,
         env: &mut Env<'a>,
     ) -> Id {
-        let inner = self.optional(value, env);
+        let (what, both) = if name == UNWRAPPED {
+            ("'??'", "the value in this Option and the one after '??'")
+        } else {
+            ("'match'", "the arms of this match")
+        };
+        let inner = self.opened(value, what, env);
         let old = env.insert(name, Some(inner));
         let a = self.expr(some, env);
         restore(env, name, old);
         let b = self.expr(none, env);
-        if !self.unify(a, b) {
-            let msg = format!("the arms of this match are {} and {}", self.show(a), self.show(b));
+        if name == UNWRAPPED && self.kind(b) == Ty::Bool && !matches!(self.kind(a), Ty::Bool | Ty::Unknown(_))
+        {
+            let msg = "what follows '??' is a Bool; put brackets around it, as in '(option ?? 0) > 5'";
             return self.error(line, msg);
         }
-        a
+        self.same(&[a, b], both, line)
+    }
+
+    /// `all item in list: condition`, and `any`.
+    // On its own, because every nested expression would need its room on the stack too.
+    #[inline(never)]
+    fn all_any(&mut self, each: &'a AllAny, line: u32, env: &mut Env<'a>) -> Id {
+        let over = self.expr(&each.over, env);
+        let item = self.unknown();
+        let list = self.new_type(Ty::List(item));
+        let form = if each.all { "'all item in'" } else { "'any item in'" };
+        let item = if self.want(over, list, form, line) { item } else { ERROR };
+        let old = env.insert(&each.item, Some(item));
+        self.condition(&each.cond, env);
+        restore(env, &each.item, old);
+        BOOL
     }
 
     // ---- calls
@@ -1150,17 +1663,18 @@ impl<'a> Types<'a, '_> {
             return self.builtin(b, args, line, env);
         }
         let types = self.all(args, env);
-        let function = self.scope.function(self.module, name).ok();
+        let function = self.scope.known_function(self.module, name);
         let Some((params, result)) = function.and_then(|i| self.signatures.get(i)).cloned() else {
             return ERROR;
         };
         for (i, (t, wanted)) in types.into_iter().zip(params).enumerate() {
             if !self.unify(t, wanted) {
                 let msg = format!(
-                    "argument {} of '{name}' is {}, found {}",
+                    "argument {} of '{name}' is {}, found {}{}",
                     i + 1,
                     self.show(wanted),
-                    self.show(t)
+                    self.show(t),
+                    self.convert(t, wanted)
                 );
                 self.error(line, msg);
             }
@@ -1169,30 +1683,52 @@ impl<'a> Types<'a, '_> {
     }
 
     /// Checks the holes of a template. The labels pass reports an argument that is not one.
-    fn template(&mut self, args: &'a [Expr], env: &mut Env<'a>, check: fn(Id) -> Later) {
+    fn template(&mut self, args: &'a [Expr], env: &mut Env<'a>, check: fn(Id) -> Later) -> Vec<Id> {
         match args {
-            [Expr { kind: ExprKind::Str(t), line, .. }] => self.holes(t, *line, env, check),
+            [Expr { kind: ExprKind::Str(t), .. }] => self.holes(t, env, check),
             _ => {
                 self.all(args, env);
+                Vec::new()
             }
         }
     }
 
-    /// Finds the holes of an HTML template where markup would be read as text.
-    fn plain_holes(&mut self, t: &'a StrLit, line: u32, env: &Env<'a>) {
-        let parts: Vec<&str> = t.lits.iter().map(String::as_str).collect();
-        // The labels pass reports a template that cannot be read.
-        let Ok(pieces) = html::scan(&parts) else { return };
-        let mut plain: BTreeSet<usize> = (0..t.holes.len()).collect();
-        for p in pieces {
-            if let Piece::Markup(hole) = p {
-                plain.remove(&hole);
-            }
+    /// Checks each value of an HTML template by the place where it stands.
+    fn page(&mut self, template: &'a Expr, env: &mut Env<'a>) {
+        // The labels pass reports what is no template, and one that cannot be read.
+        let ExprKind::Str(t) = &template.kind else {
+            self.expr(template, env);
+            return;
+        };
+        let Ok(found) = html::scan(&t.parts()) else {
+            self.holes(t, env, |t| Later::Text("an interpolation", t));
+            return;
+        };
+        if found.meta {
+            self.facts.choices.insert((self.module, template.id));
         }
-        for name in plain.iter().filter_map(|i| t.holes.get(*i)) {
-            if let Some(Some(t)) = env.get(name.as_str()) {
-                self.later.push((line, Later::Plain(*t)));
-            }
+        // The values are numbered as they stand in the text, and so are both of these.
+        let markup =
+            found.pieces.iter().filter_map(|p| if let Piece::Markup(at) = p { Some(*at) } else { None });
+        let (mut markup, mut whole) = (markup.peekable(), found.whole.iter().peekable());
+        for (at, hole) in t.holes.iter().enumerate() {
+            let t = self.expr(hole, env);
+            let check = if let Some(w) = whole.next_if(|w| w.hole == at) {
+                if w.flag {
+                    Later::Flag(template.id, w.name.into(), t)
+                } else {
+                    Later::Optional(template.id, t)
+                }
+            } else {
+                self.later.push((hole.line, Later::Text("an interpolation", t)));
+                let between = markup.next_if(|m| *m == at).is_some();
+                if between {
+                    Later::Pieces(hole.id, t)
+                } else {
+                    Later::Plain(t)
+                }
+            };
+            self.later.push((hole.line, check));
         }
     }
 
@@ -1207,11 +1743,9 @@ impl<'a> Types<'a, '_> {
 
     /// Checks the values of a SQL template and keeps what they are.
     fn statement(&mut self, args: &'a [Expr], env: &mut Env<'a>) {
-        self.template(args, env, Later::Parameter);
-        if let [Expr { kind: ExprKind::Str(t), line, id, .. }] = args {
-            let values = t.holes.iter().map(|h| env.get(h.as_str()).copied().flatten().unwrap_or(ERROR));
-            let bound = Later::Bound(*id, values.collect());
-            self.later.push((*line, bound));
+        let types = self.template(args, env, Later::Parameter);
+        if let [Expr { kind: ExprKind::Str(_), line, id, .. }] = args {
+            self.later.push((*line, Later::Bound(*id, types)));
         }
     }
 
@@ -1222,7 +1756,9 @@ impl<'a> Types<'a, '_> {
         let fields = self.structs.get(of).cloned().unwrap_or_default();
         let mut columns = Vec::new();
         let shows = match args {
-            [Expr { kind: ExprKind::Str(t), .. }] => sql::bind(t).map(|t| shown(&t)).unwrap_or_default(),
+            [Expr { kind: ExprKind::Str(t), .. }] => {
+                sql::bind(&t.parts()).map(|t| shown(&t)).unwrap_or_default()
+            }
             _ => Vec::new(),
         };
         for (at, (name, t)) in fields.iter().enumerate() {
@@ -1242,8 +1778,16 @@ impl<'a> Types<'a, '_> {
                 Ty::Error => {}
                 _ => {
                     let msg = format!(
-                        "field '{name}' is {}, but a column is Int, Str, Id, Bool or an Option of these",
-                        self.show(*t)
+                        "field '{name}' is {}, but a column is Int, Str, Id, Bool or an Option of these{}",
+                        self.show(*t),
+                        if let Ty::Enum(i) = self.kind(cell) {
+                            format!(
+                                "; read a Str, and turn it into {0} with {0}.parse(...)",
+                                self.enum_name(i)
+                            )
+                        } else {
+                            String::new()
+                        }
                     );
                     self.error(e.line, msg);
                 }
@@ -1259,9 +1803,9 @@ impl<'a> Types<'a, '_> {
     fn builtin(&mut self, b: Builtin, args: &'a [Expr], line: u32, env: &mut Env<'a>) -> Id {
         match b {
             Builtin::Html => {
-                self.template(args, env, |t| Later::Text("an interpolation", t));
-                if let [Expr { kind: ExprKind::Str(t), line, .. }] = args {
-                    self.plain_holes(t, *line, env);
+                match args {
+                    [template] => self.page(template, env),
+                    _ => drop(self.all(args, env)),
                 }
                 return HTML;
             }
@@ -1274,9 +1818,9 @@ impl<'a> Types<'a, '_> {
                 self.statement(args, env);
                 return INT;
             }
-            Builtin::Redirect => {
+            Builtin::Redirect | Builtin::TextUrl => {
                 self.template(args, env, |t| Later::Text("an interpolation", t));
-                return ANSWER;
+                return if b == Builtin::Redirect { ANSWER } else { STR };
             }
             Builtin::HttpGet | Builtin::HttpPost | Builtin::HttpTryGet | Builtin::HttpTryPost => {
                 let (url, body) = args.split_at(args.len().min(1));
@@ -1301,6 +1845,7 @@ impl<'a> Types<'a, '_> {
         let what = format!("{}()", b.name());
         match b {
             Builtin::Html
+            | Builtin::HtmlChoice
             | Builtin::DbQuery
             | Builtin::DbQueryTyped
             | Builtin::DbExec
@@ -1310,6 +1855,7 @@ impl<'a> Types<'a, '_> {
             | Builtin::HttpTryPost
             | Builtin::Requires
             | Builtin::Ensures
+            | Builtin::TextUrl
             | Builtin::Redirect => ERROR,
             Builtin::NotFound | Builtin::Page => {
                 self.want(x, HTML, &what, line);
@@ -1328,12 +1874,21 @@ impl<'a> Types<'a, '_> {
                 UNIT
             }
             Builtin::JsonParse => {
-                self.error(line, "json.parse() needs the type of its result: json.parse[T](...)")
+                self.error(line, "json.parse() needs the type of its result: declare a struct with the fields that you need, and write json.parse[Name](...)")
             }
             Builtin::JsonRead => {
-                self.error(line, "json.read() needs the type of its result: json.read[T](...)")
+                self.error(line, "json.read() needs the type of its result: declare a struct with the fields that you need, and write json.read[Name](...)")
             }
-            Builtin::JsonBuild => ERROR,
+            Builtin::JsonSchema => {
+                self.error(line, "json.schema() needs the type that it describes: write json.schema[Name]()")
+            }
+            Builtin::JsonBuild | Builtin::JsonAnswer => ERROR,
+            // A whole question can be looked at once, so that no part of it is forgotten.
+            Builtin::PersonalRefuse if self.kind(x) == Ty::Json => JSON,
+            Builtin::PersonalShare | Builtin::PersonalRefuse => {
+                self.want(x, STR, &what, line);
+                STR
+            }
             Builtin::TimeNow | Builtin::TimeMonotonic => INT,
             Builtin::Hmac => {
                 self.want(x, STR, "the key of hmac()", line);
@@ -1435,6 +1990,39 @@ impl<'a> Types<'a, '_> {
                 self.want(x, map, &what, line);
                 self.new_type(Ty::List(STR))
             }
+            Builtin::MailSend
+            | Builtin::AccountCreate
+            | Builtin::AccountInvite
+            | Builtin::AccountRemove
+            | Builtin::TextRepeat
+            | Builtin::TextPad
+            | Builtin::TextPadEnd
+            | Builtin::ListJoin
+            | Builtin::TextCount
+            | Builtin::TextLines
+            | Builtin::TextLine
+            | Builtin::ListSum
+            | Builtin::ListMin
+            | Builtin::ListMax
+            | Builtin::ListUnique
+            | Builtin::ListIndex
+            | Builtin::TimeText
+            | Builtin::TimeDay
+            | Builtin::TimeParse
+            | Builtin::TimeParts
+            | Builtin::TimeOf
+            | Builtin::TimeFormat
+            | Builtin::TimeAddMonths
+            | Builtin::FsExists
+            | Builtin::FsList
+            | Builtin::FsLines
+            | Builtin::FsAppend
+            | Builtin::UploadName
+            | Builtin::UploadSize
+            | Builtin::UploadKind
+            | Builtin::UploadText
+            | Builtin::UploadSave
+            | Builtin::UploadSample => self.library(b, [x, y, arg(2)], line),
             Builtin::TextTrim | Builtin::TextLower | Builtin::TextUpper => {
                 self.want(x, STR, &what, line);
                 STR
@@ -1492,7 +2080,7 @@ impl<'a> Types<'a, '_> {
                 }
                 match b {
                     Builtin::ListContains => {
-                        self.later.push((line, Later::Single(item)));
+                        self.later.push((line, Later::Single("list.contains() looks for", item)));
                         return BOOL;
                     }
                     Builtin::ListSort => self.later.push((line, Later::Ordered(item))),

@@ -233,4 +233,38 @@ mod tests {
         let evil = Pattern::new("(a+)+b").unwrap();
         assert!(!evil.matches(&"a".repeat(4_096)));
     }
+
+    #[test]
+    fn a_refusal_names_its_reason() {
+        let deep = "(".repeat(MAX_GROUPS + 1) + "a" + &")".repeat(MAX_GROUPS + 1);
+        for (pattern, why) in [
+            ("(?:a)", "only plain groups"),
+            (deep.as_str(), "nested too deeply"),
+            ("(a$)", "$ is only"),
+            ("(a", "unbalanced ("),
+            ("a)", "unbalanced )"),
+            ("[]", "empty class"),
+            ("[]a]", "empty class"),
+            ("[^a]", "[^ says"),
+            ("[a-\\d]", "bad escape"),
+            ("[a-", "unclosed"),
+            ("[a-[]", "bad range"),
+        ] {
+            let found = Pattern::new(pattern).err().unwrap_or("it was accepted");
+            assert!(found.contains(why), "{pattern}: {found}");
+        }
+        assert!(Pattern::new(&deep[1..deep.len() - 1]).is_ok());
+    }
+
+    #[test]
+    fn the_end_stands_in_no_group() {
+        for pattern in ["(a$)", "(a$|b)c", "(a$|b)"] {
+            assert_eq!(
+                Pattern::new(pattern).err(),
+                Some("$ is only allowed at the end of the pattern"),
+                "{pattern}"
+            );
+        }
+        assert!(Pattern::new("a$|(b)$").is_ok());
+    }
 }

@@ -1,0 +1,23 @@
+module big
+needs db, http.serve("9850")
+route GET "/big" public live => big
+route GET "/clob" public live "10s" => clob
+struct R { id: Id, n: Int }
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS r (id TEXT PRIMARY KEY, n INTEGER)")
+    for i in list.range(0, 8000) {
+        let id = id.new()
+        db.exec("INSERT INTO r VALUES ({id}, {i})")
+    }
+}
+fn big(req: Request) -> Html {
+    let most = int(expect(req.query["n"] ?? "1", "[0-9]+"))
+    let all = if (req.query["s"] ?? "") == "d" { db.query[R]("SELECT id, n FROM r WHERE n < {most} ORDER BY n DESC") } else { db.query[R]("SELECT id, n FROM r WHERE n < {most} ORDER BY n") }
+    let rows = [html("<tr id=\"r-{r.id}\"><td>{r.n}</td><td>x</td></tr>") for r in all]
+    return html("<!DOCTYPE html><html lang=\"en\"><head><title>b</title></head><body><main><a id=\"d\" href=\"/big?n={most}&s=d\">down</a><table><tbody>{rows}</tbody></table></main></body></html>")
+}
+fn clob(req: Request) -> Html {
+    let n = req.query["n"] ?? ""
+    let t = time.now()
+    return html("<!DOCTYPE html><html lang=\"en\"><head><title>b</title></head><body><main><form id=\"f\" method=\"get\" action=\"/clob\"><input name=\"n\"><input name=\"{n}\"><button>Go</button></form><img name=\"{n}\" id=\"{n}\" alt=\"\" src=\"/x.png\"><p id=\"t\">{t}</p></main></body></html>")
+}

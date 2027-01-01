@@ -28,25 +28,36 @@ class Site {
         }
         return r.toString();
     }
+    static MemorySegment open(Arena a, String file) throws Throwable {
+        var p = a.allocate(ADDRESS); ok((int) OPEN.invokeExact(a.allocateFrom(file), p), 0); var db = p.get(ADDRESS, 0);
+        ok((int) EXEC.invokeExact(db, a.allocateFrom("PRAGMA journal_mode = WAL"), NONE, NONE, NONE), 0);
+        return db;
+    }
     public static void main(String[] args) throws Throwable {
-        var a = Arena.global(); var p = a.allocate(ADDRESS); ok((int) OPEN.invokeExact(a.allocateFrom(":memory:"), p), 0); var db = p.get(ADDRESS, 0);
-        ok((int) EXEC.invokeExact(db, a.allocateFrom("CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT, city TEXT); CREATE INDEX by_city ON people (city)"), NONE, NONE, NONE), 0);
+        var a = Arena.global(); var db = open(a, args[0]);
+        ok((int) EXEC.invokeExact(db, a.allocateFrom("BEGIN; CREATE TABLE people (id TEXT PRIMARY KEY, name TEXT, city TEXT); CREATE INDEX by_city ON people (city)"), NONE, NONE, NONE), 0);
         var in = prepare(a, db, "INSERT INTO people VALUES (?, ?, ?)");
         for (int n = 0; n < 1000; n++) try (var b = Arena.ofConfined()) {
             ok((int) TEXT.invokeExact(in, 1, b.allocateFrom(java.util.UUID.randomUUID().toString()), -1, COPY), 0); ok((int) TEXT.invokeExact(in, 2, b.allocateFrom("Person " + n + " <b>"), -1, COPY), 0); ok((int) TEXT.invokeExact(in, 3, b.allocateFrom("city" + n % 50), -1, COPY), 0);
             ok((int) STEP.invokeExact(in), 101); int r = (int) RESET.invokeExact(in);
         }
-        var find = prepare(a, db, "SELECT id, name, city FROM people WHERE city = ? LIMIT 20");
+        ok((int) EXEC.invokeExact(db, a.allocateFrom("COMMIT"), NONE, NONE, NONE), 0);
+        // One connection for each thread, with its statement kept ready.
+        int threads = Math.min(8, Runtime.getRuntime().availableProcessors());
+        var ready = new java.util.concurrent.ArrayBlockingQueue<MemorySegment>(threads);
+        for (int n = 0; n < threads; n++) ready.add(prepare(a, open(a, args[0]), "SELECT id, name, city FROM people WHERE city = ? LIMIT 20"));
         var server = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 18083), 0);
+        server.setExecutor(java.util.concurrent.Executors.newFixedThreadPool(threads));
         server.createContext("/hello", x -> answer(x, "<p>hello</p>"));
         server.createContext("/people/", x -> {
             String city = x.getRequestURI().getPath().substring(8);
             var page = new StringBuilder("<h1>").append(escape(city)).append("</h1><ul>");
+            var find = ready.remove();
             try (var b = Arena.ofConfined()) {
                 ok((int) TEXT.invokeExact(find, 1, b.allocateFrom(city), -1, COPY), 0);
                 while ((int) STEP.invokeExact(find) == 100) page.append("<li><a href=\"/person/").append(escape(column(find, 0))).append("\">").append(escape(column(find, 1))).append("</a> ").append(escape(column(find, 2))).append("</li>");
                 int r = (int) RESET.invokeExact(find);
-            } catch (Throwable t) { throw new java.io.IOException(t); }
+            } catch (Throwable t) { throw new java.io.IOException(t); } finally { ready.add(find); }
             answer(x, page.append("</ul>").toString());
         });
         server.start();

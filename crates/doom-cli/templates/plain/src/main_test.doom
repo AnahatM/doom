@@ -1,0 +1,15 @@
+module main_test
+import main
+
+fn test_it_greets_by_name() -> Bool {
+    return main.greeting(" Ann ") == "Hello, Ann!"
+}
+
+fn test_it_greets_somebody_without_a_name() -> Bool {
+    return main.greeting("") == "Hello!"
+}
+
+// A test with parameters runs a hundred times, each time with other values.
+fn test_everybody_is_greeted(name: Str) -> Bool {
+    return text.starts_with(main.greeting(name), "Hello")
+}

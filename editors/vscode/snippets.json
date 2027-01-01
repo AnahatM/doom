@@ -26,6 +26,27 @@
       "struct ${1:Name} { ${2:id}: ${3:Id} }$0"
     ]
   },
+  "Enum": {
+    "prefix": "enum",
+    "description": "One of several kinds of values",
+    "body": [
+      "enum ${1:State} { ${2:Open}, ${3:Paid}(${4:Int}) }$0"
+    ]
+  },
+  "Constant": {
+    "prefix": "const",
+    "description": "A name for a fixed value",
+    "body": [
+      "const ${1:LIMIT} = ${2:100}$0"
+    ]
+  },
+  "Unwrap or leave": {
+    "prefix": "letelse",
+    "description": "The value of an Option, or an early return",
+    "body": [
+      "let ${1:name} = ${2:option} else { return $3 }$0"
+    ]
+  },
   "Needs": {
     "prefix": "needs",
     "description": "What the module may do",
@@ -47,6 +68,46 @@
       "route ${1|GET,POST,PUT,PATCH,DELETE|} \"/${2:path}\" login => ${3:handler}$0"
     ]
   },
+  "Job": {
+    "prefix": "every",
+    "description": "Work that a server does by itself, again and again",
+    "body": [
+      "every \"${1:10m}\" => ${2:clean}",
+      "",
+      "fn ${2:clean}() {",
+      "    $0",
+      "}"
+    ]
+  },
+  "Migration": {
+    "prefix": "migrate",
+    "description": "A change to the tables that runs once for each database",
+    "body": [
+      "migrate \"${1:001 name}\" { db.exec(\"${2:CREATE TABLE ${3:items} (id TEXT PRIMARY KEY, name TEXT NOT NULL)}\") }$0"
+    ]
+  },
+  "Route with JSON": {
+    "prefix": "routejson",
+    "description": "A route that takes JSON of a type",
+    "body": [
+      "route POST \"/api/${1:items}\" ${2|public,login|} json => ${3:add}",
+      "",
+      "/// ${4:What it is.}",
+      "struct ${5:Item} { ${6:name: Str} }",
+      "",
+      "fn ${3:add}(req: Request, ${7:item}: ${5:Item}) -> Answer { return json.answer(201, ${7:item}) }$0"
+    ]
+  },
+  "Tool for agents": {
+    "prefix": "tool",
+    "description": "A function that AI agents may call",
+    "body": [
+      "tools \"/mcp\"",
+      "",
+      "/// ${1:What it does, for whoever decides to call it.}",
+      "tool ${2:name} guard(${3:client}) reads => ${4:find}$0"
+    ]
+  },
   "Log-in": {
     "prefix": "login",
     "description": "The log-in of a web program",
@@ -61,6 +122,15 @@
       "}",
       "",
       "fn sign_in(form: Html) -> Html { return html(\"<h1>Sign in</h1>{form}\") }$0"
+    ]
+  },
+  "Accounts": {
+    "prefix": "accounts",
+    "description": "A log-in with accounts that Doom keeps",
+    "body": [
+      "login \"/login\" accounts second_factor mail \"https://${1:notes.example.com}\" open => frame",
+      "",
+      "fn frame(title: Str, form: Html) -> Html { return html(\"<title>{title}</title><h1>{title}</h1>{form}\") }$0"
     ]
   },
   "Handler": {
@@ -119,6 +189,26 @@
       "{",
       "    return $0",
       "}"
+    ]
+  },
+  "Loop with an invariant": {
+    "prefix": "whilei",
+    "description": "What holds whenever a round begins, and a number that gets smaller, so that the loop ends",
+    "body": [
+      "while ${1:i} < ${2:n}",
+      "    invariant ${3:$1 <= $2}",
+      "    decreases ${4:$2 - $1}",
+      "{",
+      "    $0",
+      "}"
+    ]
+  },
+  "Struct with a promise": {
+    "prefix": "structk",
+    "description": "What holds for every value of the struct, also for one from JSON or the database",
+    "body": [
+      "struct ${1:Range} { ${2:from: Int, to: Int} }",
+      "    keeps ${3:from <= to}"
     ]
   },
   "Test": {

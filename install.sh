@@ -1,10 +1,13 @@
 #!/bin/sh
-# Installs Doom into ~/.doom/bin. Nothing outside that folder is changed, and nothing needs root.
+# Installs Doom into ~/.doom/bin. Outside of that folder only the icons for its files are added, on Linux in
+# ~/.local/share. Nothing needs root.
 #
 #   curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh
 #
-# It takes the newest release for this computer and checks its SHA-256. If there is no release for it, it builds Doom
-# from source with cargo. DOOM_VERSION=0.1.0 picks a version, and DOOM_HOME another folder.
+# It takes the newest release for this computer and checks its SHA-256. If the release has no download for this kind of
+# computer, it builds the source of the same version with cargo. When something cannot be loaded or a checksum is wrong,
+# it stops. DOOM_VERSION=0.2.0 picks a version, and DOOM_HOME another folder.
+# DOOM_NO_ICONS=1 leaves the icons out, and "doom icons --remove" takes them back.
 set -eu
 
 repo="https://github.com/AnahatM/doom"
@@ -33,8 +36,8 @@ put() {
 source_build() {
   has cargo && has git || fail "$1. To build it from source, install git and Rust (https://rustup.rs), and run this again"
   say "$1. Building from source, which takes about a minute."
-  if [ -n "${DOOM_VERSION:-}" ]; then git clone -q --depth 1 --branch "v$DOOM_VERSION" "$repo" "$work/source"
-  else git clone -q --depth 1 "$repo" "$work/source"; fi
+  # Never the newest state of the project, which nobody released.
+  git clone -q --depth 1 --branch "v$version" "$repo" "$work/source" || fail "the source of version $version could not be loaded"
   (cd "$work/source" && cargo build --release --locked --quiet) || fail "the build failed. It needs Rust 1.94 or later and a C compiler"
   put "$work/source/target/release/doom"
 }
@@ -59,16 +62,23 @@ main() {
     latest=$(get -o /dev/null -w '%{url_effective}' "$repo/releases/latest" 2>/dev/null || true)
     case "$latest" in */tag/v*) version="${latest##*/tag/v}" ;; esac
   fi
-  case "$version" in *[!0-9A-Za-z.-]*) fail "'$version' is not a version" ;; esac
+  [ -n "$version" ] || fail "the newest version could not be found. Look at your connection and try again, or set DOOM_VERSION"
+  # Digits and dots, and perhaps a word such as -beta.1 behind them.
+  case "$version" in *..* | *[!0-9A-Za-z.-]*) fail "'$version' is not a version" ;; esac
+  printf '%s\n' "$version" | grep -Eqx '[0-9]+([.][0-9]+)*(-[0-9A-Za-z][0-9A-Za-z.-]*)?' || fail "'$version' is not a version"
 
+  # The checksums say what a release holds. What is not in them was never there, and what is has to arrive as it is.
+  get -o "$work/sums" "$repo/releases/download/v$version/SHA256SUMS" || fail "the checksums of version $version could not be loaded. Nothing was installed"
   name="doom-$version-$target"
-  if [ -z "$target" ]; then source_build "There is no release for this kind of computer"
-  elif [ -z "$version" ]; then source_build "There is no release yet"
-  elif ! get -o "$work/$name.tar.gz" "$repo/releases/download/v$version/$name.tar.gz"; then source_build "Version $version has no download for this computer"
+  # The sums and names in it, whatever ends its lines. An error page or half a file has no line of a release.
+  tr -d '\r' < "$work/sums" | awk -v start="doom-$version-" '
+    { sub(/^\*/, "", $2) } length($1) == 64 && $1 !~ /[^0-9a-fA-F]/ && index($2, start) == 1 { print tolower($1), $2 }' > "$work/list"
+  [ -s "$work/list" ] || fail "the checksums of version $version cannot be read. Nothing was installed"
+  wanted=$(awk -v name="$name.tar.gz" '$2 == name { print $1 }' "$work/list")
+  case "$wanted" in *[!0-9a-f]*) fail "the release has two checksums for $name.tar.gz. Nothing was installed" ;; esac
+  if [ -z "$target" ] || [ -z "$wanted" ]; then source_build "Version $version has no download for this kind of computer"
   else
-    get -o "$work/sums" "$repo/releases/download/v$version/SHA256SUMS" || fail "the checksums could not be loaded"
-    wanted=$(awk -v name="$name.tar.gz" '{ sub(/^\*/, "", $2) } $2 == name { print $1 }' "$work/sums")
-    [ -n "$wanted" ] || fail "the release has no checksum for $name.tar.gz"
+    get -o "$work/$name.tar.gz" "$repo/releases/download/v$version/$name.tar.gz" || fail "the download failed. Nothing was installed. Try again"
     [ "$(sum "$work/$name.tar.gz")" = "$wanted" ] || fail "the download is damaged or was changed: its checksum is wrong"
     # Only the one file that is needed leaves the archive.
     tar -xzf "$work/$name.tar.gz" -C "$work" "$name/doom" || fail "the archive does not hold the program"
@@ -81,6 +91,10 @@ main() {
     *":$home/bin:"*) ;;
     *) say "Add it to your path:  export PATH=\"$home/bin:\$PATH\"" ;;
   esac
+  # Doom is installed at this point, whatever happens here.
+  if [ "${DOOM_NO_ICONS:-}" != 1 ]; then
+    "$home/bin/doom" icons 2>/dev/null || say "The icons for its files could not be set. To see why:  $home/bin/doom icons"
+  fi
   say "Next:  doom new hello"
 }
 

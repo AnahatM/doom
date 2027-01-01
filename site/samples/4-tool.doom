@@ -1,0 +1,28 @@
+//! Tool for agents | Agents call it over the Model Context Protocol. It says that it only reads, and the compiler holds it to that.
+module notes
+needs db, http.serve("8080"), secrets("TOKEN")
+
+tools "/mcp"
+
+/// Finds the notes of a person that hold a word.
+tool find_notes guard(caller) reads => find_notes
+
+struct Note { text: Str }
+
+fn caller(req: Request) -> Option[Str] {
+    let given = req.headers["authorization"] ?? ""
+    return if secret.equals(given, "Bearer " + secret("TOKEN")) { some("ann") } else { none }
+}
+
+fn find_notes(
+    user: Str,
+    /// The word to look for.
+    word: Str
+) -> Json {
+    let part = "%{word}%"
+    return json(db.query[Note]("SELECT text FROM notes WHERE owner = {user} AND text LIKE {part}"))
+}
+
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS notes (owner TEXT NOT NULL, text TEXT NOT NULL)")
+}

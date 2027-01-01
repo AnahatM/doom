@@ -10,6 +10,7 @@ mod place;
 mod wire;
 
 use crate::{doomfile, package, say};
+use doom_code::visible_lines;
 use doom_syntax::Module;
 use examine::Mark;
 use serde_json::{json, Value};
@@ -283,6 +284,7 @@ fn capabilities() -> Value {
             "documentFormattingProvider": true,
             "hoverProvider": true,
             "definitionProvider": true,
+            "codeActionProvider": { "codeActionKinds": ["quickfix"] },
             "documentSymbolProvider": true,
             "completionProvider": { "triggerCharacters": ["."] },
         },
@@ -290,20 +292,21 @@ fn capabilities() -> Value {
     })
 }
 
+fn diagnostic(m: &Mark, text: &str) -> Value {
+    let mut out = json!({
+        "range": place::whole(text, m.line.saturating_sub(1) as usize),
+        "severity": if m.hint { 4 } else { 1 },
+        "source": "doom",
+        "message": visible_lines(&m.fix.map_or_else(|| m.msg.clone(), |fix| format!("{}\nWhat to do: {fix}", m.msg))),
+    });
+    if let Some(code) = &m.code {
+        out["code"] = json!(code);
+        out["codeDescription"] = json!({ "href": format!("{ERRORS}#{}", code.to_ascii_lowercase()) });
+    }
+    out
+}
+
 fn published(uri: &str, marks: &[Mark], text: &str) -> Value {
-    let one = |m: &Mark| {
-        let mut out = json!({
-            "range": place::whole(text, m.line.saturating_sub(1) as usize),
-            "severity": if m.hint { 4 } else { 1 },
-            "source": "doom",
-            "message": m.fix.map_or_else(|| m.msg.clone(), |fix| format!("{}\nWhat to do: {fix}", m.msg)),
-        });
-        if let Some(code) = &m.code {
-            out["code"] = json!(code);
-            out["codeDescription"] = json!({ "href": format!("{ERRORS}#{}", code.to_ascii_lowercase()) });
-        }
-        out
-    };
-    let all: Vec<Value> = marks.iter().map(one).collect();
+    let all: Vec<Value> = marks.iter().map(|m| diagnostic(m, text)).collect();
     wire::notify("textDocument/publishDiagnostics", json!({ "uri": uri, "diagnostics": all }))
 }

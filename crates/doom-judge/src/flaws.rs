@@ -35,8 +35,17 @@ pub(crate) fn check(body: &Map<String, Value>, program: &Program) -> Res<()> {
             }
         }
     }
-    if !program.routes.is_empty() {
+    if !program.routes.is_empty() || program.toolbox.is_some() {
         used.insert((program.entry, Cap::HttpServe));
+    }
+    if !program.migrations.is_empty() {
+        used.insert((program.entry, Cap::Db));
+    }
+    if let Some(accounts) = program.login.as_ref().and_then(|l| l.keeper.accounts()) {
+        used.insert((program.entry, Cap::Db));
+        if accounts.mail.is_some() {
+            used.insert((program.entry, Cap::Mail));
+        }
     }
     if program.login.is_some() && !program.routes.iter().any(|r| r.access == Access::Login) {
         return refuse("J009", "the log-in protects nothing");

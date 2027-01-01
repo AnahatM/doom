@@ -1,0 +1,1416 @@
+{
+ "about": "Days and times (SPEC.md section 14.9). $PORT stands for a free port.",
+ "cases": [
+  {
+   "group": "writing",
+   "name": "text-and-day",
+   "source": "module t\nfn main() {\n    print(time.text(1798639509000))\n    print(time.day(1798639509000))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2026-12-30T14:05:09Z\n2026-12-30\n"
+   }
+  },
+  {
+   "group": "writing",
+   "name": "the-beginning-of-1970",
+   "source": "module t\nfn main() {\n    print(time.text(0))\n    print(time.text(999))\n    print(time.text(-1))\n    print(time.day(-86400000))\n    print(time.day(-86400001))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1970-01-01T00:00:00Z\n1970-01-01T00:00:00Z\n1969-12-31T23:59:59Z\n1969-12-31\n1969-12-30\n"
+   }
+  },
+  {
+   "group": "writing",
+   "name": "the-first-and-the-last-moment",
+   "source": "module t\nfn main() {\n    print(time.text(-62135596800000))\n    print(time.text(253402300799999))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "0001-01-01T00:00:00Z\n9999-12-31T23:59:59Z\n"
+   }
+  },
+  {
+   "group": "writing",
+   "name": "leap-days",
+   "source": "module t\nfn main() {\n    print(time.day(951782400000))\n    print(time.day(4107456000000))\n    print(time.day(1709164800000))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2000-02-29\n2100-02-28\n2024-02-29\n"
+   }
+  },
+  {
+   "group": "writing",
+   "name": "now-is-a-moment",
+   "source": "module t\nfn main() {\n    print(len(time.text(time.now())))\n    print(len(time.day(time.now())))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "20\n10\n"
+   }
+  },
+  {
+   "group": "writing",
+   "name": "text-before-the-first-year",
+   "source": "module t\nfn main() {\n    print(time.text(-62135596800001))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "text-after-the-last-year",
+   "source": "module t\nfn main() {\n    print(time.text(253402300800000))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "day-before-the-first-year",
+   "source": "module t\nfn main() {\n    print(time.day(-62135596800001))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "day-after-the-last-year",
+   "source": "module t\nfn main() {\n    print(time.day(253402300800000))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "parts-before-the-first-year",
+   "source": "module t\nfn main() {\n    print(time.parts(-62135596800001).year)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "parts-after-the-last-year",
+   "source": "module t\nfn main() {\n    print(time.parts(253402300800000).year)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "format-before-the-first-year",
+   "source": "module t\nfn main() {\n    print(time.format(-62135596800001, \"YYYY\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "format-after-the-last-year",
+   "source": "module t\nfn main() {\n    print(time.format(253402300800000, \"YYYY\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "add-months-before-the-first-year",
+   "source": "module t\nfn main() {\n    print(time.add_months(-62135596800001, 0))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "add-months-after-the-last-year",
+   "source": "module t\nfn main() {\n    print(time.add_months(253402300800000, 0))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "the-largest-number",
+   "source": "module t\nfn main() {\n    print(time.text(9223372036854775807))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "writing",
+   "name": "the-smallest-number",
+   "source": "module t\nfn main() {\n    print(time.parts(-9223372036854775807 - 1).day)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-a-day",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798588800000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-a-moment",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798639509000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-without-seconds",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798639500000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-with-a-fraction",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09.25Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798639509250\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-a-long-fraction-is-cut",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09.123999999999999999999Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798639509123\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-ahead-of-utc",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09+01:00"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798635909000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-behind-utc",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05-05:30"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798659300000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-an-offset-of-nothing",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09-00:00"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798639509000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-before-1970",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "1969-12-31T23:59:59.999Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "-1\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-the-last-day",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "9999-12-31"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "253402214400000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "read-a-leap-day",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2024-02-29"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1709164800000\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-nothing",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": ""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-leap-day-that-is-not",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-02-29"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-february-1900",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "1900-02-29"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-day-31-of-april",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-04-31"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-month-13",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-13-01"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-month-0",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-00-10"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-day-0",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-01-00"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-year-0",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "0000-01-01"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-year-of-five-digits",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "12026-01-01"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-sign",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "+2026-01-01"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-one-digit",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-1-1"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-other-digits",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "\u0662\u0660\u0662\u0666-12-30"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-wide-dash",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026\u201312\u201330"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-space-around",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": " 2026-12-30"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-line-end",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30\n"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-space-for-the-t",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30 14:05:09Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-small-letters",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30t14:05:09z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-no-offset",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-day-with-an-offset",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-hour-24",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T24:00:00Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-minute-60",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T23:60:00Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-leap-second",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2016-12-31T23:59:60Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-point-without-digits",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09.Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-comma",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09,5Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-fraction-of-a-minute",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05.5Z"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-an-offset-without-a-colon",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09+0100"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-an-offset-of-a-day",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09+24:00"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-name-for-the-offset",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09 UTC"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-two-offsets",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-12-30T14:05:09Z+01:00"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-digits-alone",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "20261230"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-a-week",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "2026-W53-3"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-out-of-the-first-year",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "0001-01-01T00:00+00:01"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-out-of-the-last-year",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "9999-12-31T23:59:59-00:01"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-milliseconds",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "1798639509000"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "reading",
+   "name": "none-for-another-order",
+   "source": "module t\nfn main() {\n    match time.parse(input(\"s\")) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {
+    "s": "30.12.2026"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\n"
+   }
+  },
+  {
+   "group": "parts",
+   "name": "all-parts",
+   "source": "module t\nfn main() {\n    let t = time.parts(1798639509123)\n    print([t.year, t.month, t.day, t.hour, t.minute, t.second, t.weekday])\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "[2026, 12, 30, 14, 5, 9, 3]\n"
+   }
+  },
+  {
+   "group": "parts",
+   "name": "weekdays",
+   "source": "module t\nfn main() {\n    for d in list.range(0, 8) { print(time.parts(d * 86400000).weekday) }\n    print(time.parts(-86400000).weekday)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n5\n6\n7\n1\n2\n3\n4\n3\n"
+   }
+  },
+  {
+   "group": "parts",
+   "name": "parts-as-a-type",
+   "source": "module t\nfn is_weekend(t: Time) -> Bool { return t.weekday > 5 }\nfn main() {\n    print(is_weekend(time.parts(0)))\n    print(is_weekend(time.parts(0) with { weekday: 6 }))\n    print(json(time.parts(0)))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "false\ntrue\n{\"day\":1,\"hour\":0,\"minute\":0,\"month\":1,\"second\":0,\"weekday\":4,\"year\":1970}\n"
+   }
+  },
+  {
+   "group": "parts",
+   "name": "time-is-taken",
+   "source": "module t\nstruct Time { a: Int }\nfn main() {}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "group": "parts",
+   "name": "the-beginning-of-a-day",
+   "source": "module t\nfn main() {\n    match time.of(2026, 12, 30) { some(t) => print(t), none => print(\"none\") }\n    match time.of(1, 1, 1) { some(t) => print(t), none => print(\"none\") }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1798588800000\n-62135596800000\n"
+   }
+  },
+  {
+   "group": "parts",
+   "name": "no-such-day",
+   "source": "module t\nfn main() {\n    for d in [[2026, 2, 29], [2026, 13, 1], [2026, 0, 1], [2026, 6, 31], [0, 1, 1], [10000, 1, 1], [-1, 1, 1], [2026, 1, -1], [9223372036854775807, 9223372036854775807, 1]] {\n        match time.of(d[0], d[1], d[2]) { some(t) => print(t), none => print(\"none\") }\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "none\nnone\nnone\nnone\nnone\nnone\nnone\nnone\nnone\n"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "a-form",
+   "source": "module t\nfn main() {\n    print(time.format(1798639509000, \"DD.MM.YYYY hh:mm\"))\n    print(time.format(1798639509000, \"ddd, DD MMM YYYY hh:mm:ss\"))\n    print(time.format(-62135596800000, \"MM/DD/YYYY\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "30.12.2026 14:05\nWed, 30 Dec 2026 14:05:09\n01/01/0001\n"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "without-punctuation",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YYYYMMDDhhmmss\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "19700101000000\n"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "every-month-has-a-name",
+   "source": "module t\nfn main() {\n    let all = \"\"\n    for m in list.range(0, 12) { all = all + time.format(time.add_months(0, m), \"MMM \") }\n    print(all)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec \n"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-nothing",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-only-punctuation",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"--\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-a-year-of-two-digits",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YY\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-a-year-of-five",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YYYYY\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-hours-in-capitals",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"HH:mm\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-one-letter",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"D.M.YYYY\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-a-word",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YYYY at hh\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-a-digit",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YYYY-1\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-small-years",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"yyyy\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-a-letter-beside-it",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YYYYMMDDThhmm\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-another-script",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YYYY\u5e74\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "no-form-of-a-line-end",
+   "source": "module t\nfn main() {\n    print(time.format(0, \"YYYY\\nMM\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "a-form-from-outside",
+   "source": "module t\nfn main() {\n    print(time.format(0, input(\"f\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "a-form-in-a-variable",
+   "source": "module t\nfn main() {\n    let f = \"YYYY\"\n    print(time.format(0, f))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "forms",
+   "name": "a-form-with-a-hole",
+   "source": "module t\nfn main() {\n    let f = \"MM\"\n    print(time.format(0, \"YYYY-{f}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "months",
+   "name": "the-same-day",
+   "source": "module t\nfn main() {\n    match time.parse(\"2026-01-15\") { some(t) => print(time.day(time.add_months(t, 1))), none => {} }\n    match time.parse(\"2026-01-15\") { some(t) => print(time.day(time.add_months(t, -1))), none => {} }\n    match time.parse(\"2026-01-15\") { some(t) => print(time.day(time.add_months(t, 24))), none => {} }\n    match time.parse(\"2026-01-15\") { some(t) => print(time.day(time.add_months(t, 0))), none => {} }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2026-02-15\n2025-12-15\n2028-01-15\n2026-01-15\n"
+   }
+  },
+  {
+   "group": "months",
+   "name": "the-last-day-of-a-shorter-month",
+   "source": "module t\nfn main() {\n    match time.parse(\"2026-01-31\") { some(t) => print(time.day(time.add_months(t, 1))), none => {} }\n    match time.parse(\"2024-01-31\") { some(t) => print(time.day(time.add_months(t, 1))), none => {} }\n    match time.parse(\"2024-02-29\") { some(t) => print(time.day(time.add_months(t, 12))), none => {} }\n    match time.parse(\"2026-03-31\") { some(t) => print(time.day(time.add_months(t, -1))), none => {} }\n    match time.parse(\"2026-05-31\") { some(t) => print(time.day(time.add_months(t, 1))), none => {} }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2026-02-28\n2024-02-29\n2025-02-28\n2026-02-28\n2026-06-30\n"
+   }
+  },
+  {
+   "group": "months",
+   "name": "the-time-of-the-day-stays",
+   "source": "module t\nfn main() {\n    print(time.text(time.add_months(1798639509123, 2)))\n    print(time.add_months(1798639509123, 1) % 1000)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "2027-02-28T14:05:09Z\n123\n"
+   }
+  },
+  {
+   "group": "months",
+   "name": "months-too-far",
+   "source": "module t\nfn main() {\n    print(time.add_months(1798639509000, 95677))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "months",
+   "name": "months-too-far-back",
+   "source": "module t\nfn main() {\n    print(time.add_months(1798639509000, -24312))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "months",
+   "name": "months-the-largest-number-of-them",
+   "source": "module t\nfn main() {\n    print(time.add_months(1798639509000, 9223372036854775807))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "months",
+   "name": "months-the-smallest-number-of-them",
+   "source": "module t\nfn main() {\n    print(time.add_months(1798639509000, -9223372036854775807 - 1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "code": "R040",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "types",
+   "name": "text-of-a-text",
+   "source": "module t\nfn main() {\n    let x = time.text(\"0\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "parse-of-a-number",
+   "source": "module t\nfn main() {\n    let x = time.parse(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "of-with-texts",
+   "source": "module t\nfn main() {\n    let x = time.of(\"2026\", 1, 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "months-of-a-text",
+   "source": "module t\nfn main() {\n    let x = time.add_months(0, \"1\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "parts-of-an-option",
+   "source": "module t\nfn main() {\n    let x = time.parts(time.of(2026, 1, 1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "group": "types",
+   "name": "too-few-parts",
+   "source": "module t\nfn main() {\n    let x = time.of(2026, 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "types",
+   "name": "the-form-is-missing",
+   "source": "module t\nfn main() {\n    let x = time.format(0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-secret-in-text",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let x = time.text(len(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "2026-12-30"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-secret-in-day",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let x = time.day(len(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "2026-12-30"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-secret-in-parse",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let x = time.parse(k)\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "2026-12-30"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-secret-in-parts",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let x = time.parts(len(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "2026-12-30"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-secret-in-of",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let x = time.of(2026, 1, len(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "2026-12-30"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-secret-in-format",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let x = time.format(len(k), \"ss\")\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "2026-12-30"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-secret-in-add-months",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    let x = time.add_months(0, len(k))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "2026-12-30"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-date-from-outside-is-no-server",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let d = input(\"d\")\n    match time.parse(d) { some(t) => { net.send(time.day(t), \"x\") }, none => {} }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-day-from-a-visitor-asks-for-an-amount",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct O { item: Str }\nfn main() {\n    db.exec(\"CREATE TABLE o (nr INT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES (86400000, 'tea')\")\n}\nfn show(req: Request) -> Html {\n    let given = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let page = html(\"none\")\n    match time.parse(given) {\n        some(day) => {\n            for o in db.query[O](\"SELECT item FROM o WHERE nr = {day}\") {\n                let item = o.item\n                page = html(\"{item}\")\n            }\n        }\n        none => {}\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET /1970-01-02 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "tea"
+    },
+    {
+     "send": "GET /1970-01-03 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    },
+    {
+     "send": "GET /86400000 HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "none"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-day-from-a-visitor-names-no-record",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nroute GET \"/{x}\" public => show\nstruct O { item: Str }\nfn main() {\n    db.exec(\"CREATE TABLE o (nr INT, item TEXT)\")\n    db.exec(\"INSERT INTO o VALUES (86400000, 'tea')\")\n}\nfn show(req: Request) -> Html {\n    let given = match req.path[\"x\"] { some(x) => x, none => \"\" }\n    let page = html(\"none\")\n    match time.parse(given) {\n        some(day) => {\n            for o in db.query[O](\"SELECT item FROM o WHERE order_id = {day}\") {\n                let item = o.item\n                page = html(\"{item}\")\n            }\n        }\n        none => {}\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-module-cannot-be-named-time",
+   "files": {
+    "main.doom": "module main\nimport time\nfn main() {}\n",
+    "time.doom": "module time\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "a-variable-can",
+   "source": "module t\nfn main() {\n    let time = 5\n    print(time)\n    print(time.day(0))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "5\n1970-01-01\n"
+   }
+  },
+  {
+   "group": "attack",
+   "name": "reading-costs-steps",
+   "source": "module t\nfn main() {\n    let s = text.repeat(\"2\", 100000)\n    let n = 0\n    while true { match time.parse(s) { some(t) => {}, none => { n = n + 1 } } }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--fuel",
+    "20000"
+   ],
+   "expect": {
+    "exit": 3,
+    "code": "R010",
+    "stdout": ""
+   }
+  },
+  {
+   "group": "what is proved",
+   "name": "facts-about-dates-hold",
+   "source": "module t\nfn month(ms: Int) -> Int\n    ensures result >= 1 && result <= 12\n{\n    return time.parts(ms).month\n}\nfn weekday(ms: Int) -> Int\n    ensures result >= 1 && result <= 7\n{\n    return time.parts(ms).weekday\n}\nfn shown(ms: Int) -> Str\n    ensures len(result) == 20\n{\n    return time.text(ms)\n}\nfn later(ms: Int, n: Int) -> Int\n    ensures result >= -62135596800000 && result <= 253402300799999\n{\n    return time.add_months(ms, n)\n}\nfn form(ms: Int) -> Str\n    ensures len(result) == 25\n{\n    return time.format(ms, \"ddd, DD MMM YYYY hh:mm:ss\")\n}\nfn main() {\n    let n = 0\n    for i in list.range(0, 1200) {\n        let ms = later(-62135596800000 + i, i * 99)\n        n = n + month(ms) + weekday(ms) + len(shown(ms)) + len(form(ms))\n    }\n    print(n > 0)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "true\n"
+   }
+  }
+ ]
+}

@@ -9,18 +9,23 @@
 //! is right, so nobody has to write a test for it.
 
 use crate::doomfile::Doomfile;
-use crate::finding::Finding;
+use crate::finding::{self, Finding};
 use crate::package::{self, Package, Sources};
 use crate::property::{smaller, typed, Dice, Wish, TRIES};
-use crate::{compile, explain, temporary};
-use doom_code::{canonical, limits, Cap, Const, Place};
+use crate::shown::Shown;
+use crate::{compile, explain, temporary, Extent};
+use doom_check::called;
+use doom_code::lines::{told, Place};
+use doom_code::{canonical, limits, Cap, Const};
 use doom_judge::Judged;
-use doom_syntax::{Function, Module};
+use doom_syntax::{Function, Module, Need};
+use doom_vm::Trace;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 mod trials;
 
@@ -41,7 +46,11 @@ pub(crate) struct Tested {
     /// Why the test failed.
     pub failed: Option<String>,
     output: String,
+    /// Where it was stopped, and the calls that led there.
+    calls: Vec<Place>,
     tried: Option<Tried>,
+    /// Every step of the run that is shown, if somebody asked for it.
+    pub trace: Vec<String>,
 }
 
 /// What happened to a test with parameters.
@@ -60,6 +69,14 @@ struct Tried {
 pub(crate) struct Plan {
     pub runs: u32,
     pub seed: u32,
+}
+
+/// One test whose steps somebody wants to see.
+#[derive(Clone, Copy)]
+pub(crate) struct Watched<'a> {
+    pub name: &'a str,
+    /// Whether each step is a JSON object.
+    pub json: bool,
 }
 
 /// What a test must do to pass.
@@ -92,6 +109,7 @@ pub(crate) fn run(
     files: &[PathBuf],
     rules: Option<&Doomfile>,
     plan: Plan,
+    watched: Option<Watched>,
 ) -> Result<Vec<Tested>, Vec<Finding>> {
     let mut ready = Vec::new();
     let mut contracts = Vec::new();
@@ -110,11 +128,41 @@ pub(crate) fn run(
         return Err(problems);
     }
     ready.extend(contracts);
+    if let Some(watched) = watched {
+        ready.retain(|t| t.name == watched.name);
+        if ready.is_empty() {
+            return Err(vec![Finding::error(format!("there is no test {:?}", watched.name))]);
+        }
+    }
     let fuel = rules.and_then(|r| r.fuel).unwrap_or(limits::FUEL);
     ready
         .into_iter()
-        .map(|t| t.run(fuel, plan).map_err(|e| vec![Finding::error(format!("cannot test: {e}"))]))
+        .map(|t| t.run(fuel, plan, watched).map_err(|e| vec![Finding::error(format!("cannot test: {e}"))]))
         .collect()
+}
+
+/// The one document of `doom test --json`.
+pub(crate) fn document(done: &Result<Vec<Tested>, Vec<Finding>>) -> Value {
+    match done {
+        Ok(tests) => {
+            let (contracts, own): (Vec<_>, Vec<_>) = tests.iter().partition(|t| t.contract);
+            let all = |tests: Vec<&Tested>| tests.into_iter().map(Tested::json).collect::<Vec<_>>();
+            let failed = tests.iter().filter(|t| t.failed.is_some()).count();
+            let passed = own.iter().filter(|t| t.failed.is_none()).count();
+            json!({
+                "ok": failed == 0, "passed": passed, "failed": failed,
+                "tests": all(own), "contracts": all(contracts), "findings": [],
+            })
+        }
+        Err(findings) => finding::refusal(findings),
+    }
+}
+
+/// A plan with other values each time, unless a seed is given.
+pub(crate) fn plan(runs: u32, seed: Option<u32>) -> Result<Plan, Vec<Finding>> {
+    let mut random = [0; 4];
+    getrandom::fill(&mut random).map_err(|e| vec![Finding::error(e.to_string())])?;
+    Ok(Plan { runs, seed: seed.unwrap_or(u32::from_le_bytes(random)) })
 }
 
 /// Compiles the tests in a file and runs none of them.
@@ -136,6 +184,23 @@ struct Ready {
     /// What it prints when the function begins, so after its `requires`, if it has parameters and one of
     /// these. A program that stops before had values that it is not made for.
     began: Option<String>,
+    /// Where the steps of a run go.
+    trace: Option<Trace>,
+}
+
+/// Keeps what is written into it.
+#[derive(Clone, Default)]
+struct Kept(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Kept {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.lock().map_err(|_| io::Error::other("broken"))?.extend(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 fn secret_word(what: &str) -> Result<String, Vec<Finding>> {
@@ -173,7 +238,7 @@ type Prepared = (Vec<Ready>, Package);
 /// The tests in a file, and the file with every module that it imports.
 fn prepare(file: &Path, rules: Option<&Doomfile>, from: Sources) -> Result<Prepared, Vec<Finding>> {
     if !is_test(file) {
-        let msg = format!("{} holds no tests; the names of files with tests end in {ENDING}", file.display());
+        let msg = format!("{} holds no tests; the names of files with tests end in {ENDING}", file.shown());
         return Err(vec![Finding::error(msg)]);
     }
     let mut package = package::load(file, rules, from)?;
@@ -181,9 +246,21 @@ fn prepare(file: &Path, rules: Option<&Doomfile>, from: Sources) -> Result<Prepa
     let Some(entry) = package.modules.first() else { return Ok((Vec::new(), package)) };
     let tests = tests(file, entry)?;
     // The routes of a program are for its server. Tests call the functions behind them.
-    for m in package.modules.iter_mut().skip(1) {
+    // Its migrations run for every test, because each has a new database.
+    let mut migrations = Vec::new();
+    for (m, file) in package.modules.iter_mut().zip(&package.files).skip(1) {
+        if !m.migrations.is_empty() {
+            migrations.append(&mut m.migrations);
+            // The name of a migration stands in quotes, so what is left is what the functions do.
+            let used =
+                called(&file.text).iter().any(|c| c.builtin.uses(Cap::Db) && !c.function.starts_with('"'));
+            m.needs.retain(|n| used || n.cap != Cap::Db.name());
+        }
         m.routes.clear();
         m.logins.clear();
+        m.jobs.clear();
+        m.toolboxes.clear();
+        m.tools.clear();
         m.needs.retain(|n| Cap::from_name(&n.cap) != Some(Cap::HttpServe));
     }
     let text = package.files.first().map(|f| f.text.clone()).unwrap_or_default();
@@ -196,13 +273,28 @@ fn prepare(file: &Path, rules: Option<&Doomfile>, from: Sources) -> Result<Prepa
             Wanted::True => format!("if {name}({}) {{ print(\"{passed}\") }}", args.join(", ")),
             Wanted::Doomed(_) | Wanted::Kept => format!("{name}()"),
         };
-        let main = with_main(file, &text, &body, began.as_deref().map(|word| (name.as_str(), word)))?;
+        let mut main = with_main(file, &text, &body, began.as_deref().map(|word| (name.as_str(), word)))?;
+        main.migrations.clone_from(&migrations);
+        if !migrations.is_empty() && !main.needs.iter().any(|n| n.cap == Cap::Db.name()) {
+            main.needs.push(Need { cap: Cap::Db.name().into(), params: Vec::new(), line: 1 });
+        }
         if let Some(entry) = package.modules.first_mut() {
             *entry = main;
         }
-        let program = compile(&package, rules, false, None, &[])?.judged;
+        let program = compile(&package, rules, Extent::Part, None, &[])?.judged;
         let file = file.into();
-        ready.push(Ready { file, line, name, wishes, near: None, wanted, program, passed, began });
+        ready.push(Ready {
+            file,
+            line,
+            name,
+            wishes,
+            near: None,
+            wanted,
+            program,
+            passed,
+            began,
+            trace: None,
+        });
     }
     package.modules = whole;
     Ok((ready, package))
@@ -258,8 +350,19 @@ fn tests(file: &Path, module: &Module) -> Result<Vec<Test>, Vec<Finding>> {
         }
     }
     let served = module.routes.iter().map(|r| r.line).chain(module.logins.iter().map(|l| l.line));
-    served.for_each(|line| {
-        wrong(line, "a file with tests has no routes; its tests call the functions behind them")
+    let jobs = module.jobs.iter().map(|j| j.line);
+    let tools = module.toolboxes.iter().map(|t| t.line).chain(module.tools.iter().map(|t| t.line));
+    served.chain(jobs).chain(tools).for_each(|line| {
+        wrong(
+            line,
+            "a file with tests has no routes, jobs and tools; its tests call the functions behind them",
+        )
+    });
+    module.migrations.iter().for_each(|m| {
+        wrong(
+            m.line,
+            "a file with tests has no migrations; its tests find the tables of the program that they import",
+        )
     });
     if found.is_empty() {
         wrong(1, "there are no tests in this file; write fn test_something() -> Bool");
@@ -304,16 +407,24 @@ enum Outcome {
     Passed,
     /// The `requires` of the function does not allow the values.
     Refused,
-    /// Why, and what the program wrote.
-    Failed(String, String),
+    Failed(Failure),
+}
+
+struct Failure {
+    why: String,
+    /// What the program wrote.
+    output: String,
+    calls: Vec<Place>,
 }
 
 impl Ready {
-    fn run(self, fuel: u64, plan: Plan) -> io::Result<Tested> {
-        let (mut failed, mut output, mut tried) = (None, String::new(), None);
+    fn run(mut self, fuel: u64, plan: Plan, watched: Option<Watched>) -> io::Result<Tested> {
+        let (mut failed, mut tried) = (None, None);
+        // Those of the run that is shown if all of them passed.
+        let mut last = Vec::new();
         if self.wishes.is_empty() {
-            if let Outcome::Failed(why, said) = self.once(fuel, &[])? {
-                (failed, output) = (Some(why), said);
+            if let Outcome::Failed(f) = self.once(fuel, &[])? {
+                failed = Some(f);
             }
         } else {
             let mut dice = Dice::new(plan.seed, &self.name);
@@ -328,10 +439,11 @@ impl Ready {
                 made += 1;
                 match self.once(fuel, &values)? {
                     Outcome::Refused => continue,
-                    Outcome::Passed => {}
-                    Outcome::Failed(why, said) => {
-                        let (values, said) = self.simplest(fuel, values, &why, said)?;
-                        (failed, output) = (Some(why), said);
+                    Outcome::Passed => last = values,
+                    Outcome::Failed(f) => {
+                        let (values, f) = self.simplest(fuel, values, f)?;
+                        failed = Some(f);
+                        last.clone_from(&values);
                         with = self.wishes.iter().map(|w| w.name.clone()).zip(values).collect();
                     }
                 }
@@ -339,12 +451,40 @@ impl Ready {
             }
             // A test that never ran shows nothing. A contract still holds for every call.
             if runs == 0 && !matches!(self.wanted, Wanted::Kept) {
-                failed = Some(format!("its 'requires' allowed none of {made} values that were made for it"));
+                let why = format!("its 'requires' allowed none of {made} values that were made for it");
+                failed = Some(Failure { why, output: String::new(), calls: Vec::new() });
             }
             tried = Some(Tried { runs, made, seed: plan.seed, with });
         }
+        let trace = watched.map(|w| self.steps(fuel, &last, w.json)).transpose()?.unwrap_or_default();
         let contract = matches!(self.wanted, Wanted::Kept);
-        Ok(Tested { file: self.file, line: self.line, name: self.name, contract, failed, output, tried })
+        let (failed, output, calls) =
+            failed.map_or_else(Default::default, |f| (Some(f.why), f.output, f.calls));
+        let Ready { file, line, name, .. } = self;
+        Ok(Tested { file, line, name, contract, failed, output, calls, tried, trace })
+    }
+
+    /// Runs the test once more and writes down what it does, without the parts that nobody wrote.
+    fn steps(&mut self, fuel: u64, values: &[Value], json: bool) -> io::Result<Vec<String>> {
+        let kept = Kept::default();
+        self.trace = Some(Trace::new(Box::new(kept.clone()), json));
+        self.once(fuel, values)?;
+        let all = kept.0.lock().map_err(|_| io::Error::other("the trace is broken"))?;
+        let all = String::from_utf8_lossy(&all);
+        // The 'main' that calls the test stands below the text of its file.
+        let program = self.program.program();
+        let main = program.main().and_then(|at| program.lines.functions.get(at));
+        let lines = main.map(|f| f.runs.as_slice()).unwrap_or_default();
+        let file = program.lines.files.get(program.entry).cloned().unwrap_or_default();
+        let mains: Vec<String> = lines.iter().map(|(_, line)| format!("trace  {file}:{line} ")).collect();
+        let made = |line: &str| {
+            let word = |word: &String| line.contains(word.as_str());
+            word(&self.passed)
+                || self.began.as_ref().is_some_and(word)
+                || mains.iter().any(|m| line.starts_with(m.as_str()))
+                || (json && line.contains("\"function\":\"main\""))
+        };
+        Ok(all.lines().filter(|line| !made(line)).map(String::from).collect())
     }
 
     /// Looks for simpler values with which the test fails for the same reason.
@@ -352,29 +492,28 @@ impl Ready {
         &self,
         fuel: u64,
         mut values: Vec<Value>,
-        why: &str,
-        mut output: String,
-    ) -> io::Result<(Vec<Value>, String)> {
+        mut failure: Failure,
+    ) -> io::Result<(Vec<Value>, Failure)> {
         let mut left = TRIES;
         'again: loop {
             for i in 0..values.len() {
                 for less in values.get(i).map(smaller).unwrap_or_default() {
                     if left == 0 {
-                        return Ok((values, output));
+                        return Ok((values, failure));
                     }
                     left -= 1;
                     let mut simpler = values.clone();
                     simpler.splice(i..=i, [less]);
                     match self.once(fuel, &simpler)? {
-                        Outcome::Failed(now, said) if now == why => {
-                            (values, output) = (simpler, said);
+                        Outcome::Failed(f) if f.why == failure.why => {
+                            (values, failure) = (simpler, f);
                             continue 'again;
                         }
                         _ => {}
                     }
                 }
             }
-            return Ok((values, output));
+            return Ok((values, failure));
         }
     }
 
@@ -400,14 +539,16 @@ impl Ready {
         for root in granted(&[Cap::FsRead, Cap::FsWrite]) {
             let last = root.rsplit(['/', '\\']).next().unwrap_or_default();
             // A grant with a dot in its name is taken for a file.
-            if let Some(place) = Place::find(root, std::slice::from_ref(root)).filter(|_| !last.contains('.'))
+            if let Some(place) =
+                doom_code::Place::find(root, std::slice::from_ref(root)).filter(|_| !last.contains('.'))
             {
                 std::fs::create_dir_all(dir.join(place.grant))?;
             }
         }
-        let texts = program.consts.iter().filter_map(|c| match c {
-            Const::Str(s) => Some(s),
-            _ => None,
+        let texts = program.consts.iter().flat_map(|c| match c {
+            Const::Str(s) => std::slice::from_ref(s),
+            Const::List(all) => all,
+            _ => &[],
         });
         // What a visitor types is what the test writes as the name of the input.
         let mut inputs: HashMap<String, String> = texts.map(|s| (s.clone(), s.clone())).collect();
@@ -426,10 +567,14 @@ impl Ready {
             root: dir.into(),
             fuel,
             isolated: true,
+            trace: self.trace.clone(),
             ..Default::default()
         };
         let (mut out, mut log) = (Captured::default(), Captured::default());
-        let doom = doom_vm::run(&self.program, config, &mut out, &mut log).doom;
+        let doom_vm::Outcome { doom, mut calls, .. } =
+            doom_vm::run(&self.program, config, &mut out, &mut log);
+        // The last one is the 'main' that calls the test, which nobody wrote.
+        calls.pop();
         let last = format!("{}\n", self.passed);
         let first = self.began.as_ref().map(|word| format!("{word}\n"));
         if first.as_ref().is_some_and(|first| !out.head.starts_with(first.as_bytes())) {
@@ -452,7 +597,7 @@ impl Ready {
             let text = String::from_utf8_lossy(&c.head).replace(&last, "");
             first.as_ref().map_or_else(|| text.clone(), |first| text.replace(first, ""))
         };
-        Ok(Outcome::Failed(why, shown(&out) + &shown(&log)))
+        Ok(Outcome::Failed(Failure { why, output: shown(&out) + &shown(&log), calls }))
     }
 }
 
@@ -464,13 +609,21 @@ impl Tested {
 
     pub fn json(&self) -> Value {
         let mut out = json!({
-            "file": self.file.to_string_lossy(),
+            "file": self.file.shown(),
             "line": self.line,
             "name": self.name,
             "ok": self.failed.is_none(),
             "message": self.failed,
             "output": self.output,
         });
+        if !self.calls.is_empty() {
+            let call = |c: &Place| json!({ "file": c.file, "line": c.line, "function": c.function });
+            out["calls"] = self.calls.iter().map(call).collect();
+        }
+        if !self.trace.is_empty() {
+            let step = |line: &String| serde_json::from_str(line).unwrap_or(Value::Null);
+            out["trace"] = self.trace.iter().map(step).collect();
+        }
         if let Some(tried) = &self.tried {
             out["runs"] = json!(tried.runs);
             out["seed"] = json!(tried.seed);
@@ -492,7 +645,7 @@ impl fmt::Display for Tested {
             write!(f, "ok      {}", self.name)?;
             return self.tried.iter().try_for_each(|t| write!(f, "  ({} runs)", t.runs));
         };
-        write!(f, "FAILED  {}\n{}:{}: {why}", self.name, self.file.display(), self.line)?;
+        write!(f, "FAILED  {}\n{}:{}: {why}", self.name, self.file.shown(), self.line)?;
         if let Some(tried) = self.tried.as_ref().filter(|t| !t.with.is_empty()) {
             // As JSON in ASCII, so that a character that shows nothing can be seen.
             let one = |(name, v): &(String, Value)| format!("{name} = {}", canonical(v).unwrap_or_default());
@@ -500,6 +653,7 @@ impl fmt::Display for Tested {
             write!(f, "\n    with {}", with.join(", "))?;
             write!(f, "\n    found in run {}; repeat it with --seed {}", tried.runs, tried.seed)?;
         }
+        told(&self.calls).iter().try_for_each(|line| write!(f, "\n{line}"))?;
         self.output.lines().try_for_each(|line| write!(f, "\n    | {line}"))
     }
 }

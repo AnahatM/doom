@@ -11,8 +11,7 @@ struct Sale { region: Str, item: Str, cents: Int }
 fn total(sales: List[Sale]) -> Map[Int] {
     let sums = map()
     for sale in sales {
-        let before = match sums[sale.region] { some(cents) => cents, none => 0 }
-        sums = put(sums, sale.region, before + sale.cents)
+        sums = put(sums, sale.region, (sums[sale.region] ?? 0) + sale.cents)
     }
     return sums
 }
@@ -27,11 +26,17 @@ fn euros(cents: Int) -> Str {
 fn main() {
     let file = input("file")
     let sums = total(json.parse[List[Sale]](fs.read("data/{file}")))
-    let rows = html("")
-    for region in keys(sums) {
-        let sum = match sums[region] { some(cents) => euros(cents), none => "0.00" }
-        rows = html("{rows}<tr><td>{region}</td><td>{sum}</td></tr>")
-        print("{region}: {sum}")
-    }
-    fs.write("out/report.html", html("<!DOCTYPE html><html lang=\"en\"><head><title>Sales</title></head><body><table>{rows}</table></body></html>"))
+    let rows = [row(region, euros(cents)) for region, cents in sums]
+    fs.write("out/report.html", html("""
+        <!DOCTYPE html>
+        <html lang="en">
+        <head><title>Sales</title></head>
+        <body><table>{rows}</table></body>
+        </html>
+        """))
+}
+
+fn row(region: Str, sum: Str) -> Html {
+    print("{region}: {sum}")
+    return html("<tr><td>{region}</td><td>{sum}</td></tr>")
 }

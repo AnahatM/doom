@@ -21,7 +21,8 @@ def guide(source):
     made = markdown.Markdown(tab_length=2, extensions=["tables", "fenced_code", "sane_lists", "toc"], extension_configs={"toc": {"slugify": slug}})
     text = made.convert(read(source))
     text = re.sub(r'\b(href|src)="([^"]+)"', lambda m: f'{m[1]}="{html.escape(leads_to(source, html.unescape(m[2])))}"', text)
-    text = re.sub(r'(<img [^>]*src="\.\./assets/([^"]+)")', lambda m: m[1] + sized(m[2]), text)
+    # A picture that says how large it is keeps that.
+    text = re.sub(r'(<img (?![^>]* width=)[^>]*src="\.\./assets/([^"]+)")', lambda m: m[1] + sized(m[2]), text)
     count = iter(range(1, 1000))
     text = re.sub(r"<table>.*?</table>", lambda m: framed(m[0], count), text, flags=re.S)
     text = re.sub(PROGRAM, lambda m: '<div class="code"><pre tabindex="0">' + m[0][5:] + "</div>", text, flags=re.S)

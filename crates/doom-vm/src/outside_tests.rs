@@ -1,6 +1,8 @@
 //! Attacks with what expects less of other servers: `http.try_get`, `http.try_post` and `json.read`.
 
-use super::{c, call, code_of, config, forge, forge_with, list, pop, secret, secret_at, seq};
+use super::{
+    c, call, code_of, config, forge, forge_log, forge_with, list, pop, recorded, secret, secret_at, seq,
+};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener};
@@ -83,8 +85,8 @@ fn tried_requests_are_checked_again() {
         let used = [secret_at(3).to_vec(), vec![pop()]].concat();
         let code = seq(&[&used, url, values, &[list(1)], body, &[call(name, argc), pop()]]);
         let manifest = json!({ "net": [net], "secrets": ["K"] });
-        let outcome = forge_with(manifest, consts.clone(), code, config()).0;
-        let sent = outcome.audit.iter().any(|e| e.contains("http.send"));
+        let (outcome, _, log) = forge_log(manifest, consts.clone(), code, config());
+        let sent = recorded(&outcome, &log).contains("http.send");
         (outcome.doom.map_or("ok", |d| d.code), sent)
     };
     let ours = "http://127.0.0.1:1";

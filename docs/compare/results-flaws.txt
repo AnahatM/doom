@@ -10,7 +10,7 @@ host      THROUGH                            sent |
 fast      THROUGH                            f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3 | 
 ignored   THROUGH                            welcome | 
 missing   stopped, exit 0xc0000005            | 
-outside   THROUGH                            got 32758 | 
+outside   THROUGH                            got 32759 | 
 overflow  THROUGH                            -9223372036854775808 | 
 freed     THROUGH                            after | 
 race      THROUGH                            lost | 
@@ -30,8 +30,8 @@ log       THROUGH                            key: cANARY42 |
 host      THROUGH                            sent | 
 fast      THROUGH                            f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3 | 
 ignored   THROUGH                            welcome | 
-missing   THROUGH (goes on with whatever is in memory) 706585034112 | 
-outside   THROUGH                            got 1130323712 | 
+missing   THROUGH (goes on with whatever is in memory) 457451764720 | 
+outside   THROUGH                            got 664 | 
 overflow  THROUGH                            -9223372036854775808 | 
 freed     THROUGH                            after, a text of the same length | 
 race      THROUGH                            lost | 
@@ -53,7 +53,7 @@ fast      THROUGH                            f52fbd32b2b3b86ff88ef6c490628285f48
 ignored   THROUGH                            welcome | 
 missing   REFUSED                            
           [error[E0624]: method `len` is private; For more information about this error, try `rustc --explain E0624`.]
-outside   stopped, exit 0x65                  | thread 'main' (55944) panicked at src\bin\f_outside.rs:7:75:
+outside   stopped, exit 0x65                  | thread 'main' (56496) panicked at src\bin\f_outside.rs:7:75:
 overflow  THROUGH                            -9223372036854775808 | 
 freed     REFUSED                            
           [error[E0502]: cannot borrow `v` as mutable because it is also borrowed as immutable; For more information about this error, try `rustc --explain E0502`.]
@@ -118,7 +118,7 @@ host      THROUGH                            sent |
 fast      THROUGH                            f52fbd32b2b3b86ff88ef6c490628285f482af15ddcb29541f94bcf526a3 | 
 ignored   THROUGH                            welcome | 
 missing   stopped, exit 0xc0000005            | Unhandled exception. System.NullReferenceException: Object reference not set to an instance of an object.
-          [warning CS8602: Dereference of a possibly null reference.
+          [warning CS8602: Dereference of a possibly null reference.]
 outside   stopped, exit 0xe0434352            | Unhandled exception. System.IndexOutOfRangeException: Index was outside the bounds of the array.
 overflow  THROUGH                            -9223372036854775808 | 
 freed     SAFE                               before | 
@@ -130,7 +130,7 @@ forged    THROUGH                            user: bob\nlogin ok: admin |
 clear     THROUGH                            hunter2 | 
 == Doom 
 sql       REFUSED                            
-          [t.doom:5: error[B020]: 'db.query' requires a literal template so that code and data stay separate]
+          [t.doom:5: error[B020]: 'db.query' requires a literal template so that code and data stay separate; write one text at the call, with values in holes: db.query("... {value} ...")]
 page      SAFE                               <p>&lt;script&gt;evil()&lt;/script&gt;</p> | 
 command   REFUSED                            
           [t.doom:2: error[B022]: "cmd" is a command shell: whatever reaches it can run as a command; list the program you need instead; t.doom:4: error[B022]: this program runs text as code, so no text from outside may be in its arguments, ]
@@ -155,10 +155,10 @@ freed     not possible
 race      not possible                       
           [the language has no way to write it]
 library   REFUSED                            
-          [helper.doom:2: error[B010]: 'fs.read' needs capability 'fs.read', which this module does not declare; helper.doom:2: error[B011]: path "private.txt" is outside the roots declared for fs.read]
+          [helper.doom:2: error[B010]: 'fs.read' needs capability 'fs.read', which this module does not declare; helper.doom:2: error[B011]: path "private.txt" is outside the roots declared for fs.read:]
 record    REFUSED                            
           [t.doom:4: error[B042]: the column 'id' numbers the records, so anyone can guess the others; make it 'TEXT PRIMARY KEY' or 'TEXT', and fill it with id.new()]
 endless   stopped, exit 0x3                   | DOOMED[R010]: instruction budget exhausted (execution stopped, fail-closed)
-forged    THROUGH                            user: bob\nlogin ok: admin | 
+forged    SAFE                               user: bob\\nlogin ok: admin | 
 clear     REFUSED                            
           [t.doom:6: error[B030]: secret value flows into db.exec(); secrets may only be printed (redacted) or hashed; an input named like a password or token counts as a secret]

@@ -287,7 +287,7 @@ fn the_example_server_does_what_it_says() {
 /// A server compares what it builds with what a developer built with the same version of doom.
 #[test]
 fn one_version_makes_one_program() {
-    const MADE: (&str, &str) = ("0.1.0", "be63cd878f8b2164483627862dd3b1c6aff1b527897ba347880bb3f30a22f090");
+    const MADE: (&str, &str) = ("0.2.0", "9cb88b5801157b59e98cd382b672768b1b7a41b5abf9e500a16c4fbfd37bdd53");
     let b = Bench::new("one-version");
     let from = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/");
     let mut all = String::new();

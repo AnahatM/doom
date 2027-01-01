@@ -28,6 +28,15 @@ pub(crate) fn show(judged: &Judged, out: &mut dyn Write) -> io::Result<()> {
     for route in body["routes"].as_array().into_iter().flatten() {
         writeln!(out, "route    {}", ascii(route))?;
     }
+    for job in body["jobs"].as_array().into_iter().flatten() {
+        writeln!(out, "job      {}", ascii(job))?;
+    }
+    for migration in body["migrations"].as_array().into_iter().flatten() {
+        writeln!(out, "migrate  {}", ascii(migration))?;
+    }
+    for tool in body["tools"]["list"].as_array().into_iter().flatten() {
+        writeln!(out, "tool     {} at {}", ascii(tool), ascii(&body["tools"]["path"]))?;
+    }
     writeln!(out, "signed   {}", crate::signature(judged))?;
     writeln!(out, "verdict")?;
     match judged.verdict() {
@@ -38,16 +47,23 @@ pub(crate) fn show(judged: &Judged, out: &mut dyn Write) -> io::Result<()> {
         }
         other => writeln!(out, "  {}", ascii(other))?,
     }
-    for f in &program.functions {
+    for (at, f) in program.functions.iter().enumerate() {
         let public = if f.public { "pub " } else { "" };
         let name = ascii(&json!(program.shown(f)));
         writeln!(out, "\n{public}fn {name} (params={}, locals={})", f.params, f.nlocals)?;
+        let lines = program.lines.functions.get(at);
+        if let Some(file) = program.lines.files.get(f.module) {
+            writeln!(out, "  in {}", ascii(&json!(file)))?;
+        }
         let functions = match program.modules.get(f.module) {
             Some(m) if body["modules"].is_object() => &body["modules"][&m.name]["functions"],
             _ => &body["functions"],
         };
         let code = functions[&f.name]["code"].as_array();
         for (pc, instr) in code.into_iter().flatten().enumerate() {
+            if let Some((_, line)) = lines.and_then(|l| l.runs.iter().find(|(start, _)| *start == pc)) {
+                writeln!(out, "  line {line}")?;
+            }
             let op = instr[0].as_str().unwrap_or("?");
             let operand = match op {
                 "CONST" => ascii(&body["consts"][instr[1].as_u64().unwrap_or(0) as usize]),

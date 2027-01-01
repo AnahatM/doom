@@ -5,6 +5,14 @@
 
 use crate::id::names_record;
 
+#[path = "sql_size.rs"]
+mod size;
+pub use size::{reach, Reach, Sizes};
+
+#[path = "sql_tables.rs"]
+mod tables;
+pub use tables::{change, emptied, gives_null, inserts, joined_to, names, rewrites, summed, Change, Insert};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Token {
     /// A word, or a name in quotes.

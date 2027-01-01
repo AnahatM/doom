@@ -1,0 +1,17 @@
+module check_test
+import main
+
+fn test_the_warmest_day() -> Bool {
+    let days = "{{\"date\": \"2030-01-01\", \"high\": 3.5, \"wind\": 12}}, {{\"date\": \"2030-01-02\", \"high\": 4.25}}"
+    let body = "{{\"city\": \"Oslo\", \"days\": [{days}], \"more\": true}}"
+    return main.summary(body) == "Oslo: warmest on 2030-01-02 with 4.3 degrees"
+}
+
+fn test_a_whole_number_and_frost() -> Bool {
+    let days = "{{\"date\": \"d1\", \"high\": -12}}, {{\"date\": \"d2\", \"high\": -0.5}}"
+    return main.summary("{{\"city\": \"Oslo\", \"days\": [{days}]}}") == "Oslo: warmest on d2 with -0.5 degrees"
+}
+
+fn test_no_day() -> Bool { return main.summary("{{\"city\": \"Oslo\", \"days\": []}}") == "no forecast" }
+
+fn test_any_other_answer(body: Str) -> Bool { return main.summary(body) == "no forecast" }

@@ -13,7 +13,7 @@ Each message of Doom has a code. `doom explain B030` shows the same text in the 
 | [B005](#b005) | a name is used twice |
 | [B010](#b010) | the module does not declare what it does |
 | [B011](#b011) | the resource is not one that was declared |
-| [B012](#b012) | a GET request changes something |
+| [B012](#b012) | a GET request, or a tool that only reads, changes something |
 | [B013](#b013) | something is declared and never used |
 | [B014](#b014) | nobody approved the rules in the Doomfile |
 | [B015](#b015) | a dependency is not the one that was added |
@@ -21,17 +21,19 @@ Each message of Doom has a code. `doom explain B030` shows the same text in the 
 | [B021](#b021) | a value stands where it cannot be made safe |
 | [B022](#b022) | text from outside can become a command |
 | [B030](#b030) | a secret would leave the program |
-| [B031](#b031) | text from outside chooses a server |
+| [B031](#b031) | text from outside chooses a server, or who gets a mail |
 | [B032](#b032) | the key of hmac is not a secret |
 | [B033](#b033) | a key or password is written in the source |
 | [B034](#b034) | hash is too fast for a password |
 | [B035](#b035) | this could show or change what belongs to somebody else |
 | [B036](#b036) | a secret decides what the program does |
 | [B040](#b040) | the types do not fit |
-| [B041](#b041) | nobody looks at the answer of the password check |
+| [B041](#b041) | nobody looks at the answer |
 | [B042](#b042) | records are numbered, and the number is used as a reference |
 | [B043](#b043) | a contract is broken every time |
 | [B044](#b044) | a contract does something, or needs itself |
+| [B045](#b045) | something about a person would go to an AI model |
+| [B046](#b046) | a statement does not fit the tables |
 
 | Judgment failures | |
 | --- | --- |
@@ -62,7 +64,7 @@ Each message of Doom has a code. `doom explain B030` shows the same text in the 
 | [R021](#r021) | the path leads out of its directory |
 | [R030](#r030) | a secret would have left the program |
 | [R031](#r031) | text that is not constant would have run as code |
-| [R032](#r032) | text from outside chose a server |
+| [R032](#r032) | text from outside chose a server, or who gets a mail |
 | [R033](#r033) | an argument from outside looks like an option |
 | [R034](#r034) | a value stood where HTML is not safe |
 | [R035](#r035) | the key of hmac was not a secret |
@@ -73,6 +75,8 @@ Each message of Doom has a code. `doom explain B030` shows the same text in the 
 | [R041](#r041) | the number of a record was used as a reference |
 | [R042](#r042) | a function was called in a way that its contract forbids |
 | [R043](#r043) | a function did not keep its contract |
+| [R044](#r044) | something about a person would have gone to an AI model |
+| [R046](#r046) | the migrations do not fit what ran on this database |
 | [R050](#r050) | something outside the program failed |
 | [R099](#r099) | Doom itself failed |
 
@@ -86,7 +90,7 @@ Each message of Doom has a code. `doom explain B030` shows the same text in the 
 
 The text does not follow the grammar, names a capability that does not exist, or is larger than the machine allows. A route that does not say who may use it is also an error here, so that nobody opens a page to everyone by forgetting a word.
 
-**Fix:** Correct the place the message names. A route needs one of the words public, guard(function) or login. Write \{\{ and \}\} for braces in a string.
+**Fix:** Correct the place that the message names: it says what can stand there, and what Doom has for a form of another language. doom guide --short has a table of them. A route needs one of the words public, guard(function) or login. A job is written every "10m" =&gt; work or daily "03:00" =&gt; work, beside a route. A hole in a string holds a variable or a field, as in \{user.name\}.
 
 Wrong:
 
@@ -195,7 +199,7 @@ fn main() { print(input("name")) }
 
 **A name is used twice.**
 
-Two things have the same name, or a name hides something built in or imported. Which one is meant would depend on the reader. The same goes for two routes that one request could match.
+Two things have the same name, or a name hides something built in or imported, an enum or a constant. Which one is meant would depend on the reader. The same goes for two routes that one request could match. A job that stands there twice would run twice.
 
 **Fix:** Rename one of them.
 
@@ -266,11 +270,11 @@ fn main() { print(fs.read("data/notes.txt")) }
 
 ### B012
 
-**A GET request changes something.** [CWE-352](https://cwe.mitre.org/data/definitions/352.html)
+**A GET request, or a tool that only reads, changes something.** [CWE-352](https://cwe.mitre.org/data/definitions/352.html)
 
-Browsers, search engines and link previews send GET requests on their own, and any other site can make a visitor's browser send one.
+Browsers, search engines and link previews send GET requests on their own, and any other site can make a visitor's browser send one. In the same way an AI agent calls a tool that says 'reads' without asking anybody, and the guard of a tool runs for every list of the tools.
 
-**Fix:** Make the route a POST and send it from a form.
+**Fix:** Make the route a POST and send it from a form. If it only asks another server and changes nothing here, let it say aside. Leave out 'reads' if the tool changes something, and let the guard only look.
 
 Wrong:
 
@@ -379,9 +383,9 @@ fn main() {
 
 **A value stands where it cannot be made safe.** [CWE-79](https://cwe.mitre.org/data/definitions/79.html), [CWE-89](https://cwe.mitre.org/data/definitions/89.html), [CWE-116](https://cwe.mitre.org/data/definitions/116.html)
 
-In a script, a style, an event handler or an attribute without quotes, and inside a longer quoted text in SQL, no way of escaping is safe for every value. This is how cross-site scripting happens. The same goes for a page or script that file() would send as it is.
+In a script, a style, an event handler or an attribute without quotes, and inside a longer quoted text in SQL, no way of escaping is safe for every value. This is how cross-site scripting happens. The same goes for a page or script that file() would send or upload.save() would store as it is, for letters in the form of time.format that stand for nothing, for a status that json.answer does not give, and for the form of the log-in inside of another form, a select, a button and the like, where somebody else could get what is typed into it.
 
-**Fix:** Put the value between tags or in a quoted attribute. In SQL, use the value alone, or join it before: let pattern = "%\{word\}%". A pattern of expect must say which characters it allows: no . and no \[^a\], and ranges of letters or digits only. file() sends pictures and other files that a browser does not run; make a page with html().
+**Fix:** Put the value between tags or in a quoted attribute. In SQL, use the value alone, or join it before: let pattern = "%\{word\}%". A pattern of expect must say which characters it allows: no . and no \[^a\], and ranges of letters or digits only. file() sends pictures and other files that a browser does not run, and upload.save() stores those whose first bytes say what they are; make a page with html(). The form of the log-in goes between tags such as &lt;main&gt;. A date is written with YYYY, MM, MMM, DD, ddd, hh, mm and ss, and with M and d for numbers without a zero in front.
 
 Wrong:
 
@@ -460,11 +464,11 @@ fn main() {
 
 ### B031
 
-**Text from outside chooses a server.** [CWE-918](https://cwe.mitre.org/data/definitions/918.html)
+**Text from outside chooses a server, or who gets a mail.** [CWE-918](https://cwe.mitre.org/data/definitions/918.html)
 
-Whoever chooses the address can make this program send data to their own server, or reach a server that only this computer can reach.
+Whoever chooses the address can make this program send data to their own server, or reach a server that only this computer can reach. Whoever chooses who gets a mail can write to anybody in your name.
 
-**Fix:** Name the server in the call and in needs. If there are several, compare the text and call each by its name.
+**Fix:** Name the server in the call and in needs. If there are several, compare the text and call each by its name. Send mail to the person who is signed in, or to an address that passed expect(). For one from a visitor there is account.invite(address).
 
 Wrong:
 
@@ -571,9 +575,9 @@ fn main() { fs.write("data/account", password.hash(input("password"))) }
 
 **This could show or change what belongs to somebody else.** [CWE-639](https://cwe.mitre.org/data/definitions/639.html), [CWE-862](https://cwe.mitre.org/data/definitions/862.html), [CWE-285](https://cwe.mitre.org/data/definitions/285.html)
 
-The query or file name takes something from the request, such as an id in the address, but not who is signed in. Anyone who changes the address would then reach the records of others.
+The query or file name takes something from the request, such as an id in the address, but not who is signed in. Anyone who changes the address would then reach the records of others. A text such as "\{user\}\{x\}" does not say who it is either: an with n behind it is ann too. The same code stops a mail with data of a person to somebody else.
 
-**Fix:** Add the signed-in person to the condition: ... AND owner = \{user\}, where user is the second parameter of the handler. In a file name, put the person first. If everyone may see it, say so with the word shared on the route.
+**Fix:** Add the signed-in person to the condition: ... AND owner = \{user\}, where user is the second parameter of the handler. In a file name, put the person first. To join the name with something else, put a character between them that names do not have, as in "\{user\}:\{x\}", use hash(user), or give the query each value by itself. If everyone may see it, say so with the word shared on the route. Send a mail to user, or write personal.share(text) if the other one may see it.
 
 Wrong:
 
@@ -665,9 +669,9 @@ fn main() {
 
 **The types do not fit.** [CWE-704](https://cwe.mitre.org/data/definitions/704.html)
 
-The operation needs another type than it gets. Doom never converts a value on its own.
+The operation needs another type than it gets. Doom never converts a value on its own. A match on an enum that leaves out a variant is here too, because the program would not know what to do with it.
 
-**Fix:** Convert it where you mean to: int(text), str(number), id.parse(text). Take a value out of an Option with match.
+**Fix:** Convert it where you mean to: int(text), str(number), id.parse(text). Open an Option with option ?? value, with let name = option else \{ return \}, or with match. Give a match on an enum an arm for each variant.
 
 Wrong:
 
@@ -685,11 +689,11 @@ fn main() { print(int(input("n")) + 1) }
 
 ### B041
 
-**Nobody looks at the answer of the password check.** [CWE-252](https://cwe.mitre.org/data/definitions/252.html), [CWE-287](https://cwe.mitre.org/data/definitions/287.html)
+**Nobody looks at the answer.** [CWE-252](https://cwe.mitre.org/data/definitions/252.html), [CWE-287](https://cwe.mitre.org/data/definitions/287.html)
 
-password.verify only answers yes or no. If the program goes on either way, every password is right.
+A function that answers yes or no says whether something is right or worked: password.verify, upload.save, mail.send, or one of yours. If the program goes on either way, every password is right.
 
-**Fix:** Use the answer in an if, and do what needs the right password only inside it.
+**Fix:** Use the answer in an if, and do what needs a yes only inside it. If the answer of a function of yours does not matter, give it a name: let done = f(x).
 
 Wrong:
 
@@ -753,9 +757,9 @@ fn main() {
 
 **A contract is broken every time.** [CWE-573](https://cwe.mitre.org/data/definitions/573.html), [CWE-628](https://cwe.mitre.org/data/definitions/628.html)
 
-Whenever this call is reached, its arguments are ones that the function forbids with 'requires'. Or no return of a function keeps what it promises with 'ensures'. The program would be stopped there with R042 or R043.
+Whenever this call is reached, its arguments are ones that the function forbids with 'requires'. Or a condition of the program's own never holds where it stands: an 'ensures', an 'invariant', a 'check', or what a struct 'keeps'. The program would be stopped there with R042 or R043.
 
-**Fix:** Look at the values in the message. Correct the call, or test the values with 'if' before it. If the contract says something else than you mean, correct the contract.
+**Fix:** Look at the values in the message, or ask doom prove. Correct the call, or test the values with 'if' before it. If the contract says something else than you mean, correct the contract. To say that nothing leads to a place, write 'check false'. A test that has to be stopped takes its value from outside: int(input("11")).
 
 Wrong:
 
@@ -785,7 +789,7 @@ fn main() { print(price(1)) }
 
 **A contract does something, or needs itself.**
 
-A contract is a question about the parameters and the result. Its answer must depend on nothing else, and asking must change nothing. It also cannot call a function that calls the one it belongs to, because the check would never end.
+A contract is a question about the parameters and the result. Its answer must depend on nothing else, and asking must change nothing. It also cannot call a function that calls the one it belongs to, and the promise of a struct cannot need another value of this struct, because the check would never end.
 
 **Fix:** Use only comparisons, calculations, functions on values such as len, and your own functions that do nothing else. Read what comes from outside before the call, and pass it as a parameter.
 
@@ -811,6 +815,88 @@ fn price(count: Int, most: Int) -> Int
     return count * 250
 }
 fn main() { print(price(1, int(input("most")))) }
+~~~
+
+### B045
+
+**Something about a person would go to an AI model.** [CWE-359](https://cwe.mitre.org/data/definitions/359.html), [CWE-200](https://cwe.mitre.org/data/definitions/200.html)
+
+The text comes from somebody who is signed in, or from the records that belong to them, and it is on its way to a model. Whoever runs the model can read and keep it, and the person may not expect that.
+
+**Fix:** Ask without it: count, shorten or leave out what the model does not need. If the person agreed, or it is clear that the text goes there, say so with personal.share(text). doom review shows every such place to whoever approves the program.
+
+Wrong:
+
+~~~rust
+module help
+needs http.serve("8080"), net("https://ai.example.com")
+
+route POST "/ask" guard(person) => ask
+
+fn main() {}
+
+fn person(req: Request) -> Option[Str] { return req.headers["x-user"] }
+
+fn ask(req: Request, user: Str) -> Json {
+    let question = personal.refuse(req.body)
+    let reply = http.post("https://ai.example.com/ask", question)
+    return json(reply.body)
+}
+~~~
+
+Right:
+
+~~~rust
+module help
+needs http.serve("8080"), net("https://ai.example.com")
+
+route POST "/ask" guard(person) => ask
+
+fn main() {}
+
+fn person(req: Request) -> Option[Str] { return req.headers["x-user"] }
+
+fn ask(req: Request, user: Str) -> Json {
+    let question = personal.refuse(personal.share(req.body))
+    let reply = http.post("https://ai.example.com/ask", question)
+    return json(reply.body)
+}
+~~~
+
+### B046
+
+**A statement does not fit the tables.**
+
+The database would refuse this statement, or give something that the struct cannot hold, each time and in front of a visitor. Doom knows the tables from the migrations of the program, or else from its CREATE TABLE and ALTER TABLE statements, and prepares every statement against them. doom check refuses such a program. doom build only warns, because the machine refuses the statement as well.
+
+**Fix:** Correct the name or the number of columns. Give the struct one field for each selected column, in this order, with the type that the table declares. If the table is new, add a migration for it. If another program makes it, give a database that has it: doom check --db app.sqlite.
+
+Wrong:
+
+~~~rust
+module shop
+needs db
+struct Customer { id: Id, name: Str }
+migrate "001 customers" {
+    db.exec("CREATE TABLE customers (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+}
+fn main() {
+    for c in db.query[Customer]("SELECT id, nmae FROM customers") { print(c.name) }
+}
+~~~
+
+Right:
+
+~~~rust
+module shop
+needs db
+struct Customer { id: Id, name: Str }
+migrate "001 customers" {
+    db.exec("CREATE TABLE customers (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+}
+fn main() {
+    for c in db.query[Customer]("SELECT id, name FROM customers") { print(c.name) }
+}
 ~~~
 
 ## Judgment failures
@@ -979,13 +1065,13 @@ A function calls itself without an end, or too often.
 
 A string, a list or a file is over its limit, or all values together are.
 
-**Fix:** Read or build less at once, for example with LIMIT in a query.
+**Fix:** Read or build less at once, for example with LIMIT in a query, or a large file with fs.lines.
 
 ### R020
 
 **The program may not do that.** [CWE-250](https://cwe.mitre.org/data/definitions/250.html), [CWE-918](https://cwe.mitre.org/data/definitions/918.html)
 
-The capability was not granted, or not for this resource. The same code stops a request to a private address, a change during a GET request and a redirect to another server.
+The capability was not granted, or not for this resource. The same code stops a request to a private address, a change during a GET request or by a tool that only reads, and a redirect to another server.
 
 **Fix:** Compare the call with needs and with \[grants\] in the Doomfile. Do not widen them without asking whoever deploys the program.
 
@@ -1015,9 +1101,9 @@ A statement or page was put together while the program ran, or an interpreter go
 
 ### R032
 
-**Text from outside chose a server.** [CWE-918](https://cwe.mitre.org/data/definitions/918.html)
+**Text from outside chose a server, or who gets a mail.** [CWE-918](https://cwe.mitre.org/data/definitions/918.html)
 
-The address of a request came from outside.
+The address of a request or of a mail came from outside.
 
 **Fix:** See B031.
 
@@ -1033,7 +1119,7 @@ Text that begins with - can switch a program to do something else.
 
 **A value stood where HTML is not safe.** [CWE-79](https://cwe.mitre.org/data/definitions/79.html)
 
-The page has a value in a place where it could run as code.
+The page has a value in a place where it could run as code. Or the page around the form of the log-in does not have it at a place where it stays whole.
 
 **Fix:** See B021.
 
@@ -1057,9 +1143,9 @@ hash does not protect a password.
 
 **This could have shown what belongs to somebody else.** [CWE-639](https://cwe.mitre.org/data/definitions/639.html), [CWE-22](https://cwe.mitre.org/data/definitions/22.html)
 
-A query or file name used the request but not who is signed in, or a part of the name was . or .. and led elsewhere.
+A query or file name used the request but not who is signed in. Or the name of the file could have led to the folder of somebody else: a person's name with a separator in it, an empty part, a part such as . or .., or other letters than those on the disk. Or the name was joined with something else to a text that somebody else could get too: with "\{user\}-\{id\}", ann-b with 1 is ann with b-1. Or a mail with data of the person who is signed in went to somebody else.
 
-**Fix:** See B035.
+**Fix:** See B035. Where people have names that cannot be folders, use hash(user) as the name of the folder. In a joined text, use hash(user) or a character that no name has, or compare each value by itself.
 
 ### R038
 
@@ -1073,9 +1159,9 @@ The program asked something about a secret and would have done one thing or anot
 
 **A value did not pass its check.** [CWE-20](https://cwe.mitre.org/data/definitions/20.html)
 
-Text from outside does not have the form that expect, int or json.parse asks for, text.split or text.replace was to look for an empty text, or a new password is too short.
+Text from outside does not have the form that expect, int or json.parse asks for, text.split or text.replace was to look for an empty text, a new password is too short, a moment is not in the years 1 to 9999, or a file from a visitor is not what its new name says.
 
-**Fix:** This is the protection at work. If good text is refused, correct the pattern or type. Where the program should go on, json.read and text.decimal give none instead.
+**Fix:** This is the protection at work. If good text is refused, correct the pattern or type. Where the program should go on, json.read, text.decimal and time.parse give none instead. Ask upload.kind before upload.save.
 
 ### R041
 
@@ -1097,17 +1183,33 @@ A condition that the function states with 'requires' did not hold for these argu
 
 **A function did not keep its contract.** [CWE-682](https://cwe.mitre.org/data/definitions/682.html)
 
-The function was about to return something that breaks a condition it states with 'ensures'. Its result reached nobody.
+A condition that the program states about itself did not hold: an 'ensures' when a function returned, an 'invariant' or 'decreases' of a loop, a 'check', or what a struct 'keeps', for a value that was just made or came from the database. Nothing after it was executed, and no result of the function reached anybody.
 
-**Fix:** Correct the function, or the contract if it promises too much.
+**Fix:** Run doom prove: it lists each condition, and shows values with which one breaks. Correct the code, or the condition if it promises too much.
+
+### R044
+
+**Something about a person would have gone to an AI model.** [CWE-359](https://cwe.mitre.org/data/definitions/359.html), [CWE-200](https://cwe.mitre.org/data/definitions/200.html)
+
+The question held something about somebody who is signed in, and nothing in the program says that it may leave.
+
+**Fix:** See B045.
+
+### R046
+
+**The migrations do not fit what ran on this database.**
+
+Every migration runs once for a database, and the runtime keeps a record of it. What ran must be the beginning of what the program has, with the same text. The database was not touched.
+
+**Fix:** Never change, remove or reorder a migration that ran somewhere: put it back and write a new one below the last. doom db status --db FILE lists what ran. For a database with nothing but tests in it, delete the file.
 
 ### R050
 
 **Something outside the program failed.**
 
-The database refused the statement, a file or program could not be used, a server did not answer, or a secret was not set.
+The database refused the statement, a file or program could not be used, a server did not answer, a mail was not taken, or a secret was not set.
 
-**Fix:** Read the message. A secret NAME is set as DOOM\_SECRET\_NAME in the environment. Where the program should go on without a server, use http.try\_get or http.try\_post.
+**Fix:** Read the message and the line below it. A secret NAME is set as DOOM\_SECRET\_NAME in the environment. A folder of fs.write has to be there already, because Doom makes none. Where the program should go on without a server, use http.try\_get or http.try\_post.
 
 ### R099
 

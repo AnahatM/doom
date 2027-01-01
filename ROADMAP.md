@@ -1,43 +1,9 @@
 # Roadmap
 
-What is being built now, and what Doom will not do. It changes with what people report:
-[open an issue](https://github.com/AnahatM/doom/issues) if something you need is missing. What is finished is in the
-[changelog](CHANGELOG.md).
+What Doom has is in the [changelog](CHANGELOG.md). This page has what could come, and what will not. It changes with what people report:
+[open an issue](https://github.com/AnahatM/doom/issues) if something you need is missing.
 
-## Doom 0.2
-
-In work now. Nothing here is released yet.
-
-**The language**
-
-- Shorter forms: fields in templates (`"{user.name}"`), `??`, `let ... else`, `if` as a value, `break` and `continue`, constants,
-  long strings, lists made from lists.
-- `enum` with a `match` that has to name every case.
-- Contracts on loops, on all items of a list and on structs, and a prover that says what is missing.
-
-**The machine and the library**
-
-- Requests that only read are answered side by side. Jobs that run at set times. Sessions that survive a restart.
-- Dates and times, uploads, large files, more functions on lists and texts.
-- Accounts: a second factor, a way back in after a lost password, e-mail.
-- The database: tables in versions, and every statement checked against them when the program is built.
-- Every stop of a running program names the file, the line and the function.
-- For operators: health, numbers, request ids in the log, a backup while the program runs.
-- A faster machine, with every check still in it.
-
-**Pages**
-
-- `ui`: layouts, tables, forms, dialogs, charts and themes, written in Doom and without any permission.
-- Live pages that change without a reload. One small script of the machine does it, and programs still cannot add their own.
-
-**For coding agents and with them**
-
-- `doom mcp`, `doom review`, `doom check --fix`, `doom dev`, `doom guide --short`, and kinds of new projects.
-- Functions of a Doom program as tools that an agent may call, under the same log-in and permissions as its pages.
-- JSON requests checked against a type, with a description in the OpenAPI format.
-- Calls to AI models with answers of a type, and without a way for a secret into the question.
-
-## Ideas for later
+## Ideas
 
 These are ideas and not promises.
 

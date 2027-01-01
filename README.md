@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/conformance-1%2C655_cases-b4ff00?style=flat-square&labelColor=04140b" alt="1,655 conformance cases" />
+  <img src="https://img.shields.io/badge/conformance-4%2C151_cases-b4ff00?style=flat-square&labelColor=04140b" alt="4,151 conformance cases" />
   <img src="https://img.shields.io/badge/unsafe-forbidden-b4ff00?style=flat-square&labelColor=04140b&logo=rust&logoColor=b4ff00" alt="Unsafe code is forbidden" />
   <img src="https://img.shields.io/badge/Rust-1.94+-b4ff00?style=flat-square&labelColor=04140b&logo=rust&logoColor=b4ff00" alt="Rust 1.94 or later" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-b4ff00?style=flat-square&labelColor=04140b" alt="Apache 2.0 license" /></a>
@@ -27,7 +27,7 @@ runs, even if somebody wrote the bytecode by hand. A program that breaks the rul
 - **No off switch.** No flag, comment or setting turns a check off.
 
 > [!NOTE]
-> Doom 0.1 is an early preview and has not been audited yet.
+> Doom 0.2 is an early preview and has not been audited.
 
 ## Get started
 
@@ -43,9 +43,8 @@ Or do it yourself:
 curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh    # macOS and Linux
 irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex         # Windows, in PowerShell
 
-doom new hello && cd hello
-doom test
-doom build && doom run hello.doomed --input name=Ann
+doom new board --web && cd board
+doom dev --db board.sqlite        # http://localhost:8080
 ```
 
 ## See it
@@ -120,39 +119,33 @@ The same 20 mistakes, written in seven languages, built with default settings an
 
 <img src="docs/assets/speed.svg" alt="Time for five small tasks in seven languages" width="100%" />
 
-[How this was measured.](docs/performance.md)
+Measured with Doom 0.1.0. [How, and what it says.](docs/performance.md)
 
-## Features
+## What is in it
 
 | | |
 | --- | --- |
 | **Capabilities** | A module declares the files, servers, programs and secrets it needs, and gets nothing else |
-| **Web server** | Routes that must say who may call them, sessions, log-in, protection from forged requests, strict headers |
-| **Records** | A signed-in page that forgets to ask whose data it shows does not compile, and neither do records numbered 1, 2, 3 |
-| **Secrets** | Never shown, never sent, and never what a program decides by |
+| **[Web programs](docs/web.md)** | Routes that must say who may call them, uploads, jobs, and pages that change without a reload. Many visitors at once, without locks |
+| **[Pages with `ui`](docs/ui.md)** | Tables, forms, dialogs and charts without HTML by hand, and without a script |
+| **[Accounts](docs/accounts.md)** | One line: joining by e-mail, codes from an app, lost passwords, sessions |
+| **[Data](docs/database.md)** | SQLite, tables that change with the program, and wrong SQL found before it runs. A page that opens a record by its id and forgets whose it is does not compile |
+| **[APIs, agents and models](docs/api.md)** | JSON checked against a type, OpenAPI, functions that AI agents may call, and [questions to models](docs/ai.md) without a way for a secret into them |
+| **[Contracts](docs/contracts.md)** | What must hold, checked in every call, and proved where it can be |
 | **Sealed artifacts** | Only judged bytecode runs. Ed25519 signatures, a record of every repair, builds repeated on the server |
-| **For coding agents** | `doom build --json` gives every error with reason, fix and a right program. No comment or flag silences one |
+| **[For coding agents](docs/agents.md)** | The language on one page, every error at once with its fix, repairs, and a review that shows a person what became wider |
+
+[What is new in 0.2](CHANGELOG.md), and [what comes next](ROADMAP.md).
 
 ## Guides
 
-| Guide | |
+| | |
 | --- | --- |
-| [Beginner's guide](docs/beginners-guide.md), [PDF](docs/pdf/beginners-guide.pdf) | Learn Doom with five small programs |
-| [The paper](docs/paper.md), [PDF](docs/pdf/doom-paper.pdf) | Why Doom exists, how it works, and how it was tested |
-| [Getting started](docs/getting-started.md) | Build it, run the examples, write a first program |
-| [The language](docs/language.md) | Types, capabilities, templates, `expect`, secrets |
-| [Contracts](docs/contracts.md) | What a function needs and promises, and what is proved |
-| [Security model](docs/security.md) | Guarantees, what is trusted, how it is tested, known limits |
-| [Cookbook](docs/cookbook.md) | Short programs to copy |
-| [Web programs](docs/web.md) | Routes, log-in, calls to other servers |
-| [Packages and deployment](docs/packages.md) | Modules, approval, signing, servers |
-| [Tools](docs/tools.md), [editors](docs/editors.md), [error codes](docs/errors.md) | Commands, VS Code, and every message explained |
-| [Architecture](docs/architecture.md) | How the code is built |
-
-## Roadmap
-
-Version 0.2 is in work: shorter syntax, enums, side by side requests, accounts, live pages, and more for coding agents. [ROADMAP.md](ROADMAP.md) has all
-of it, and what is not planned.
+| **New to Doom** | [Beginner's guide](docs/beginners-guide.md) ([PDF](docs/pdf/beginners-guide.pdf)), [Getting started](docs/getting-started.md), [Cookbook](docs/cookbook.md) |
+| **The language** | [On one page](docs/short.md), [in full](docs/language.md), [contracts](docs/contracts.md), [error codes](docs/errors.md), [specification](SPEC.md) |
+| **Making things** | [Web programs](docs/web.md), [`ui`](docs/ui.md), [data](docs/database.md), [accounts](docs/accounts.md), [APIs](docs/api.md), [AI models](docs/ai.md) |
+| **Working with it** | [Tools](docs/tools.md), [editors](docs/editors.md), [packages and deployment](docs/packages.md), [running a server](docs/running.md) |
+| **Why it holds** | [Security model](docs/security.md), [the paper](docs/paper.md) ([PDF](docs/pdf/doom-paper.pdf)), [architecture](docs/architecture.md), [questions](docs/questions.md) |
 
 ## Contributing
 

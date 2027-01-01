@@ -1,35 +1,55 @@
 //! The `doom` command (SPEC.md section 2).
 #![forbid(unsafe_code)]
 
+mod api;
 mod approval;
+mod attached;
+mod checking;
+mod confined;
+mod database;
 mod dependencies;
 mod deploy;
 mod deployfile;
+mod dev;
 mod doomfile;
 mod explain;
 mod finding;
 mod fmt;
 mod guide;
+mod icons;
 mod inspect;
 mod keys;
+mod library;
 mod lsp;
+mod mailing;
+mod mcp;
 mod new;
+mod operate;
 mod package;
 mod property;
 mod prove;
+mod repairs;
+mod review;
+mod sessions;
+mod shown;
+mod tables;
 mod testing;
 
 use approval::Of;
 use clap::{Args, Parser, Subcommand};
 use deploy::{Deployed, Done, Server, Stop};
-use doom_check::{Note, Proof};
-use doom_code::{body_of, canonical, hex, limits, seal_signed, Cap, Manifest, Program, ED25519};
+use doom_check::{Note, Proof, Statement};
+use doom_code::{
+    body_of, canonical, hex, hides_something, limits, seal_signed, visible_lines, Cap, Manifest, Program,
+    ED25519,
+};
 use doom_judge::{judge, Judged, PublicKey, Signer, Trust};
 use doomfile::{Doomfile, Problem};
 use ed25519_dalek::{Signer as _, SigningKey};
 use finding::{document, Built, Finding, Hardened};
 use package::{Package, Sources};
 use serde_json::{json, Value};
+use shown::Shown;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::File;
 use std::io::{self, Read, Write};
@@ -80,6 +100,9 @@ enum Command {
         /// Refuse to build unless this public key approved the rules of the Doomfile
         #[arg(long, value_name = "KEY.doomkey.pub")]
         approver: Option<PathBuf>,
+        /// Also check the statements of the program against the tables of this database
+        #[arg(long, value_name = "FILE")]
+        db: Option<PathBuf>,
     },
     /// Find everything that is wrong with a program, and write nothing
     Check {
@@ -89,9 +112,18 @@ enum Command {
         /// Print the result as one JSON document, with advice for each finding
         #[arg(long)]
         json: bool,
+        /// Repair what has one right answer, and check again. It never gives the program a permission
+        #[arg(long)]
+        fix: bool,
+        /// With --fix: change nothing, and say what would be changed
+        #[arg(long, requires = "fix")]
+        dry_run: bool,
         /// Refuse unless this public key approved the rules of the Doomfile
         #[arg(long, value_name = "KEY.doomkey.pub")]
         approver: Option<PathBuf>,
+        /// Also check the statements of the program against the tables of this database
+        #[arg(long, value_name = "FILE")]
+        db: Option<PathBuf>,
     },
     /// Say which contracts and calculations are sure to hold, and which the machine has to check
     Prove {
@@ -100,15 +132,49 @@ enum Command {
         /// Print the result as one JSON document
         #[arg(long)]
         json: bool,
+        /// Exit with code 1 if anything is left for the machine to check
+        #[arg(long)]
+        fail_on_checked: bool,
+    },
+    /// Describe the routes of a program as OpenAPI 3.1, for programs that call it
+    Api {
+        /// Source file whose `main` runs [default: the package described by the Doomfile here]
+        source: Option<PathBuf>,
+        /// File to write [default: standard output]
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Show what a person has to look at before trusting a program, or what became wider since another version
+    Review {
+        /// Folder of a package, source file, artifact or .doompack [default: the package here]. With
+        /// two, this is the old version
+        first: Option<PathBuf>,
+        /// The new version
+        second: Option<PathBuf>,
+        /// Print the result as one JSON document
+        #[arg(long)]
+        json: bool,
+        /// Print Markdown, for a pull request
+        #[arg(long, conflicts_with = "json")]
+        markdown: bool,
+    },
+    /// Check, test and run a program again after every change, until you press Ctrl+C
+    Dev {
+        /// A source file [default: the package here], then --sign KEY.doomkey if the Doomfile asks for it, and
+        /// every option of doom run, such as --db app.sqlite
+        #[arg(value_name = "SOURCE | OPTION", trailing_var_arg = true, allow_hyphen_values = true)]
+        given: Vec<String>,
     },
     /// Create a directory with a small package: a Doomfile, a program and its test
     New {
         /// Name of the directory and of the package
         name: String,
+        #[command(flatten)]
+        kind: Kinds,
     },
     /// Copy a module that somebody else wrote into this package, and pin its text in the Doomfile
     Add {
-        /// Folder that holds the module
+        /// Folder that holds the module, or a library that comes with doom: 'ui' for pages, 'ai' and 'chat' for AI models
         folder: PathBuf,
         /// Name of the module to import [default: the name of the folder]
         #[arg(long = "as", value_name = "NAME")]
@@ -127,6 +193,9 @@ enum Command {
         /// Change nothing, and fail if a file has another layout
         #[arg(long)]
         check: bool,
+        /// Print the result as one JSON document
+        #[arg(long)]
+        json: bool,
     },
     /// Run the tests in files named *_test.doom, with no effect outside of them
     Test {
@@ -138,6 +207,9 @@ enum Command {
         /// Make the same values as the run that showed this number [default: new values each time]
         #[arg(long, value_name = "N")]
         seed: Option<u32>,
+        /// Run only this test, and show its calls, results, effects and conditions with their lines
+        #[arg(long, value_name = "NAME")]
+        trace: Option<String>,
         /// Print the result as one JSON document
         #[arg(long)]
         json: bool,
@@ -151,6 +223,14 @@ enum Command {
         #[arg(long)]
         stdio: bool,
     },
+    /// Serve a coding agent: check, fix, format, test, prove, review and the guides, over stdin and stdout
+    Mcp {
+        /// The folder whose files it may read and write [default: the current one]
+        folder: Option<PathBuf>,
+        /// Answer one call from standard input. The server starts itself like this
+        #[arg(long, hide = true)]
+        call: bool,
+    },
     /// Say what an error code means and how to correct it
     Explain {
         /// A code such as B020 [default: a list of all codes]
@@ -163,6 +243,18 @@ enum Command {
     Guide {
         /// A topic such as language, or its beginning [default: a list of all topics]
         topic: Option<String>,
+        /// The whole language on one page, for a coding agent
+        #[arg(long, conflicts_with_all = ["topic", "search"])]
+        short: bool,
+        /// Show the sections of all guides that fit these words best
+        #[arg(long, value_name = "WORDS", conflicts_with = "topic")]
+        search: Option<String>,
+    },
+    /// Show the files of Doom with their icons in the file manager. What opens a file stays as it is
+    Icons {
+        /// Take away what this command added
+        #[arg(long)]
+        remove: bool,
     },
     /// Build the package here and put all that a server needs into one signed file
     Pack {
@@ -215,6 +307,11 @@ enum Command {
     },
     /// Show an artifact's manifest, verdict and bytecode
     Inspect { artifact: PathBuf },
+    /// Look at the migrations of a database, or copy it while a server uses it
+    Db {
+        #[command(subcommand)]
+        command: database::Command,
+    },
     /// Verify a sealed artifact, then run it
     Run {
         #[command(flatten)]
@@ -246,7 +343,73 @@ enum Command {
         /// Seconds after which a server signs a person out in any case; at most 28800
         #[arg(long, value_name = "SECONDS", value_parser = clap::value_parser!(u32).range(1..=28800))]
         session_total: Option<u32>,
+        /// Requests that only read and that a server answers at the same time, at most 8; 1 answers all
+        /// requests one after the other [default: the number of processors]
+        #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=8))]
+        workers: Option<u8>,
+        /// Keep the sessions of a server in this file, so that nobody is signed out by a restart
+        /// [default: only in memory]
+        #[arg(long, value_name = "FILE")]
+        sessions: Option<PathBuf>,
+        /// Show every call, result, effect and condition with its line on stderr, to find a mistake. Secrets
+        /// are hidden
+        #[arg(long)]
+        trace: bool,
+        /// Write the trace as one JSON object in each line
+        #[arg(long)]
+        trace_json: bool,
+        /// Write the trace to this file instead of stderr
+        #[arg(long, value_name = "FILE")]
+        trace_file: Option<PathBuf>,
+        #[command(flatten)]
+        mailing: Box<mailing::Mailing>,
+        #[command(flatten)]
+        operations: Box<operate::Options>,
+        /// End with standard input, and remove the artifact once it is read. For doom dev
+        #[arg(long, hide = true)]
+        attached: bool,
     },
+    /// Say how a running server is doing: whether it is ready, its requests, its jobs
+    Status {
+        /// Its --private address, or its --control file
+        #[arg(value_name = "[ADDRESS:]PORT | FILE")]
+        server: String,
+        /// Say only whether it can answer visitors, and fail if not
+        #[arg(long)]
+        ready: bool,
+    },
+    /// Stop a running server: it takes no new requests, finishes the others and ends
+    Stop {
+        /// Its --control file
+        #[arg(value_name = "FILE")]
+        control: PathBuf,
+    },
+}
+
+/// What a new package is for.
+#[derive(Args)]
+#[group(multiple = false)]
+struct Kinds {
+    /// Pages with a form and a database
+    #[arg(long)]
+    web: bool,
+    /// Pages for people with accounts, who see only their own records
+    #[arg(long)]
+    login: bool,
+    /// JSON for other programs, which call with a token
+    #[arg(long)]
+    api: bool,
+    /// A command that reads files and writes a report
+    #[arg(long)]
+    tool: bool,
+}
+
+impl Kinds {
+    fn chosen(&self) -> new::Kind {
+        let asked = [true, self.web, self.login, self.api, self.tool];
+        let last = new::Kind::ALL.into_iter().zip(asked).rfind(|(_, asked)| *asked);
+        last.map_or(new::Kind::Plain, |(kind, _)| kind)
+    }
 }
 
 #[derive(Args)]
@@ -291,10 +454,18 @@ fn main() -> ExitCode {
         | Command::Fmt { .. }
         | Command::Check { .. }
         | Command::Prove { .. }
+        | Command::Api { .. }
+        | Command::Review { .. }
+        | Command::Dev { .. }
         | Command::New { .. }
         | Command::Add { .. }
         | Command::Lsp { .. }
+        | Command::Mcp { .. }
         | Command::Guide { .. }
+        | Command::Icons { .. }
+        | Command::Db { .. }
+        | Command::Status { .. }
+        | Command::Stop { .. }
         | Command::Test { .. } => (REFUSED, "error: internal fault"),
         Command::Judge { .. } | Command::Inspect { .. } => {
             (UNJUDGED, "judgment failed[J001]: internal fault")
@@ -313,30 +484,73 @@ fn main() -> ExitCode {
 }
 
 /// Writes a line to stderr. Unlike `eprintln!`, does not panic if stderr is closed.
+/// Text for the operator. Much of it quotes a program, and nothing of that may control the terminal or hide.
 fn say(line: impl std::fmt::Display) {
-    let _ = writeln!(io::stderr(), "{line}");
+    let _ = writeln!(io::stderr(), "{}", visible_lines(&line.to_string()));
 }
 
 fn tell(line: impl std::fmt::Display) {
-    let _ = writeln!(io::stdout(), "{line}");
+    let _ = writeln!(io::stdout(), "{}", visible_lines(&line.to_string()));
+}
+
+/// A document for a program, such as a coding agent. A model reads what stands in it, so nothing in it hides
+/// either.
+fn tell_document(document: Value) {
+    tell(canonical(&seen(document)).unwrap_or_default());
+}
+
+/// The same document with escapes for all characters in its texts that nobody would see.
+fn seen(mut document: Value) -> Value {
+    match &mut document {
+        Value::String(text) if hides_something(text) => *text = visible_lines(text),
+        Value::Array(items) => items.iter_mut().for_each(|v| *v = seen(v.take())),
+        Value::Object(entries) => entries.values_mut().for_each(|v| *v = seen(v.take())),
+        _ => {}
+    }
+    document
 }
 
 fn execute(command: Command) -> u8 {
     match command {
-        Command::Build { source, out, sign, verdict, json, approver } => {
-            let done = build(source.as_deref(), out, &sign, verdict, approver.as_deref());
+        Command::Build { source, out, sign, verdict, json, approver, db } => {
+            let done = build(source.as_deref(), out, &sign, verdict, approver.as_deref(), db.as_deref());
+            let done = if json { checking::offered(done, source.as_deref()) } else { done };
             reported(done, json, "build refused: no artifact was produced")
         }
-        Command::Check { source, json, approver } => {
-            let done = check(source.as_deref(), approver.as_deref());
-            reported(done, json, "check failed: this program would not be built")
+        Command::Check { source, json, fix: true, dry_run, approver, db } => {
+            let given = checking::Given {
+                source: source.as_deref(),
+                approver: approver.as_deref(),
+                database: db.as_deref(),
+            };
+            checking::fix(given, dry_run, json)
         }
-        Command::Prove { source, json } => proved(source.as_deref(), json),
-        Command::New { name } => match new::create(&name) {
+        Command::Check { source, json, approver, db, .. } => {
+            let given = checking::Given {
+                source: source.as_deref(),
+                approver: approver.as_deref(),
+                database: db.as_deref(),
+            };
+            checking::check(given, json)
+        }
+        Command::Prove { source, json, fail_on_checked } => proved(source.as_deref(), json, fail_on_checked),
+        Command::Api { source, out } => api::run(source.as_deref(), out.as_deref()),
+        Command::Dev { given } => dev::run(&given),
+        Command::Review { first, second, json, markdown } => {
+            let form = match (json, markdown) {
+                (true, _) => review::Form::Json,
+                (_, true) => review::Form::Markdown,
+                _ => review::Form::Text,
+            };
+            review::run(first.as_deref(), second.as_deref(), form)
+        }
+        Command::New { name, kind } => match new::create(&name, kind.chosen()) {
             Ok(files) => {
                 files.iter().for_each(|f| tell(format_args!("created {name}/{f}")));
-                tell(format_args!("\nNow run:\n    cd {name}\n    doom test\n    doom build"));
-                tell(format_args!("    doom run {name}.doomed --input name=Ann"));
+                tell(format_args!("\nNow run:\n    cd {name}\n    {}", kind.chosen().next(&name)));
+                if kind.chosen() == new::Kind::Plain {
+                    tell("\nThere are others to begin with: --web, --login, --api and --tool");
+                }
                 0
             }
             Err(e) => {
@@ -353,30 +567,26 @@ fn execute(command: Command) -> u8 {
                 }
             }
         }
+        Command::Db { command } => database::run(command),
         Command::Lsp { .. } => lsp::serve(),
-        Command::Guide { topic: None } => {
-            guide::topics().iter().for_each(tell);
-            tell("\ndoom guide <topic> prints one; doom explain <code> explains an error.");
-            0
+        Command::Mcp { call: true, .. } => mcp::answer(),
+        Command::Mcp { folder, .. } => mcp::serve(folder.as_deref()),
+        Command::Guide { topic, short, search } => {
+            guide::show(if short { Some("short") } else { topic.as_deref() }, search.as_deref())
         }
-        Command::Guide { topic: Some(topic) } => match guide::find(&topic) {
-            Some(text) => {
-                let _ = io::stdout().write_all(text.as_bytes());
-                0
-            }
-            None => {
-                say(format_args!("error: there is no guide {topic:?}; doom guide lists them"));
-                REFUSED
-            }
-        },
+        Command::Icons { remove } => icons::run(remove),
+        Command::Status { server, ready } => operate::status(&server, ready),
+        Command::Stop { control } => operate::stop(&control),
         Command::Explain { code, json } => explained(code.as_deref(), json),
-        Command::Fmt { files, check } => formatted(files, check),
-        Command::Test { files, runs, seed, json, approver } => {
-            tested(files, runs, seed, json, approver.as_deref())
+        Command::Fmt { files, check, json } => formatted(files, check, json),
+        Command::Test { files, runs, seed, trace, json, approver } => {
+            let watched = trace.as_deref().map(|name| testing::Watched { name, json });
+            tested(files, runs, seed, watched, json, approver.as_deref())
         }
         Command::Pack { sign, out, approver } => match deploy::pack(&sign, out, approver.as_deref()) {
-            Ok(out) => {
-                tell(format_args!("packed {}", out.display()));
+            Ok((out, unfit)) => {
+                unfit.iter().for_each(|f| say(f.warning()));
+                tell(format_args!("packed {}", out.shown()));
                 0
             }
             Err(findings) => {
@@ -397,8 +607,8 @@ fn execute(command: Command) -> u8 {
         },
         Command::Keygen { name } => match keys::generate(&name) {
             Ok((private, public, id)) => {
-                tell(format_args!("created {} (keep it secret)", private.display()));
-                tell(format_args!("created {}  key id {id}", public.display()));
+                tell(format_args!("created {} (keep it secret)", private.shown()));
+                tell(format_args!("created {}  key id {id}", public.shown()));
                 0
             }
             Err(e) => {
@@ -407,7 +617,8 @@ fn execute(command: Command) -> u8 {
             }
         },
         Command::Judge { file, policy } if is_deployed(&file.artifact) => {
-            match at_server(&file).and_then(|(_, d)| {
+            match at_server(&file).and_then(|(server, d)| {
+                server.warnings().iter().for_each(warn);
                 match policy.and_then(|p| exceeds(&p, d.judged.program())) {
                     Some(why) => Err(unjudged("J008", &why)),
                     None => Ok(d),
@@ -415,7 +626,7 @@ fn execute(command: Command) -> u8 {
             }) {
                 Ok(d) => {
                     let what = canonical(&json!(deploy::summary(&d.record))).unwrap_or_default();
-                    tell(format_args!("ok: {} may start here; {what}", file.artifact.display()));
+                    tell(format_args!("ok: {} may start here; {what}", file.artifact.shown()));
                     0
                 }
                 Err(code) => code,
@@ -429,7 +640,7 @@ fn execute(command: Command) -> u8 {
                 }
                 tell(format_args!(
                     "ok: {} seal and bytecode judged sound; signature {}",
-                    file.artifact.display(),
+                    file.artifact.shown(),
                     signature(&j)
                 ));
                 0
@@ -453,9 +664,35 @@ fn execute(command: Command) -> u8 {
             }
             Err(code) => code,
         },
-        Command::Run { file, inputs, root, db, fuel, audit, listen, hosts, session_idle, session_total } => {
+        Command::Run {
+            file,
+            inputs,
+            root,
+            db,
+            fuel,
+            audit,
+            listen,
+            hosts,
+            session_idle,
+            session_total,
+            workers,
+            sessions,
+            trace,
+            trace_json,
+            trace_file,
+            mailing,
+            operations,
+            attached,
+        } => {
+            if attached {
+                let artifact = file.artifact.clone();
+                attached::end_with_stdin(move || dev::remove(&artifact));
+            }
             if is_deployed(&file.artifact) {
-                let given = root.is_some() || db.is_some() || fuel.is_some() || listen.is_some();
+                let traced = trace || trace_json || trace_file.is_some();
+                let given = root.is_some() || db.is_some() || fuel.is_some() || listen.is_some() || traced;
+                let given = given || workers.is_some() || sessions.is_some();
+                let given = given || mailing.given() || operations.given();
                 if given || !hosts.is_empty() || session_idle.is_some() || session_total.is_some() {
                     say("refused: the Deployfile decides how a deployed program runs; only --input, --audit and --approver can be given");
                     return UNJUDGED;
@@ -470,8 +707,44 @@ fn execute(command: Command) -> u8 {
                 Ok(j) => j,
                 Err(code) => return code,
             };
+            if attached {
+                dev::remove(&file.artifact);
+            }
+            let to: Option<Box<dyn Write + Send>> = match trace_file {
+                Some(path) => match File::create_new(&path) {
+                    Ok(file) => Some(Box::new(file)),
+                    Err(e) => {
+                        say(format_args!("error: cannot write the trace {}: {e}", path.shown()));
+                        return REFUSED;
+                    }
+                },
+                None => (trace || trace_json).then(|| Box::new(io::stderr()) as _),
+            };
             let limit = rules.as_ref().and_then(|r| r.fuel);
+            let most = rules.as_ref().and_then(|r| r.workers);
             let usual = doom_vm::Site::default();
+            let sessions = match sessions.map(|path| kept_sessions(&path, j.program())).transpose() {
+                Ok(sessions) => sessions,
+                Err(why) => {
+                    say(format_args!("refused: {why}"));
+                    return UNJUDGED;
+                }
+            };
+            let (mail_folder, mail_roots) = match mailing.read() {
+                Ok(given) => given,
+                Err(why) => {
+                    say(format_args!("refused: {why}"));
+                    return UNJUDGED;
+                }
+            };
+            let write = |line: &str| drop(io::stderr().write_all(line.as_bytes()));
+            let (operator, _control) = match operations.settings().operator(j.program(), write) {
+                Ok(taken) => taken,
+                Err(why) => {
+                    say(format_args!("refused: {why}"));
+                    return UNJUDGED;
+                }
+            };
             let config = doom_vm::Config {
                 inputs: inputs.into_iter().collect(),
                 secrets: secrets(),
@@ -488,8 +761,14 @@ fn execute(command: Command) -> u8 {
                     hosts,
                     idle: session_idle.map_or(usual.idle, |s| Duration::from_secs(s.into())),
                     total: session_total.map_or(usual.total, |s| Duration::from_secs(s.into())),
+                    workers: workers.into_iter().chain(most).min().map(usize::from),
                     ..usual
                 },
+                mail_folder,
+                mail_roots,
+                sessions,
+                trace: to.map(|to| doom_vm::Trace::new(to, trace_json)),
+                operator: operator.into(),
             };
             match rules.and_then(|r| r.refuses(j.program())) {
                 Some(why) => {
@@ -506,16 +785,31 @@ fn execute(command: Command) -> u8 {
     }
 }
 
+/// The file for the sessions of a program that has any.
+fn kept_sessions(path: &Path, program: &Program) -> Result<doom_vm::SessionFile, String> {
+    if program.login.is_none() {
+        return Err("--sessions is for a server with a log-in, and this program has none".into());
+    }
+    sessions::open(path)
+}
+
 /// Shows what `doom build` or `doom check` found.
 fn reported(done: Result<Built, Vec<Finding>>, as_json: bool, refusal: &str) -> u8 {
     if as_json {
-        tell(canonical(&document(&done)).unwrap_or_default());
+        tell_document(document(&done));
         return if done.is_ok() { 0 } else { REFUSED };
     }
     match done {
         Ok(b) => {
-            for h in &b.hardened {
-                tell(format_args!("{}:{}: hardened: {}", h.file.display(), h.line, h.msg));
+            for h in b.hardened.iter().filter(|h| h.dependency.is_none()) {
+                tell(format_args!("{}:{}: hardened: {}", h.file.shown(), h.line, h.msg));
+            }
+            for (name, count) in b.elsewhere() {
+                tell(format_args!("dependency {name}: hardened in {count} places"));
+            }
+            b.unfit.iter().for_each(|f| say(f.warning()));
+            for r in &b.remarks {
+                say(format_args!("{}:{}: note: {}", r.file.shown(), r.line, r.msg));
             }
             let mut capabilities = b.capabilities.clone();
             if let Some((proved, checked)) = b.contracts {
@@ -524,7 +818,7 @@ fn reported(done: Result<Built, Vec<Finding>>, as_json: bool, refusal: &str) -> 
             }
             tell(match &b.artifact {
                 Some((out, signed)) => {
-                    format!("built {}  signed={signed}  capabilities: {capabilities}", out.display())
+                    format!("built {}  signed={signed}  capabilities: {capabilities}", out.shown())
                 }
                 None => format!("ok: nothing is wrong  capabilities: {capabilities}"),
             });
@@ -542,7 +836,7 @@ fn added(done: &dependencies::Added) -> u8 {
     let d = &done.dependency;
     let name = &d.name;
     let modules: Vec<_> = d.modules.keys().map(String::as_str).collect();
-    tell(format_args!("added {}  modules: {}", d.path.display(), modules.join(", ")));
+    tell(format_args!("added {}  modules: {}", d.path.shown(), modules.join(", ")));
     tell(format_args!("it asks for: {}", capabilities(&done.needs)));
     tell(format_args!("it may use:  {}", capabilities(&d.grants)));
     if d.grants != done.needs {
@@ -557,17 +851,19 @@ fn added(done: &dependencies::Added) -> u8 {
     0
 }
 
-fn proved(source: Option<&Path>, as_json: bool) -> u8 {
+fn proved(source: Option<&Path>, as_json: bool, all: bool) -> u8 {
     let lines = ruled(source.map(PathBuf::from).as_slice(), None)
-        .and_then(|rules| prove::run(&entry(source, rules.as_ref())?, rules.as_ref()));
-    let failed = lines.as_ref().map_or(true, |lines| prove::fails(lines));
+        .and_then(|rules| prove::run(&entry(source, rules.as_ref())?, rules.as_ref(), Sources::Disk));
+    let failed = lines.as_ref().map_or(true, |lines| prove::fails(lines) || (all && prove::unproved(lines)));
     match &lines {
         _ if as_json => {
-            let document = lines.as_ref().map_or_else(|f| finding::refusal(f), |l| prove::document(l));
-            tell(canonical(&document).unwrap_or_default());
+            let document =
+                lines.as_ref().map_or_else(|f| finding::refusal(f), |l| prove::document(l, !failed));
+            tell_document(document);
         }
         Ok(lines) => {
-            lines.iter().for_each(tell);
+            lines.iter().filter(|l| l.listed()).for_each(tell);
+            prove::elsewhere(lines).iter().for_each(|(name, count)| tell(count.line(name)));
             tell(prove::summary(lines));
         }
         Err(findings) => {
@@ -582,17 +878,28 @@ fn proved(source: Option<&Path>, as_json: bool) -> u8 {
     }
 }
 
-fn formatted(files: Vec<PathBuf>, check: bool) -> u8 {
+fn formatted(files: Vec<PathBuf>, check: bool, as_json: bool) -> u8 {
     let files = if files.is_empty() {
         let entry = doomfile::here().map_err(in_doomfile);
         entry.and_then(|r| package::sources(r.as_ref().map_or(Path::new("main.doom"), |r| &r.entry)))
     } else {
         Ok(files)
     };
-    match files.and_then(|files| fmt::format(&files, check)) {
+    let done = files.and_then(|files| fmt::format(&files, check));
+    match done {
+        _ if as_json => {
+            let document = fmt::document(&done, check);
+            let ok = document["ok"] == true;
+            tell_document(document);
+            if ok {
+                0
+            } else {
+                REFUSED
+            }
+        }
         Ok(changed) => {
             let what = if check { "has another layout" } else { "formatted" };
-            changed.iter().for_each(|f| tell(format_args!("{}: {what}", f.display())));
+            changed.iter().for_each(|f| tell(format_args!("{}: {what}", f.shown())));
             if check && !changed.is_empty() {
                 REFUSED
             } else {
@@ -607,7 +914,14 @@ fn formatted(files: Vec<PathBuf>, check: bool) -> u8 {
     }
 }
 
-fn tested(files: Vec<PathBuf>, runs: u32, seed: Option<u32>, as_json: bool, approver: Option<&Path>) -> u8 {
+fn tested(
+    files: Vec<PathBuf>,
+    runs: u32,
+    seed: Option<u32>,
+    watched: Option<testing::Watched>,
+    as_json: bool,
+    approver: Option<&Path>,
+) -> u8 {
     let run = || {
         let files = if files.is_empty() {
             testing::files(doomfile::here().map_err(in_doomfile)?.as_ref())?
@@ -615,26 +929,14 @@ fn tested(files: Vec<PathBuf>, runs: u32, seed: Option<u32>, as_json: bool, appr
             files
         };
         let rules = ruled(&files, approver)?;
-        let mut random = [0; 4];
-        getrandom::fill(&mut random).map_err(|e| vec![Finding::error(e.to_string())])?;
-        let seed = seed.unwrap_or(u32::from_le_bytes(random));
-        testing::run(&files, rules.as_ref(), testing::Plan { runs, seed })
+        testing::run(&files, rules.as_ref(), testing::plan(runs, seed)?, watched)
     };
     let done = run();
     let ok = done.as_ref().is_ok_and(|tests| tests.iter().all(|t| t.failed.is_none()));
     match done {
-        _ if as_json => {
-            let document = match &done {
-                Ok(tests) => {
-                    let (contracts, tests): (Vec<_>, Vec<_>) = tests.iter().partition(|t| t.contract);
-                    let all = |tests: Vec<&Tested>| tests.into_iter().map(Tested::json).collect::<Vec<_>>();
-                    json!({ "ok": ok, "tests": all(tests), "contracts": all(contracts) })
-                }
-                Err(findings) => finding::refusal(findings),
-            };
-            tell(canonical(&document).unwrap_or_default());
-        }
+        _ if as_json => tell_document(testing::document(&done)),
         Ok(tests) => {
+            tests.iter().flat_map(|t| &t.trace).for_each(tell);
             // One line for all contracts that were kept, and one for each that needs a look.
             let kept = |t: &&Tested| t.contract && t.failed.is_none() && t.runs() > 0;
             tests.iter().filter(|t| !kept(t)).for_each(tell);
@@ -750,9 +1052,9 @@ fn deployed(
             server.ok_or_else(|| error("there is no Deployfile here, which says what this server allows"))?;
         Ok(server)
     };
-    let results: Vec<_> = match start() {
-        Ok(server) => packages.iter().map(|p| (Some(p), one(&server, p))).collect(),
-        Err(why) => vec![(None, Err(why))],
+    let (results, warnings): (Vec<_>, _) = match start() {
+        Ok(server) => (packages.iter().map(|p| (Some(p), one(&server, p))).collect(), server.warnings()),
+        Err(why) => (vec![(None, Err(why))], Vec::new()),
     };
     let failed = results.iter().filter_map(|(_, r)| r.as_ref().err());
     let code =
@@ -769,13 +1071,18 @@ fn deployed(
                 Err(Stop::Found(found)) => finding::refusal(found),
                 Err(Stop::Refused(code, msg)) => finding::refused(code, msg),
             };
-            shown["package"] = json!(package.map(|p| p.to_string_lossy()));
+            shown["package"] = json!(package.map(|p| p.shown()));
             shown
         };
         let all: Vec<Value> = results.iter().map(shown).collect();
-        tell(canonical(&json!({ "ok": code == 0, "packages": all })).unwrap_or_default());
+        let mut document = json!({ "ok": code == 0, "packages": all });
+        if !warnings.is_empty() {
+            document["warnings"] = json!(warnings);
+        }
+        tell_document(document);
         return code;
     }
+    warnings.iter().for_each(warn);
     for (package, result) in results {
         match result {
             Ok((done, name)) => {
@@ -785,18 +1092,22 @@ fn deployed(
                     "built by another version of doom than the program that was handed over"
                 };
                 let did = if check { "could deploy" } else { "deployed" };
-                let at = if check { String::new() } else { format!(" as {}", name.display()) };
+                let at = if check { String::new() } else { format!(" as {}", name.shown()) };
                 tell(format_args!("{did} {} {}{at}: {how}", done.name, done.version));
             }
             Err(why) => {
                 if let (Some(package), true) = (package, packages.len() > 1) {
-                    say(format_args!("{}:", package.display()));
+                    say(format_args!("{}:", package.shown()));
                 }
                 stopped(why, REFUSAL);
             }
         }
     }
     code
+}
+
+fn warn(why: &String) {
+    say(format_args!("warning: {why}"));
 }
 
 /// The server here, and a program that was deployed on it.
@@ -820,27 +1131,32 @@ fn started(file: &Artifact, inputs: Vec<(String, String)>, audit: bool) -> u8 {
         Ok(found) => found,
         Err(code) => return code,
     };
-    let config = server.config(&program, inputs.into_iter().collect());
+    let taken = server.operator(program.judged.program(), audit);
+    let config = taken.and_then(|(operator, control)| {
+        Ok((server.config(&program, inputs.into_iter().collect(), operator)?, control))
+    });
+    let (config, _control) = match config {
+        Ok(config) => config,
+        Err(why) => return unjudged("J012", &why),
+    };
     let mut event = json!(deploy::summary(&program.record));
     event["event"] = json!("deployment.started");
     // Without the record nothing may happen.
+    let format = config.operator.log;
     let log = server.log(audit).and_then(|mut log| {
-        let line = canonical(&event).unwrap_or_default();
-        writeln!(log, "audit {line}").map_err(|e| format!("cannot write the log: {e}"))?;
+        log.write_all(format.happened(event).as_bytes()).map_err(|e| format!("cannot write the log: {e}"))?;
         Ok(log)
     });
     let mut log = match log {
         Ok(log) => log,
         Err(why) => return unjudged("J012", &why),
     };
-    let outcome = doom_vm::run(&program.judged, config, &mut io::stdout().lock(), &mut log);
+    let outcome = doom_vm::run(&program.judged, config, &mut io::stdout(), &mut log);
     let mut kept = true;
     for event in &outcome.audit {
-        kept &= writeln!(log, "audit {event}").is_ok();
+        kept &= log.write_all(format.audited(event).as_bytes()).is_ok();
     }
-    if let Some(d) = outcome.doom {
-        say(format_args!("DOOMED[{}]: {} (execution stopped, fail-closed)", d.code, d.msg));
-    }
+    end(format, &outcome);
     if !kept {
         say("DOOMED[R050]: the log could not be written (execution stopped, fail-closed)");
     }
@@ -956,7 +1272,7 @@ fn secrets() -> HashMap<String, String> {
 /// At most `limit` bytes of a file, or `None` if it is longer.
 fn read_up_to(path: &Path, limit: usize) -> io::Result<Option<Vec<u8>>> {
     let mut bytes = Vec::new();
-    File::open(path)?.take(limit as u64 + 1).read_to_end(&mut bytes)?;
+    File::open(confined::file(path)?)?.take(limit as u64 + 1).read_to_end(&mut bytes)?;
     Ok((bytes.len() <= limit).then_some(bytes))
 }
 
@@ -971,11 +1287,10 @@ fn is_source(path: &Path) -> bool {
 /// Why `file` cannot be used from here, if a Doomfile elsewhere has rules for it.
 fn misplaced(file: &Path) -> Option<String> {
     let dir = doomfile::elsewhere(file, doomfile::NAME)?;
-    let dir = dir.to_string_lossy();
-    let dir = dir.strip_prefix(r"\\?\").unwrap_or(&dir);
     Some(format!(
-        "{} belongs to the package in {dir}; run doom there, so that its Doomfile applies",
-        file.display()
+        "{} belongs to the package in {}; run doom there, so that its Doomfile applies",
+        file.shown(),
+        dir.shown()
     ))
 }
 
@@ -1008,31 +1323,66 @@ fn entry(source: Option<&Path>, rules: Option<&Doomfile>) -> Result<PathBuf, Vec
         (Some(s), _) => Ok(s.to_path_buf()),
         (None, Some(rules)) => Ok(rules.entry.clone()),
         (None, None) => {
-            Err(vec![Finding::error("there is no Doomfile here; name the source file".to_string())])
+            let why = match doomfile::elsewhere(Path::new(doomfile::NAME), doomfile::NAME) {
+                Some(dir) => format!("the Doomfile of this package is in {}; run doom there", dir.shown()),
+                None => "there is no Doomfile here; name the source file".into(),
+            };
+            Err(vec![Finding::error(why)])
         }
     }
 }
 
 /// Everything that `build` does before it writes a file.
-fn check(source: Option<&Path>, approver: Option<&Path>) -> Result<Built, Vec<Finding>> {
+fn check(
+    source: Option<&Path>,
+    approver: Option<&Path>,
+    database: Option<&Path>,
+) -> Result<Built, Vec<Finding>> {
     let rules = ruled(source.map(PathBuf::from).as_slice(), approver)?;
-    let entry = entry(source, rules.as_ref())?;
-    if testing::is_test(&entry) {
-        testing::check(&entry, rules.as_ref(), Sources::Disk)?;
+    // A module on its own says nothing about what it may do and who calls it.
+    let source = source.filter(|s| !rules.as_ref().is_some_and(|rules| part_of(s, rules)));
+    examined(&entry(source, rules.as_ref())?, rules.as_ref(), Sources::Disk, database)
+}
+
+/// Whether the file is a module of the package here, and no program of its own.
+fn part_of(source: &Path, rules: &Doomfile) -> bool {
+    let Ok(package) = package::load(&rules.entry, Some(rules), Sources::Disk) else { return false };
+    let Ok(wanted) = source.canonicalize() else { return false };
+    let same = |f: &package::File| f.path.canonicalize().is_ok_and(|path| path == wanted);
+    let own = package.files.iter().zip(&package.modules).skip(1).find(|(f, _)| same(f));
+    own.is_some_and(|(_, m)| !m.functions.iter().any(|f| f.name == "main"))
+}
+
+/// The same for sources from anywhere.
+fn examined(
+    entry: &Path,
+    rules: Option<&Doomfile>,
+    from: Sources,
+    database: Option<&Path>,
+) -> Result<Built, Vec<Finding>> {
+    if testing::is_test(entry) {
+        testing::check(entry, rules, from)?;
         return Ok(Built {
             artifact: None,
             capabilities: "none".into(),
             hardened: Vec::new(),
             contracts: None,
+            unfit: Vec::new(),
+            remarks: Vec::new(),
         });
     }
-    let package = package::load(&entry, rules.as_ref(), Sources::Disk)?;
-    let sealed = compile(&package, rules.as_ref(), true, None, &[])?;
-    Ok(Built::new(&package, &sealed, None))
+    let package = package::load(entry, rules, from)?;
+    let sealed = compile(&package, rules, Extent::Whole(database), None, &[])?.fit()?;
+    Ok(Built::new(&package, &sealed, None, rules))
 }
 
 impl Built {
-    fn new(package: &Package, sealed: &Sealed, artifact: Option<(PathBuf, String)>) -> Built {
+    fn new(
+        package: &Package,
+        sealed: &Sealed,
+        artifact: Option<(PathBuf, String)>,
+        rules: Option<&Doomfile>,
+    ) -> Built {
         let capabilities = match sealed.judged.program().modules.as_slice() {
             [only] => capabilities(&only.manifest),
             all => {
@@ -1042,13 +1392,20 @@ impl Built {
         };
         let file =
             |module: usize| package.files.get(module).or(package.files.first()).map(|f| f.path.clone());
-        let hardened = sealed.notes.iter().map(|n| Hardened {
+        let holder = |module: usize| {
+            let name = &package.modules.get(module)?.name;
+            Some(rules?.dependencies.holder(name)?.name.clone())
+        };
+        let shown = |n: &Note| Hardened {
+            dependency: holder(n.module),
             file: file(n.module).unwrap_or_default(),
             line: n.line,
             msg: n.msg.clone(),
-        });
+        };
         Built {
-            hardened: hardened.collect(),
+            hardened: sealed.notes.iter().map(shown).collect(),
+            unfit: sealed.unfit.clone(),
+            remarks: sealed.remarks.iter().map(shown).collect(),
             artifact,
             capabilities,
             contracts: prove::tally(&sealed.contracts),
@@ -1062,6 +1419,7 @@ fn build(
     sign: &[PathBuf],
     verdict_file: Option<PathBuf>,
     approver: Option<&Path>,
+    database: Option<&Path>,
 ) -> Result<Built, Vec<Finding>> {
     let error = |msg: String| vec![Finding::error(msg)];
     let rules = ruled(source.map(PathBuf::from).as_slice(), approver)?;
@@ -1088,7 +1446,7 @@ fn build(
         ));
     }
     if let Some(v) = verdict_file.as_deref().filter(|v| !is_verdict(v)) {
-        return Err(error(format!("the name of {} must end in .verdict.json", v.display())));
+        return Err(error(format!("the name of {} must end in .verdict.json", v.shown())));
     }
     let build_key = build_key().map_err(|e| error(e.into()))?;
     let signers = sign.iter().map(|p| keys::private(p).map_err(error));
@@ -1099,10 +1457,10 @@ fn build(
     }
 
     let package = package::load(&entry, rules.as_ref(), Sources::Disk)?;
-    let sealed = compile(&package, rules.as_ref(), true, build_key.as_deref(), &signers)?;
+    let sealed = compile(&package, rules.as_ref(), Extent::Whole(database), build_key.as_deref(), &signers)?;
     let Sealed { artifact, judged, .. } = &sealed;
     let program = judged.program();
-    let cannot_write = |path: &Path, e: io::Error| error(format!("cannot write {}: {e}", path.display()));
+    let cannot_write = |path: &Path, e: io::Error| error(format!("cannot write {}: {e}", path.shown()));
     // The verdict goes first, so that a build that fails here leaves no artifact.
     if let Some(path) = &verdict_file {
         let text = standalone(artifact, program).ok_or_else(|| error("no verdict".into()))?;
@@ -1122,7 +1480,7 @@ fn build(
             .collect::<Vec<_>>()
             .join(","),
     };
-    Ok(Built::new(&package, &sealed, Some((out, signed))))
+    Ok(Built::new(&package, &sealed, Some((out, signed)), rules.as_ref()))
 }
 
 /// An artifact that passed the judge.
@@ -1130,34 +1488,99 @@ struct Sealed {
     artifact: String,
     judged: Judged,
     notes: Vec<Note>,
-    /// What the program says to the database, and in which function.
-    statements: Vec<(String, doom_vm::Tried)>,
+    /// What the program says to the database.
+    statements: Vec<Statement>,
+    /// Statements that do not fit the tables. `doom check` refuses them. A build only warns, because the machine
+    /// refuses them as well, and the database of a server can have other tables.
+    unfit: Vec<Finding>,
+    /// What could go wrong with the others.
+    remarks: Vec<Note>,
     /// Each contract, and whether it is proved.
     contracts: Vec<Proof>,
 }
 
-/// Checks, compiles, seals and judges a package. `whole` says that it has all modules of the Doomfile.
-fn compile(
+fn found(package: &Package, module: usize, line: u32, code: &str, msg: &str) -> Finding {
+    let file = package.files.get(module).or(package.files.first());
+    Finding::new(file.map_or(Path::new(""), |f| &f.path), line, code, msg)
+}
+
+/// Everything that is wrong with a package, or what the code generator needs.
+fn checked(
     package: &Package,
     rules: Option<&Doomfile>,
     whole: bool,
+) -> Result<doom_check::Checked, Vec<Finding>> {
+    let at = |module, line, code: &str, msg: &str| found(package, module, line, code, msg);
+    let mut refused = rules.map(|r| beyond(r, package, whole, at)).unwrap_or_default();
+    match doom_check::check(&package.modules) {
+        Ok(checked) if refused.is_empty() => Ok(checked),
+        Ok(_) => Err(refused),
+        Err(found) => {
+            refused.extend(found.iter().map(|f| at(f.module, f.line, f.code, &f.msg)));
+            Err(refused)
+        }
+    }
+}
+
+/// How much of a program there is.
+#[derive(Clone, Copy)]
+enum Extent<'a> {
+    /// All modules of the Doomfile, and the database that has more tables than the program makes, if any.
+    Whole(Option<&'a Path>),
+    /// One file, whatever the Doomfile says about others.
+    Alone,
+    /// What a test needs.
+    Part,
+}
+
+/// Tries the statements of a program. Says what is certain to go wrong, and what only could.
+fn tried(
+    package: &Package,
+    checked: &doom_check::Checked,
+    database: Option<&Path>,
+) -> Result<(Vec<Finding>, Vec<Note>), Vec<Finding>> {
+    if let Some(missing) = database.filter(|p| !p.is_file()) {
+        return Err(vec![Finding::error(format!("there is no database {}", missing.shown()))]);
+    }
+    let statements = &checked.statements;
+    let looked = tables::look(statements, &checked.package.migrations, database, tables::BUDGET);
+    let tables::Looked { wrong, mut remarks } = looked.map_err(|e| vec![Finding::error(e)])?;
+    let module = |at: usize| statements.get(at).map_or(0, |s| s.module);
+    let shown = |p: &tables::Problem| found(package, module(p.statement), p.line, "B046", &p.why);
+    let unfit = wrong.iter().map(shown).collect();
+    for (statement, why) in tables::unfilled(statements, 0, None) {
+        remarks.push(tables::Problem {
+            statement,
+            line: statements.get(statement).map_or(1, |s| s.line()),
+            why,
+        });
+    }
+    let note = |p: tables::Problem| Note { module: module(p.statement), line: p.line, msg: p.why };
+    Ok((unfit, remarks.into_iter().map(note).collect()))
+}
+
+/// Checks, compiles, seals and judges a package.
+fn compile(
+    package: &Package,
+    rules: Option<&Doomfile>,
+    extent: Extent,
     build_key: Option<&[u8]>,
     signers: &[SigningKey],
 ) -> Result<Sealed, Vec<Finding>> {
-    let at = |module: usize, line: u32, code: &str, msg: &str| {
-        let file = package.files.get(module).or(package.files.first());
-        Finding::new(file.map_or(Path::new(""), |f| &f.path), line, code, msg)
+    let checked = checked(package, rules, matches!(extent, Extent::Whole(_)))?;
+    let (unfit, remarks) = match extent {
+        Extent::Whole(database) => tried(package, &checked, database)?,
+        Extent::Alone => tried(package, &checked, None)?,
+        Extent::Part => (Vec::new(), Vec::new()),
     };
-    let mut refused = rules.map(|r| beyond(r, package, whole, at)).unwrap_or_default();
-    let checked = match doom_check::check(&package.modules) {
-        Ok(checked) if refused.is_empty() => checked,
-        Ok(_) => return Err(refused),
-        Err(found) => {
-            refused.extend(found.iter().map(|f| at(f.module, f.line, f.code, &f.msg)));
-            return Err(refused);
+    let at = |module, line, code: &str, msg: &str| found(package, module, line, code, msg);
+    let mut program = doom_code::generate(&checked.package).map_err(|e| vec![at(0, 1, "B003", &e)])?;
+    program.lines.files = package.shown_files(&program);
+    if let (Some(toolbox), Some(rules)) = (&mut program.toolbox, rules) {
+        if doom_code::tool::server(&rules.name) {
+            toolbox.server.clone_from(&rules.name);
         }
-    };
-    let program = doom_code::generate(&checked.package).map_err(|e| vec![at(0, 1, "B003", &e)])?;
+    }
     let body = body_of(&program, verdict(package, &checked, rules));
     let artifact = seal_signed(body, build_key, |text| signatures(signers, text))
         .ok_or_else(|| vec![at(0, 1, "B001", "program cannot be sealed")])?;
@@ -1169,8 +1592,19 @@ fn compile(
     let judged = judge(artifact.as_bytes(), trust).map_err(|r| {
         vec![at(0, 1, "B001", &format!("program exceeds a machine limit ({}: {})", r.code, r.msg))]
     })?;
-    let statements = deploy::statements(&checked.package);
-    Ok(Sealed { artifact, judged, statements, notes: checked.notes, contracts: checked.contracts })
+    let doom_check::Checked { notes, contracts, statements, .. } = checked;
+    Ok(Sealed { artifact, judged, statements, unfit, remarks, notes, contracts })
+}
+
+impl Sealed {
+    /// The program, unless one of its statements is certain to stop it.
+    fn fit(self) -> Result<Sealed, Vec<Finding>> {
+        if self.unfit.is_empty() {
+            Ok(self)
+        } else {
+            Err(self.unfit)
+        }
+    }
 }
 
 /// The `signatures` of an artifact with this canonical body.
@@ -1200,7 +1634,7 @@ fn standalone(artifact: &str, program: &Program) -> Option<String> {
     if let Some(modules) = artifact["body"]["modules"].as_object().filter(|m| m.len() > 1) {
         out["modules"] = modules.iter().map(|(name, m)| (name.clone(), m["manifest"].clone())).collect();
     }
-    for key in ["routes", "login"] {
+    for key in ["routes", "login", "jobs", "migrations", "tools"] {
         if let Some(found) = artifact["body"].get(key) {
             out[key] = found.clone();
         }
@@ -1298,19 +1732,23 @@ fn load(path: &Path, require_signature: bool, keys: &[PublicKey]) -> Result<Judg
     }
     let key = build_key().map_err(|e| fail("J003", e))?;
     let bytes = read_up_to(path, doom_judge::MAX_ARTIFACT)
-        .map_err(|e| fail("J001", &format!("cannot read {}: {e}", path.display())))?
+        .map_err(|e| fail("J001", &format!("cannot read {}: {e}", path.shown())))?
         .ok_or_else(|| fail("J001", "artifact is too large"))?;
     let trust = Trust { build_key: key.as_deref(), keys, require_signature };
     judge(&bytes, trust).map_err(|r| fail(r.code, &r.msg))
 }
 
+/// Says why a program was stopped.
+fn end(format: doom_vm::LogFormat, outcome: &doom_vm::Outcome) {
+    let _ = io::stderr().write_all(format.ended(outcome).as_bytes());
+}
+
 fn run(judged: &Judged, config: doom_vm::Config) -> u8 {
-    let outcome = doom_vm::run(judged, config, &mut io::stdout().lock(), &mut io::stderr().lock());
-    if let Some(d) = outcome.doom {
-        say(format_args!("DOOMED[{}]: {} (execution stopped, fail-closed)", d.code, d.msg));
-    }
+    let format = config.operator.log;
+    let outcome = doom_vm::run(judged, config, &mut io::stdout(), &mut io::stderr());
+    end(format, &outcome);
     for event in &outcome.audit {
-        say(format_args!("audit {event}"));
+        let _ = io::stderr().write_all(format.audited(event).as_bytes());
     }
     if outcome.doom.is_some() {
         DOOMED

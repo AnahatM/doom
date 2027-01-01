@@ -1,0 +1,24 @@
+// Counts the requests of a log by status.
+module main
+needs fs.read("data/"), fs.write("out/")
+
+fn main() { report(input("name")) }
+
+pub fn report(name: Str) {
+    let counts = map()
+    let requests = 0
+    let skipped = 0
+    for line in text.lines(fs.read("data/{name}.log")) {
+        if text.trim(line) == "" { continue }
+        let parts = text.split(text.trim(line), " ")
+        if len(parts) != 4 {
+            skipped = skipped + 1
+            continue
+        }
+        requests = requests + 1
+        let status = parts[3]
+        counts = put(counts, status, (counts[status] ?? 0) + 1)
+    }
+    let rows = text.join(["\n{status} {count}" for status, count in counts], "")
+    fs.write("out/{name}.txt", "{requests} requests, {skipped} skipped{rows}")
+}

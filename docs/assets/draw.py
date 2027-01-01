@@ -24,12 +24,14 @@ SHADES = {"lime": ("0 0 1 1", [(0, "#f3ffb8"), (0.32, LIME), (0.72, "#5fe01c"), 
           "edge": ("0 0 1 1", [(0, LIME), (0.35, LEAF), (0.7, HEDGE), (1, "#8df018")]), "left": ("0 0 0 1", [(0, "#f7ffc9"), (0.4, LIME), (1, "#17a83f")]), "right": ("0 0 0 1", [(0, "#8ee81a"), (1, "#0a6a34")]),
           "over_": ("0 0 1 1", [(0, "#eaff8c"), (0.5, LIME), (1, "#6be31b")]), "below": ("0 1 1 0", [(0, "#07502b"), (0.6, "#15a043"), (1, "#7be01b")]), "facet": ("0 0 1 1", [(0, "#ffffff"), (1, "#c8ff3d")]), "dark": ("0 1 1 0", [(0, "#043d22"), (1, "#23b04a")])}
 
+def shade(name):
+    axis, stops = SHADES[name]
+    x1, y1, x2, y2 = axis.split()
+    return f'<linearGradient id="{name}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">' + "".join(f'<stop offset="{at}" stop-color="{c}"/>' for at, c in stops) + "</linearGradient>"
+
 def light():
     """The gradients and the glows. `glow` is for lines and marks, `bloom` for what should light up its surroundings."""
-    made = ""
-    for name, (axis, stops) in SHADES.items():
-        x1, y1, x2, y2 = axis.split()
-        made += f'<linearGradient id="{name}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">' + "".join(f'<stop offset="{at}" stop-color="{c}"/>' for at, c in stops) + "</linearGradient>"
+    made = "".join(map(shade, SHADES))
     made += (f'<radialGradient id="aura"><stop offset="0" stop-color="#58f03c" stop-opacity=".46"/><stop offset=".45" stop-color="#1fc24a" stop-opacity=".17"/><stop offset="1" stop-color="#1fc24a" stop-opacity="0"/></radialGradient>'
              '<radialGradient id="sun"><stop offset="0" stop-color="#fdffe6" stop-opacity=".9"/><stop offset="1" stop-color="#f3ffb8" stop-opacity="0"/></radialGradient>'
              # For words: the light stays behind them, so that they stay sharp.
@@ -143,6 +145,25 @@ def crates():
          crate(36, 124, "doom-cli", "the doom command"), crate(406, 46, "doom-check", "types, labels, flaws"), crate(776, 46, "doom-syntax", "lexer, parser, formatter"),
          crate(776, 140, "doom-code", "bytecode, SQL, HTML and URL rules"), crate(406, 234, "doom-vm, doom-judge", "runtime and artifact verifier", True))
 
+def server():
+    w, h = 1080, 372
+    line = lambda d: f'<path d="{d}" fill="none" stroke="{FERN}" stroke-width="2.5"/>'
+    tip = lambda x, y: f'<path d="M{x} {y}l-9-5v10z" fill="{FERN}"/>'
+    def part(x, y, wide, high, name, *does):
+        return box(x, y, wide, high, MOSS, LEAF) + text(x + 18, y + 30, name, 16, LIME, 700) + "".join(text(x + 18, y + 54 + i * 20, d, 13) for i, d in enumerate(does))
+    # Three cards behind each other stand for up to eight workers.
+    workers = "".join(box(560 + i * 8, 206 + i * 8, 250, 96, MOSS, LEAF) for i in (2, 1)) + part(560, 206, 250, 96, "Up to 8 workers", "GET and HEAD, side by side.", "Cannot change anything.")
+    save("server.svg", w, h, "A server: connections are read by threads. Requests that change something, log-ins and jobs go to one machine, one after the other. GET requests go to up to eight workers side by side. The database lets all of them read while one changes it.",
+         text(36, 46, "One thing changes at a time, and everybody can read", 20, "#fff", 700),
+         part(36, 134, 200, 96, "Visitors", "Up to 64 connections,", "read and checked first."),
+         line("M236 172H262V124H277"), tip(286, 124), line("M236 192H262V254H277"), tip(286, 254),
+         part(286, 92, 210, 64, "Changes", "POST, log-ins, jobs"), part(286, 222, 210, 64, "Pages", "GET and HEAD"),
+         line("M496 124H551"), tip(560, 124), line("M496 254H551"), tip(560, 254),
+         part(560, 76, 250, 96, "The first machine", "One after the other, each", "all or nothing."), workers,
+         line("M810 124H846V172H859"), tip(868, 172), line("M826 254H846V212H859"), tip(868, 212),
+         part(868, 134, 176, 110, "Database", "Each request sees", "one state from its", "beginning to its end."),
+         text(36, 344, "Shared by all of them: sessions, counts of wrong passwords, memory, files on their way, the log.", 14, QUIET))
+
 def labels():
     w, h = 1080, 330
     rows = [("U", "untrusted", "input, requests, files, answers of servers", "SQL text, a program name, a server name, a redirect"),
@@ -179,7 +200,7 @@ def speed():
     tasks = {l.split()[0]: dict(zip(names, map(float, l.split()[1:]))) for l in lines[2:7]}
     about = {"hello": "start and print", "fib": "7 million calls", "collatz": "arithmetic in loops", "page": "200 pages of HTML", "data": "20,000 SQL statements"}
     w, h, pw = 1080, 356, 200
-    out = [text(36, 46, "Time for five small tasks, in ms", 20, "#fff", 700), text(36, 70, "Whole process with start-up, median. Each panel has its own scale. Shorter is better.", 14, QUIET)]
+    out = [text(36, 46, "Time for five small tasks, in ms", 20, "#fff", 700), text(36, 70, "Processor time of the whole process with start-up, median. Each panel has its own scale. Shorter is better.", 14, QUIET)]
     for i, (task, times) in enumerate(tasks.items()):
         x, most = 36 + i * (pw + 4), max(times.values())
         out += [text(x, 108, task, 15, LIME, 700, font=MONO), text(x, 126, about[task], 12, QUIET)]
@@ -219,5 +240,55 @@ def attack():
     lines += [[("  ... 16 more", QUIET)], [("", TEXT)], [("24 of 24 attacks stopped", "url(#flat)")]]
     terminal("attack.svg", "examples/attack.py", lines)
 
+# The kinds of files: fill and edge of the page, in full and where a page has 16 to 24 pixels. The edge keeps a dark
+# page visible on a dark ground, and a light page on a light one.
+FILES = {"source": ("Doom source file", "url(#panel)", "url(#lime)", NIGHT, "#8fe000"), "sealed": ("Sealed Doom program", "url(#lime)", "#0b6b2c", LIME, "#0b6b2c"),
+         "project": ("Doom project file", "url(#leaf)", "url(#over_)", LEAF, "#8fe000"), "key": ("Doom key", TEXT, LEAF, TEXT, LEAF)}
+
+def file_icon(kind):
+    """A file with one cut corner, in a square of 256."""
+    title, fill, edge, *_ = FILES[kind]
+    draw = {"source": mark(76, 88, 108),
+            "sealed": mark(70, 66, 100, NIGHT, NIGHT, HEDGE, "#000") + f'<path d="M160 152H196L222 178V214L196 240H160L134 214V178z" fill="{NIGHT}" stroke="{LIME}" stroke-width="7"/><path d="M156 196L172 212L202 180" fill="none" stroke="{LIME}" stroke-width="13"/>',
+            "project": mark(74, 56, 62, TEXT, TEXT, "#fff", GLARE) + f'<path d="M74 144H182M74 174H158M74 204H174" fill="none" stroke="{TEXT}" stroke-width="13"/>',
+            "key": f'<path d="M110 58H146L172 84V112L146 138H110L84 112V84zM118 80L106 92V104L118 116H138L150 104V92L138 80z" fill="{HEDGE}" fill-rule="evenodd"/><path d="M118 136H138V220H118zM138 164H166V182H138zM138 198H158V216H138z" fill="{HEDGE}"/>'}[kind]
+    corner = {"source": LIME, "sealed": NIGHT, "project": GLARE, "key": LEAF}[kind]
+    used = "".join(shade(name) for name in SHADES if f"#{name})" in fill + edge)
+    return svg_file(256, title, f"<defs>{used}</defs>" * bool(used), f'<path d="M44 12H156L212 68V244H44z" fill="{fill}" stroke="{edge}" stroke-width="10"/><path d="M156 12L212 68H156z" fill="{corner}"/>', draw)
+
+def small_icon(kind, size=16):
+    """The same with less in it. Every straight edge lies on whole pixels, so that it stays sharp."""
+    at = lambda v: round(v * size / 16)
+    def shape(fill, *corners): return f'<path d="M{"L".join(f"{x} {y}" for x, y in corners)}z" fill="{fill}"/>'
+    def bar(fill, x, y, w, h): return f'<path d="M{x} {y}h{w}v{h}h-{w}z" fill="{fill}"/>'
+    def small_mark(y, h, fill):
+        bow = ((7, 0), (9, 0), (12, h / 2), (9, h), (7, h), (7, h - 2), (8, h - 2), (10, h / 2), (8, 2), (7, 2))
+        return bar(fill, at(4), at(y), at(2), at(h)) + shape(fill, *((at(x), at(y) + at(up)) for x, up in bow))
+    def small_key(x, y):
+        ring, wall = at(6), size // 8
+        hole, left, below = ring - 2 * wall, x + (ring - wall) // 2, y + ring
+        return (f'<path d="M{x} {y}h{ring}v{ring}h-{ring}zM{x + wall} {y + wall}v{hole}h{hole}v-{hole}z" fill="{HEDGE}"/>' + bar(HEDGE, left, below, wall, at(5)) +
+                bar(HEDGE, left + wall, below + at(1), at(2), at(1)) + bar(HEDGE, left + wall, below + 3 * at(1), at(2), at(1)))
+    def small_seal(x, y, w): return bar(NIGHT, x + 1, y, w - 2, w) + bar(NIGHT, x, y + 1, w, w - 2)
+    title, _, _, fill, edge = FILES[kind]
+    x, w, cut, seal = at(2), at(12), at(4), at(4)
+    draw = {"source": lambda: small_mark(5, 8, LIME),
+            "sealed": lambda: small_mark(3, 6, NIGHT) + small_seal(x + w - seal - 2, size - seal - 2, seal),
+            "project": lambda: "".join(bar(TEXT, at(5), at(y), at(length), at(1.6)) for y, length in ((5, 4), (8, 6), (11, 5))),
+            "key": lambda: small_key(at(4), at(3))}[kind]()
+    # The edge is one pixel wide in every size.
+    page = f'<path d="M{x} 0H{x + w - cut}L{x + w} {cut}V{size}H{x}z" fill="{edge}"/><path d="M{x + 1} 1H{x + w - cut}V{cut}H{x + w - 1}V{size - 1}H{x + 1}z" fill="{fill}"/>'
+    return svg_file(size, title, page, draw)
+
+def svg_file(size, title, *parts):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}" role="img" aria-label="{title}"><title>{title}</title>{"".join(parts)}</svg>\n'
+
+def files():
+    """docs/assets/pixels.py makes the PNG and ICO files from the same drawings."""
+    os.makedirs(os.path.join(HERE, "icons"), exist_ok=True)
+    for kind in FILES:
+        for name, svg in ((kind, file_icon(kind)), (f"{kind}-small", small_icon(kind))):
+            with open(os.path.join(HERE, "icons", name + ".svg"), "w", encoding="utf-8", newline="\n") as fh: fh.write(svg)
+
 if __name__ == "__main__":
-    for draw in (logo, big, banner, pipeline, crates, labels, flaws, speed, attack, badges): draw()
+    for draw in (logo, big, banner, pipeline, crates, server, labels, flaws, speed, attack, badges, files): draw()

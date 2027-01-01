@@ -1,7 +1,10 @@
 //! Routes of a web server (SPEC.md section 14): which request runs which function, and who may send it.
 //! The compiler, the judge and the runtime read them with the same code.
 
+use crate::accounts::{below, Keeper, Page};
+use crate::job::When;
 use crate::origin::{filled, literal};
+use crate::shape::Shape;
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,6 +36,16 @@ impl Method {
     /// Whether any web site can make a visitor's browser send it, so that it must change nothing.
     pub fn only_reads(self) -> bool {
         self == Method::Get
+    }
+
+    /// Whether a route with this method can take JSON of a type.
+    pub fn takes_json(self) -> bool {
+        matches!(self, Method::Post | Method::Put | Method::Patch)
+    }
+
+    /// Whether a route with this method can take files.
+    pub fn uploads(self) -> bool {
+        matches!(self, Method::Post | Method::Put)
     }
 }
 
@@ -97,6 +110,19 @@ impl Path {
         Some(values)
     }
 
+    /// This path and one more part, which is plain text.
+    pub(crate) fn with(&self, part: &str) -> Path {
+        Path(self.0.iter().cloned().chain([Segment::Text(part.into())]).collect())
+    }
+
+    /// The names of its values.
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().filter_map(|s| match s {
+            Segment::Value(name) => Some(name.as_str()),
+            Segment::Text(_) => None,
+        })
+    }
+
     /// Its text, if it has no values.
     pub fn plain(&self) -> Option<String> {
         let values = self.0.iter().any(|s| matches!(s, Segment::Value(_)));
@@ -135,6 +161,60 @@ pub enum Access {
     Login,
 }
 
+/// Whether the page of a route changes without a reload. The runtime then adds its script to it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Live {
+    #[default]
+    No,
+    /// After a link or a form.
+    Asked,
+    /// Also by itself, after so many seconds.
+    Every(u32),
+}
+
+impl Live {
+    const DAY: u32 = 86_400;
+
+    /// The time after which a page asks for itself, written like that of a job.
+    pub fn every(text: &str) -> Result<Live, &'static str> {
+        match When::every(text) {
+            Ok(When::Every(seconds)) if seconds <= Self::DAY => Ok(Live::Every(seconds)),
+            _ => Err("a live page asks for itself after \"10s\" to \"1d\"; write a number and one of s, m, h and d"),
+        }
+    }
+
+    /// The time in the one form that an artifact has.
+    pub fn time(self) -> Option<String> {
+        let Live::Every(seconds) = self else { return None };
+        Some(When::Every(seconds).time())
+    }
+
+    /// Whether a route with this method can be live: a form of a page sends nothing but GET and POST, and only a page
+    /// that was asked for with GET can be asked for again.
+    pub fn fits(self, method: Method) -> bool {
+        match self {
+            Live::No => true,
+            Live::Asked => matches!(method, Method::Get | Method::Post),
+            Live::Every(_) => method == Method::Get,
+        }
+    }
+}
+
+/// Whether forms of live pages lead nowhere: a POST is live for a page that is, and there is none.
+pub fn alone(routes: &[Route]) -> bool {
+    let live = |r: &&Route| r.live != Live::No;
+    routes.iter().any(|r| live(&r)) && !routes.iter().filter(live).any(|r| r.method == Method::Get)
+}
+
+/// The JSON that a route takes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Body {
+    pub shape: Shape,
+    /// A function that says whether a value keeps every promise of its type (SPEC.md section 6.9). The compiler
+    /// adds it.
+    pub keeps: Option<usize>,
+}
+
 /// One entry of the server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Route {
@@ -143,6 +223,16 @@ pub struct Route {
     pub access: Access,
     /// Whether every signed-in person may see and change the same data.
     pub shared: bool,
+    /// Whether it takes a form with files, and nothing else.
+    pub upload: bool,
+    /// Seconds since the last password after which the runtime asks for it again. Only behind the log-in.
+    pub fresh: Option<u32>,
+    /// The type of the JSON that it takes, and nothing else. Never beside `upload`.
+    pub json: Option<Body>,
+    pub live: Live,
+    /// Whether it changes nothing here and may ask other servers, so that it runs beside the changes and nobody
+    /// waits for it. Only a POST without files.
+    pub aside: bool,
     pub handler: usize,
 }
 
@@ -150,6 +240,11 @@ impl Route {
     /// Whether queries that use the request must also use who is signed in.
     pub fn personal(&self) -> bool {
         self.access != Access::Public && !self.shared
+    }
+
+    /// How many parameters its handler has: the request, who is signed in, and the files or the JSON.
+    pub fn params(&self) -> usize {
+        1 + usize::from(self.access != Access::Public) + usize::from(self.upload || self.json.is_some())
     }
 
     /// Whether one request could belong to both routes.
@@ -161,13 +256,13 @@ impl Route {
 /// Where the runtime ends a session.
 const LOGOUT: &str = "logout";
 
-/// The log-in of a program. The runtime answers the requests for its page and for `/logout`.
+/// The log-in of a program. The runtime answers the requests for its page, for `/logout` and for the pages of
+/// [`Keeper::pages`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Login {
     /// It has no values.
     pub path: Path,
-    /// Gives the stored password hash of a person, or none.
-    pub account: usize,
+    pub keeper: Keeper,
     /// Makes the page around the form.
     pub page: usize,
 }
@@ -188,9 +283,17 @@ impl Login {
         Path(vec![Segment::Text(LOGOUT.into())])
     }
 
-    /// Whether the runtime answers some request for this path itself.
-    pub fn owns(&self, path: &Path) -> bool {
-        path.meets(&self.path) || path.meets(&Self::logout())
+    /// The pages of the runtime below the path of the log-in. `fresh` says whether a route asks for the
+    /// password again.
+    pub fn pages(&self, fresh: bool) -> Vec<(Page, Path)> {
+        self.keeper.pages(fresh).map(|page| (page, below(&self.path, page))).collect()
+    }
+
+    /// Whether the runtime answers some request for this path itself. `pages` are those of the runtime.
+    pub fn owns(&self, path: &Path, pages: &[(Page, Path)]) -> bool {
+        path.meets(&self.path)
+            || path.meets(&Self::logout())
+            || pages.iter().any(|(_, page)| path.meets(page))
     }
 }
 
@@ -226,6 +329,7 @@ pub fn port(text: &str) -> Option<u16> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::accounts::{Accounts, Factor};
 
     #[test]
     fn paths() {
@@ -259,12 +363,20 @@ mod tests {
 
     #[test]
     fn log_in() {
-        let login = Login { path: Login::path("/sign-in").unwrap(), account: 0, page: 0 };
+        let mut login = Login { path: Login::path("/sign-in").unwrap(), keeper: Keeper::Program(0), page: 0 };
+        let owns = |login: &Login, path: &str| login.owns(&Path::parse(path).unwrap(), &login.pages(false));
         for path in ["/sign-in", "/logout", "/{x}"] {
-            assert!(login.owns(&Path::parse(path).unwrap()), "{path}");
+            assert!(owns(&login, path), "{path}");
         }
-        for path in ["/", "/login", "/logout/x", "/{x}/y"] {
-            assert!(!login.owns(&Path::parse(path).unwrap()), "{path}");
+        for path in ["/", "/login", "/logout/x", "/{x}/y", "/sign-in/again", "/sign-in/password"] {
+            assert!(!owns(&login, path), "{path}");
+        }
+        login.keeper = Keeper::Runtime(Accounts { factor: Factor::None, mail: None });
+        for path in ["/sign-in/again", "/sign-in/password", "/{x}/account", "/sign-in/{y}"] {
+            assert!(owns(&login, path), "{path}");
+        }
+        for path in ["/sign-in/factor", "/sign-in/mail", "/sign-in/password/x", "/again"] {
+            assert!(!owns(&login, path), "{path}");
         }
         for bad in ["/logout", "/{x}", "/a/{x}", "login", ""] {
             assert!(Login::path(bad).is_err(), "{bad}");
@@ -324,6 +436,21 @@ mod tests {
         assert_eq!(port("8080"), Some(8080));
         for bad in ["", "0", "080", "65536", "-1", "+80", "http", " 80"] {
             assert_eq!(port(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_refused_path_says_what_is_wrong_with_it() {
+        for (path, why) in [
+            ("/a//b", "no empty parts"),
+            ("/a/../b", "no '.' or '..'"),
+            ("/a/./b", "no '.' or '..'"),
+            ("/{a}b", "a whole part"),
+            ("/a{", "a whole part"),
+            ("/{1a}", "is written {name}"),
+            ("/a b", "may contain"),
+        ] {
+            assert!(Path::parse(path).is_err_and(|found| found.contains(why)), "{path}");
         }
     }
 }

@@ -1,0 +1,51 @@
+module main_test
+import main
+import clients
+import tasks
+
+fn empty() -> Request {
+    return Request { method: "POST", path: map(), query: map(), form: map(), headers: map(), body: "" }
+}
+
+fn with_header(value: Str) -> Request {
+    let headers = put(map(), "authorization", value)
+    return Request { method: "GET", path: map(), query: map(), form: map(), headers: headers, body: "" }
+}
+
+fn with_id(id: Str) -> Request {
+    let path = put(map(), "id", id)
+    return Request { method: "DELETE", path: path, query: map(), form: map(), headers: map(), body: "" }
+}
+
+fn test_a_token_belongs_to_its_client() -> Bool {
+    let token = clients.add("ann")
+    return main.client(with_header("Bearer {token}")) == some("ann")
+}
+
+fn test_another_token_belongs_to_nobody() -> Bool {
+    clients.add("ann")
+    return main.client(with_header("Bearer guess")) == none && main.client(empty()) == none
+}
+
+fn test_a_task_is_kept() -> Bool {
+    main.add(empty(), "ann", main.NewTask { title: " Buy tea " })
+    return tasks.all("ann")[0].title == "Buy tea" && len(tasks.all("bob")) == 0
+}
+
+fn test_a_title_has_a_length() -> Bool {
+    main.added("ann", "  ")
+    main.added("ann", text.repeat("x", 201))
+    return len(tasks.all("ann")) == 0
+}
+
+fn test_an_agent_sees_what_a_program_added() -> Bool {
+    main.add(empty(), "ann", main.NewTask { title: "Buy tea" })
+    return text.contains(str(main.shown("ann")), "Buy tea") && !text.contains(str(main.shown("bob")), "tea")
+}
+
+// Bob knows the id of Ann's task, and still cannot remove it.
+fn test_nobody_removes_the_tasks_of_others() -> Bool {
+    let task = tasks.add("ann", "Buy tea")
+    main.remove(with_id(str(task.id)), "bob")
+    return len(tasks.all("ann")) == 1
+}

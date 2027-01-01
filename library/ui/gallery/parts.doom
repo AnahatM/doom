@@ -1,0 +1,159 @@
+// Each part of the library once, and all charts.
+module parts
+import shop
+import ui
+
+const NOW = 1798639500000
+
+pub fn all(site: ui.Site, chooser: Html) -> Html {
+    let site = site with {
+        path: [ui.to(site.home, "Shop"), ui.to(site.home, "Help")],
+        lead: "One of each, with the names that a program calls them by.",
+        actions: [
+            ui.menu("page-menu", "Actions", [
+                ui.link(site.home, "Open the shop"),
+                ui.link("forms", "New order"),
+                ui.post(ui.Look.Danger, "forms", "Send an empty order")
+            ]),
+            ui.dialog(ui.Look.Main, "invite", "Invite", "Invite somebody", [
+                ui.p("They get a link that works for one day."),
+                ui.show(ui.form("forms", "Send the link", [ui.field("email", "Email") with { kind: ui.Kind.Email, fill: "email" }]) with { id: "invitation" })
+            ])
+        ]
+    }
+    return ui.view(site, "All parts", [chooser, ui.grid(2, [buttons(), words(), states(), people(), facts(), progress()]), tabs(site), layers(), nothing()])
+}
+
+fn buttons() -> Html {
+    return ui.card("Buttons", [
+        ui.actions([
+            ui.go(ui.Look.Main, "parts", "Main"),
+            ui.go(ui.Look.Second, "parts", "Second"),
+            ui.go(ui.Look.Calm, "parts", "Calm"),
+            ui.go(ui.Look.Danger, "parts", "Danger")
+        ]),
+        ui.actions([
+            ui.post(ui.Look.Second, "forms", "Send a form"),
+            ui.confirm(ui.Look.Danger, "delete", "forms", "Delete the order", "Delete order #2048?", "The customer is not told, and it cannot be brought back.")
+        ])
+    ])
+}
+
+fn words() -> Html {
+    let code = ui.code("ui.p(text)")
+    let link = ui.link("parts", "a link")
+    let bold = ui.strong("strong words")
+    return ui.card("Texts", [
+        ui.p("A paragraph has lines of at most seventy characters, so that the eye finds the next one."),
+        ui.quiet("A quiet one says what matters less."),
+        html("<p>This one has {bold}, {code} and {link}.</p>"),
+        ui.code_block("fn main() {{\n    print(\"Hello\")\n}}")
+    ])
+}
+
+fn states() -> Html {
+    return ui.card("Badges and notices", [
+        ui.actions([
+            ui.badge(ui.Tone.Plain, "draft"),
+            ui.badge(ui.Tone.Accent, "new"),
+            ui.badge(ui.Tone.Good, "paid"),
+            ui.badge(ui.Tone.Warn, "waiting"),
+            ui.badge(ui.Tone.Bad, "failed")
+        ]),
+        ui.notice(ui.Tone.Good, "Saved", [ui.p("The customer gets a message.")]),
+        ui.notice(ui.Tone.Bad, "Not sent", [ui.p("The address does not exist. Correct it and send it again.")]),
+        ui.notice(ui.Tone.Plain, "The shop is closed on Sundays.", [])
+    ])
+}
+
+fn people() -> Html {
+    return ui.card("People and moments", [
+        ui.person("Chiara Rossi"),
+        ui.actions([ui.avatar("Ann Lee"), ui.avatar("Goro Tanaka"), ui.avatar("Esra")]),
+        ui.actions([ui.say("Ordered"), ui.ago(NOW - 300000, NOW), ui.say("and sent"), ui.time(NOW)]),
+        ui.actions([ui.say("Sold in the last twelve weeks"), ui.spark("Sold each week: 3 at first, 9 at the end", [3, 4, 2, 5, 6, 4, 7, 6, 8, 7, 8, 9])])
+    ])
+}
+
+fn facts() -> Html {
+    return ui.card("Facts", [
+        ui.facts([
+            ui.fact("Customer", ui.link("parts", "Chiara Rossi")),
+            ui.fact("State", ui.badge(ui.Tone.Good, "sent")),
+            ui.fact("Total", ui.strong(ui.money(482050, "€"))),
+            ui.fact("Address", ui.say("Via Roma 12, 20121 Milano, Italy"))
+        ])
+    ])
+}
+
+fn progress() -> Html {
+    return ui.card("How far", [
+        ui.steps(["Order", "Payment", "Parcel", "Done"], 2),
+        ui.progress("Packed", 37, 50),
+        ui.progress("Labels printed", 50, 50)
+    ])
+}
+
+fn tabs(site: ui.Site) -> Html {
+    let open = [
+        ui.more("What is in the parcel?", [ui.p("Two tins and a card.")]),
+        ui.more("Who packs it?", [ui.p("Whoever is in the shop on that day.")])
+    ]
+    return ui.section("Tabs", [
+        ui.panels("order", "Order 2048", [
+            ui.panel("Contents", [ui.p("250 g Sencha, whole leaves."), ui.p("100 g Assam, broken.")]),
+            ui.panel("Delivery", [ui.p("By post, on 2 January.")]),
+            ui.panel("Notes", [ui.p("Please ring twice.")])
+        ]),
+        ui.tabs([ui.to(site.here, "This page"), ui.to(site.home, "Shop"), ui.to("charts", "Charts") with { note: "7" }], site.here),
+        ui.stack(open)
+    ])
+}
+
+fn layers() -> Html {
+    let slow = ui.tip("slow", "surface mail", "It travels by road and ship, and takes four to nine days.")
+    return ui.section("Explanations", [
+        html("<p>We ship by {slow}, and tell you when it left.</p>")
+    ])
+}
+
+fn nothing() -> Html {
+    return ui.empty("No returns", "When somebody sends a tin back, it stands here.", [ui.go(ui.Look.Second, "tables", "See all orders")])
+}
+
+// The form that the server gives to the page of a log-in, for looking at it here.
+pub fn log_in() -> Html {
+    return html("""
+        <form method="post" action="/look"><p role="alert">The name or the password is wrong, or there were too many tries.</p>
+        <p><label>Name <input name="name" autocomplete="username" required></label></p>
+        <p><label>Password <input name="password" type="password" autocomplete="current-password" required></label></p>
+        <p><button>Sign in</button></p></form>
+        """)
+}
+
+pub fn charts(site: ui.Site, chooser: Html) -> Html {
+    let weeks = [ui.points("W{w}", [30 + w * 7 % 19, 22 + w * 5 % 13 + w, 12 + w * w % 11]) for w in list.range(1, 27)]
+    let hours = ["8", "9", "10", "11", "12", "13", "14", "15", "16", "17"]
+    let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    let busy = [ui.points(days[d], [(h * 7 + d * 5) % 12 * h * (9 - h) / 9 for h in list.range(0, 10)]) for d in list.range(0, 6)]
+    return ui.view(site with { lead: "Drawn with markup and style alone. Point at a chart to read it, or open its numbers." }, "Charts", [
+        chooser,
+        ui.charts(2, [
+            ui.lines("Orders each week", ui.Measure.Plain, ["Sencha", "Assam", "Oolong"], weeks),
+            ui.filled_line("Sold each month", ui.Measure.Money("€"), shop.months()),
+            ui.columns("Parcels each month", ui.Measure.Plain, [ui.point(p.label, at(p.values, 0) / 9000) for p in shop.months()]),
+            ui.stacked("Orders by country", ui.Measure.Plain, ["Post", "Courier", "Collected"], [
+                ui.points("Italy", [41, 12, 9]),
+                ui.points("Germany", [28, 14, 0]),
+                ui.points("Türkiye", [17, 3, 0]),
+                ui.points("Japan", [6, 9, 0])
+            ]),
+            ui.bars("Tea in stock", ui.Measure.Of("g"), shop.teas()),
+            ui.donut("What people drink", ui.Measure.Of("g"), shop.teas()),
+            ui.heat("When people order", ui.Measure.Plain, hours, busy),
+            ui.lines("Colder or warmer than usual", ui.Measure.Of("°C"), ["Shop"], [ui.point("{d}", d * 7 % 11 - 5) for d in list.range(1, 15)])
+        ])
+    ])
+}
+
+fn at(values: List[Int], i: Int) -> Int { return if i < len(values) { values[i] } else { 0 } }

@@ -58,13 +58,48 @@ pub fn kind(path: &str) -> Option<Kind> {
     by_ending(name.rsplit_once('.')?.1)
 }
 
+/// The name under which a browser stores the file at this path, for a header. Without one it would take the end of
+/// the address, which a visitor writes and which can have the ending of a program. The ending is that of the file.
+pub fn stored_as(path: &str) -> String {
+    /// Characters before the ending.
+    const MOST: usize = 100;
+    let name = path.rsplit(['/', '\\']).next().unwrap_or_default();
+    let (stem, ending) = name.rsplit_once('.').unwrap_or((name, ""));
+    // Browsers read more into quotes, `%` and other scripts than one of them says.
+    let plain = |c: char| if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' };
+    let stem: String = stem.chars().take(MOST).map(plain).collect();
+    let ending: String = ending.chars().map(plain).collect();
+    format!("{stem}.{ending}")
+}
+
+/// The ending under which a file from a visitor is stored at this path, as `upload.kind` names it. `None` if
+/// it is never stored there: nothing that `file` does not send, no `svg`, which can hold a script, and nothing
+/// that is plain text, because the first bytes of a text do not say what it is.
+pub fn keeps(path: &str) -> Option<&'static str> {
+    kind(path)?;
+    found_as(path.rsplit_once('.')?.1)
+}
+
+/// The name that `upload.kind` has for files with this ending.
+pub fn found_as(ending: &str) -> Option<&'static str> {
+    if ending.eq_ignore_ascii_case("jpeg") {
+        return Some("jpg");
+    }
+    let plain = |e: &str| matches!(e, "svg" | "txt" | "csv" | "json");
+    KINDS.iter().map(|(e, _)| *e).find(|e| e.eq_ignore_ascii_case(ending) && !plain(e))
+}
+
+/// Whether Windows could have made this name, such as `LONGNA~1`, for a file that has a longer one.
+pub fn shortened(part: &str) -> bool {
+    part.split('~').skip(1).any(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
 /// Whether a part of a path is one of these names. The answer is the same on every system.
 fn odd(part: &str) -> bool {
-    let short = part.split('~').skip(1).any(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
     part.starts_with('.')
         || part.ends_with(['.', ' '])
         || part.contains(|c: char| c.is_control())
-        || short
+        || shortened(part)
         || device(part)
 }
 
@@ -83,6 +118,20 @@ fn device(part: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_browser_gets_a_name_that_says_one_thing() {
+        for (path, name) in [
+            ("exports/orders 2026.csv", "orders_2026.csv"),
+            ("a/\u{202e}fdp.exe.pdf", "_fdp.exe.pdf"),
+            ("a/x\"; filename=\"run.bat.txt", "x___filename__run.bat.txt"),
+            ("a/b%2ebat.PDF", "b_2ebat.PDF"),
+            ("\u{e9}\r\nSet-Cookie: a.json", "___Set-Cookie__a.json"),
+        ] {
+            assert_eq!(stored_as(path), name);
+        }
+        assert_eq!(stored_as(&format!("{}.zip", "a".repeat(400))).len(), 104);
+    }
 
     #[test]
     fn only_these_files_are_served() {
@@ -133,5 +182,30 @@ mod tests {
             .iter()
             .all(|e| by_ending(e).is_some_and(|k| k.attachment)));
         assert!(endings().contains("jpg, json"));
+        for (path, found) in [
+            ("a.png", Some("png")),
+            ("a/b.JPEG", Some("jpg")),
+            ("a.jpg", Some("jpg")),
+            ("a.svg", None),
+            ("a.txt", None),
+            ("a.csv", None),
+            ("a.json", None),
+            ("a.html", None),
+            ("a.png.html", None),
+            (".a.png", None),
+            ("con.png", None),
+            ("a.", None),
+            ("a", None),
+        ] {
+            assert_eq!(keeps(path), found, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_name_with_a_control_character_is_no_plain_one() {
+        for name in ["a\u{7}b", "a\n", "\u{85}a"] {
+            assert!(odd(name), "{name:?}");
+        }
+        assert!(!odd("a b"));
     }
 }

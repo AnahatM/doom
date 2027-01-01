@@ -1,0 +1,24 @@
+module shop
+needs db, http.serve("8080"), fs.read("invoices/")
+
+login "/login" accounts => frame
+route GET "/orders" login => orders
+route GET "/orders/all" login shared => everything
+route GET "/invoices/{name}" public => invoice
+
+struct Order { id: Id, item: Str }
+
+fn frame(title: Str, form: Html) -> Html { return html("<h1>{title}</h1>{form}") }
+
+fn orders(req: Request, user: Str) -> Json {
+    return json(db.query[Order]("SELECT id, item FROM orders WHERE owner = {user}"))
+}
+
+fn everything(req: Request, user: Str) -> Json { return json(db.query[Order]("SELECT id, item FROM orders")) }
+
+fn invoice(req: Request) -> Answer {
+    let name = req.path["name"] ?? ""
+    return file("invoices/{name}")
+}
+
+fn main() { db.exec("CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, owner TEXT, item TEXT)") }

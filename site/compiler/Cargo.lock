@@ -79,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "doom-check"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "doom-code",
  "doom-syntax",
@@ -87,7 +87,7 @@ dependencies = [
 
 [[package]]
 name = "doom-code"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hmac",
  "regex",
@@ -97,7 +97,7 @@ dependencies = [
 
 [[package]]
 name = "doom-in-the-browser"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "doom-check",
  "doom-code",
@@ -107,7 +107,7 @@ dependencies = [
 
 [[package]]
 name = "doom-syntax"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "hmac"

@@ -23,7 +23,7 @@ class Attacks:
 
     def run(self, *args, **env):
         clean = {k: v for k, v in os.environ.items() if not k.startswith("DOOM_")}
-        done = subprocess.run([self.doom, *args], capture_output=True, cwd=self.work, env={**clean, **env}, timeout=60)
+        done = subprocess.run([self.doom, *args], capture_output=True, cwd=self.work, env={**clean, **env}, timeout=120)
         return done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
 
     def build(self, name, change=lambda source: source):
@@ -59,7 +59,7 @@ class Server:
 
     def ask(self, method, path, form=None, origin="self", body=None, **headers):
         """Status, headers and page. `origin` is the site whose page sends the request."""
-        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
         headers = {k.replace("_", "-"): v for k, v in headers.items()} | {"Host": f"localhost:{self.port}"}
         if form is not None: body, headers["Content-Type"] = urlencode(form), "application/x-www-form-urlencoded"
         if method != "GET" and origin: headers["Origin"] = f"http://localhost:{self.port}" if origin == "self" else origin

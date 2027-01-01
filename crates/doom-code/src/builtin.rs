@@ -1,8 +1,8 @@
 //! Capabilities and built-ins (SPEC.md sections 4 and 8).
 
 use crate::container::{
-    VERSION, VERSION_B, VERSION_CONTRACT, VERSION_FILES, VERSION_ID, VERSION_LIBRARY, VERSION_OUTSIDE,
-    VERSION_SECRET, VERSION_TEXT,
+    VERSION, VERSION_ACCOUNTS, VERSION_B, VERSION_CONNECTED, VERSION_CONTRACT, VERSION_FILES, VERSION_FORMS,
+    VERSION_ID, VERSION_LIBRARY, VERSION_LIBRARY_2, VERSION_OUTSIDE, VERSION_SECRET, VERSION_TEXT,
 };
 
 macro_rules! named_enum {
@@ -32,7 +32,11 @@ named_enum!(
         /// Lets the entry module answer requests on one port.
         HttpServe = "http.serve",
         Log = "log",
+        /// Lets the runtime hand mail to one server. See [`crate::mail::Relay`].
+        Mail = "mail",
         Net = "net",
+        /// Lets the runtime add a header with a fixed value to requests. See [`crate::origin::NetHeader`].
+        NetHeader = "net.header",
         /// Lets the runtime add a key to requests. See [`crate::origin::NetKey`].
         NetKey = "net.key",
         Secrets = "secrets",
@@ -47,6 +51,8 @@ named_enum!(
         Print = "print",
         Respond = "respond",
         Html = "html",
+        /// `html("...")` in which a value can leave out its attribute, or stands in a `<meta>`.
+        HtmlChoice = "html.choice",
         Expect = "expect",
         Hash = "hash",
         Len = "len",
@@ -75,6 +81,10 @@ named_enum!(
         JsonParse = "json.parse",
         /// `json.read[T](s)`: the same for JSON that others write, with `none` for what does not fit.
         JsonRead = "json.read",
+        /// `json.schema[T]()`: the JSON Schema of a type, for a model that shall answer in this form.
+        JsonSchema = "json.schema",
+        /// `json.answer(status, x)`: JSON as the answer of a handler, with a status.
+        JsonAnswer = "json.answer",
         Hmac = "hmac",
         RandomBytes = "random.bytes",
         /// `id.new()`: a new reference to a record, which nobody can guess.
@@ -100,6 +110,8 @@ named_enum!(
         /// [`Builtin::takes_apart`].
         TextSplit = "text.split",
         TextJoin = "text.join",
+        /// `text.url("/orders/{id}")`: a path of this server as a text, with each value as one piece of it.
+        TextUrl = "text.url",
         TextTrim = "text.trim",
         TextLower = "text.lower",
         TextUpper = "text.upper",
@@ -116,6 +128,50 @@ named_enum!(
         ListSort = "list.sort",
         ListContains = "list.contains",
         ListRange = "list.range",
+        /// Later ones of the same kind.
+        TextRepeat = "text.repeat",
+        TextPad = "text.pad",
+        TextPadEnd = "text.pad_end",
+        TextCount = "text.count",
+        TextLines = "text.lines",
+        TextLine = "text.line",
+        ListSum = "list.sum",
+        ListMin = "list.min",
+        ListMax = "list.max",
+        ListUnique = "list.unique",
+        ListJoin = "list.join",
+        ListIndex = "list.index",
+        /// Days and times in UTC. A moment is what `time.now` gives.
+        TimeText = "time.text",
+        TimeDay = "time.day",
+        TimeParse = "time.parse",
+        TimeParts = "time.parts",
+        TimeOf = "time.of",
+        TimeFormat = "time.format",
+        TimeAddMonths = "time.add_months",
+        /// More on files, each with the rules of `fs.read` or `fs.write`.
+        FsExists = "fs.exists",
+        FsList = "fs.list",
+        FsLines = "fs.lines",
+        FsAppend = "fs.append",
+        /// What a visitor sent as a file. The program holds it and never sees its bytes.
+        UploadName = "upload.name",
+        UploadSize = "upload.size",
+        UploadKind = "upload.kind",
+        UploadText = "upload.text",
+        UploadSave = "upload.save",
+        /// An upload that `doom test` makes up.
+        UploadSample = "upload.sample",
+        /// `mail.send(to, subject, body)`: a mail to somebody, and nothing about anybody else in it.
+        MailSend = "mail.send",
+        /// Accounts that the runtime keeps. The program never sees what is stored for one.
+        AccountCreate = "account.create",
+        AccountInvite = "account.invite",
+        AccountRemove = "account.remove",
+        /// The word of the author that a text about somebody who is signed in may go to somebody else or to a
+        /// model, and the question whether a text is free to go there.
+        PersonalShare = "personal.share",
+        PersonalRefuse = "personal.refuse",
         /// The checks of a contract. The compiler writes them, and no source can: `fn` is a keyword.
         Requires = "fn.requires",
         Ensures = "fn.ensures",
@@ -126,7 +182,13 @@ impl Builtin {
     /// The built-in an author means by `name`.
     pub fn from_source(name: &str) -> Option<Self> {
         match Self::from_name(name) {
-            Some(Builtin::DbQueryTyped | Builtin::JsonBuild | Builtin::Requires | Builtin::Ensures) => None,
+            Some(
+                Builtin::DbQueryTyped
+                | Builtin::HtmlChoice
+                | Builtin::JsonBuild
+                | Builtin::Requires
+                | Builtin::Ensures,
+            ) => None,
             None if name == Builtin::JsonBuild.source_name() => Some(Builtin::JsonBuild),
             found => found,
         }
@@ -136,6 +198,7 @@ impl Builtin {
     pub fn source_name(self) -> &'static str {
         match self {
             Builtin::DbQueryTyped => Builtin::DbQuery.name(),
+            Builtin::HtmlChoice => Builtin::Html.name(),
             Builtin::JsonBuild => "json",
             _ => self.name(),
         }
@@ -163,19 +226,69 @@ impl Builtin {
             Builtin::SecretEquals => VERSION_SECRET,
             Builtin::Requires | Builtin::Ensures => VERSION_CONTRACT,
             Builtin::File => VERSION_FILES,
+            Builtin::HtmlChoice
+            | Builtin::TextUrl
+            | Builtin::TextPadEnd
+            | Builtin::ListJoin
+            | Builtin::TextLine => VERSION_FORMS,
             Builtin::HttpTryGet | Builtin::HttpTryPost | Builtin::JsonRead | Builtin::TextDecimal => {
                 VERSION_OUTSIDE
             }
+            Builtin::MailSend | Builtin::AccountCreate | Builtin::AccountInvite | Builtin::AccountRemove => {
+                VERSION_ACCOUNTS
+            }
+            Builtin::JsonSchema | Builtin::JsonAnswer | Builtin::PersonalShare | Builtin::PersonalRefuse => {
+                VERSION_CONNECTED
+            }
+            _ if self.of_library_2() => VERSION_LIBRARY_2,
             _ if self.takes_apart() => VERSION_TEXT,
             _ => VERSION,
         }
     }
 
+    /// Whether it came with dates, uploads and the later functions on files, texts and lists.
+    fn of_library_2(self) -> bool {
+        matches!(
+            self,
+            Builtin::TextRepeat
+                | Builtin::TextPad
+                | Builtin::TextCount
+                | Builtin::TextLines
+                | Builtin::ListSum
+                | Builtin::ListMin
+                | Builtin::ListMax
+                | Builtin::ListUnique
+                | Builtin::ListIndex
+                | Builtin::TimeText
+                | Builtin::TimeDay
+                | Builtin::TimeParse
+                | Builtin::TimeParts
+                | Builtin::TimeOf
+                | Builtin::TimeFormat
+                | Builtin::TimeAddMonths
+                | Builtin::FsExists
+                | Builtin::FsList
+                | Builtin::FsLines
+                | Builtin::FsAppend
+                | Builtin::UploadName
+                | Builtin::UploadSize
+                | Builtin::UploadKind
+                | Builtin::UploadText
+                | Builtin::UploadSave
+                | Builtin::UploadSample
+        )
+    }
+
     /// Number of arguments an author writes.
     pub fn source_arity(self) -> usize {
         match self {
-            Builtin::Map | Builtin::TimeNow | Builtin::TimeMonotonic | Builtin::IdNew => 0,
+            Builtin::Map
+            | Builtin::TimeNow
+            | Builtin::TimeMonotonic
+            | Builtin::IdNew
+            | Builtin::JsonSchema => 0,
             Builtin::Put | Builtin::TextReplace | Builtin::TextSlice | Builtin::ListSlice => 3,
+            Builtin::TimeOf | Builtin::TextPad | Builtin::TextPadEnd | Builtin::MailSend => 3,
             Builtin::Expect
             | Builtin::Push
             | Builtin::FsWrite
@@ -195,6 +308,18 @@ impl Builtin {
             | Builtin::TextDecimal
             | Builtin::ListContains
             | Builtin::ListRange => 2,
+            Builtin::TimeFormat
+            | Builtin::TimeAddMonths
+            | Builtin::TextRepeat
+            | Builtin::TextCount
+            | Builtin::ListIndex
+            | Builtin::ListJoin
+            | Builtin::FsLines
+            | Builtin::FsAppend
+            | Builtin::UploadSave
+            | Builtin::UploadSample
+            | Builtin::AccountCreate
+            | Builtin::JsonAnswer => 2,
             _ => 1,
         }
     }
@@ -203,15 +328,19 @@ impl Builtin {
     pub fn runtime_arity(self) -> usize {
         match self {
             Builtin::Html
+            | Builtin::HtmlChoice
             | Builtin::DbQuery
             | Builtin::DbExec
             | Builtin::HttpGet
             | Builtin::HttpTryGet
-            | Builtin::Redirect => 2,
+            | Builtin::Redirect
+            | Builtin::TextUrl => 2,
             // The third is the list of column types, or the body.
             Builtin::DbQueryTyped | Builtin::HttpPost | Builtin::HttpTryPost => 3,
             // The second is the shape.
             Builtin::JsonBuild | Builtin::JsonParse | Builtin::JsonRead => 2,
+            // The shape, and what the author says about it.
+            Builtin::JsonSchema => 2,
             _ => self.source_arity(),
         }
     }
@@ -238,6 +367,25 @@ impl Builtin {
                 | Builtin::ListSort
                 | Builtin::ListContains
                 | Builtin::ListRange
+                | Builtin::TextRepeat
+                | Builtin::TextPad
+                | Builtin::TextCount
+                | Builtin::TextLines
+                | Builtin::TextLine
+                | Builtin::TextPadEnd
+                | Builtin::ListSum
+                | Builtin::ListMin
+                | Builtin::ListMax
+                | Builtin::ListUnique
+                | Builtin::ListIndex
+                | Builtin::ListJoin
+                | Builtin::TimeText
+                | Builtin::TimeDay
+                | Builtin::TimeParse
+                | Builtin::TimeParts
+                | Builtin::TimeOf
+                | Builtin::TimeFormat
+                | Builtin::TimeAddMonths
         )
     }
 
@@ -248,7 +396,7 @@ impl Builtin {
 
     /// Whether a call makes use of `cap`, which the module may then declare.
     pub fn uses(self, cap: Cap) -> bool {
-        self.cap() == Some(cap) || (cap == Cap::NetKey && self.requests())
+        self.cap() == Some(cap) || (matches!(cap, Cap::NetKey | Cap::NetHeader) && self.requests())
     }
 
     /// Whether it can change something outside the program, which no GET request may do. A record
@@ -262,7 +410,34 @@ impl Builtin {
                 | Builtin::NetSend
                 | Builtin::HttpPost
                 | Builtin::HttpTryPost
+                | Builtin::FsAppend
+                | Builtin::UploadSave
+                | Builtin::MailSend
+                | Builtin::AccountCreate
+                | Builtin::AccountInvite
+                | Builtin::AccountRemove
         )
+    }
+
+    /// Whether somebody outside can see that it was called, or it takes a long time. What the program had changed in
+    /// its database before is kept for good by then.
+    pub fn noticed(self) -> bool {
+        (self.changes() && self != Builtin::DbExec)
+            || self.requests()
+            || matches!(
+                self,
+                Builtin::Print
+                    | Builtin::Respond
+                    | Builtin::Log
+                    | Builtin::PasswordHash
+                    | Builtin::PasswordVerify
+            )
+    }
+
+    /// Whether it can change something of this program, such as its database or its files. What runs aside may
+    /// send a request to another server, and none of these.
+    pub fn changes_here(self) -> bool {
+        self.changes() && !self.requests()
     }
 
     /// The capability a call needs, if it has an effect.
@@ -271,7 +446,8 @@ impl Builtin {
             Builtin::Secret => Some(Cap::Secrets),
             Builtin::DbQuery | Builtin::DbQueryTyped | Builtin::DbExec => Some(Cap::Db),
             Builtin::FsRead | Builtin::File => Some(Cap::FsRead),
-            Builtin::FsWrite => Some(Cap::FsWrite),
+            Builtin::FsExists | Builtin::FsList | Builtin::FsLines => Some(Cap::FsRead),
+            Builtin::FsWrite | Builtin::FsAppend | Builtin::UploadSave => Some(Cap::FsWrite),
             Builtin::Exec => Some(Cap::Exec),
             Builtin::NetSend
             | Builtin::HttpGet
@@ -279,10 +455,14 @@ impl Builtin {
             | Builtin::HttpTryGet
             | Builtin::HttpTryPost => Some(Cap::Net),
             Builtin::Log => Some(Cap::Log),
+            Builtin::MailSend => Some(Cap::Mail),
+            // They are kept in the database of the program.
+            Builtin::AccountCreate | Builtin::AccountInvite | Builtin::AccountRemove => Some(Cap::Db),
             Builtin::Input
             | Builtin::Print
             | Builtin::Respond
             | Builtin::Html
+            | Builtin::HtmlChoice
             | Builtin::Expect
             | Builtin::Hash
             | Builtin::Len
@@ -295,6 +475,10 @@ impl Builtin {
             | Builtin::JsonBuild
             | Builtin::JsonParse
             | Builtin::JsonRead
+            | Builtin::JsonSchema
+            | Builtin::JsonAnswer
+            | Builtin::PersonalShare
+            | Builtin::PersonalRefuse
             | Builtin::Hmac
             | Builtin::RandomBytes
             | Builtin::IdNew
@@ -309,6 +493,7 @@ impl Builtin {
             | Builtin::Page
             | Builtin::TextSplit
             | Builtin::TextJoin
+            | Builtin::TextUrl
             | Builtin::TextTrim
             | Builtin::TextLower
             | Builtin::TextUpper
@@ -324,8 +509,49 @@ impl Builtin {
             | Builtin::ListSort
             | Builtin::ListContains
             | Builtin::ListRange
+            | Builtin::TextRepeat
+            | Builtin::TextPad
+            | Builtin::TextPadEnd
+            | Builtin::ListJoin
+            | Builtin::TextCount
+            | Builtin::TextLines
+            | Builtin::TextLine
+            | Builtin::ListSum
+            | Builtin::ListMin
+            | Builtin::ListMax
+            | Builtin::ListUnique
+            | Builtin::ListIndex
+            | Builtin::TimeText
+            | Builtin::TimeDay
+            | Builtin::TimeParse
+            | Builtin::TimeParts
+            | Builtin::TimeOf
+            | Builtin::TimeFormat
+            | Builtin::TimeAddMonths
+            | Builtin::UploadName
+            | Builtin::UploadSize
+            | Builtin::UploadKind
+            | Builtin::UploadText
+            | Builtin::UploadSample
             | Builtin::Requires
             | Builtin::Ensures => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Builtin;
+
+    /// What the program changed in its database is kept before anybody outside can see something of it.
+    #[test]
+    fn what_others_see_is_known() {
+        for b in [Builtin::FsWrite, Builtin::HttpGet, Builtin::HttpTryGet, Builtin::MailSend, Builtin::Print]
+        {
+            assert!(b.noticed(), "{}", b.name());
+        }
+        for b in [Builtin::DbExec, Builtin::DbQuery, Builtin::TextTrim] {
+            assert!(!b.noticed(), "{}", b.name());
         }
     }
 }

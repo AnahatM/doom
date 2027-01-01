@@ -89,7 +89,7 @@ impl Of {
         asked: Option<&Path>,
     ) -> Result<Option<String>, String> {
         let (file, name) = (self.file(), self.name());
-        let outside = std::env::var_os(APPROVER).filter(|k| !k.is_empty()).map(PathBuf::from);
+        let outside = approver_outside();
         // Neither replaces the other: whoever can choose the options may not be the one who set the variable.
         let approvers = outside.as_deref().into_iter().chain(asked).map(keys::public);
         let approvers = approvers.collect::<Result<Vec<_>, _>>()?;
@@ -119,6 +119,11 @@ impl Of {
 
 /// A public key and its signature.
 type Approval = ([u8; 32], [u8; 64]);
+
+/// The key file that the environment names, if it names one.
+pub(crate) fn approver_outside() -> Option<PathBuf> {
+    std::env::var_os(APPROVER).filter(|k| !k.is_empty()).map(PathBuf::from)
+}
 
 /// Why the rules of the Doomfile here may not be used.
 pub(crate) fn refuses(rules: Option<&doomfile::Doomfile>, asked: Option<&Path>) -> Option<String> {

@@ -1,0 +1,39 @@
+// Asks another server for the weather. The runtime adds the key, and this program never sees it.
+module main
+needs net("https://api.example.com"), net.key("https://api.example.com X-Api-Key: <FORECAST_KEY>")
+
+struct Day { date: Str, high: Str }
+struct Forecast { city: Str, days: List[Day] }
+
+fn main() {
+    let city = input("city")
+    let answer = match http.try_get("https://api.example.com/v1/forecast/{city}") { some(r) => r.body, none => "" }
+    print(summary(answer))
+}
+
+pub fn summary(body: Str) -> Str {
+    let found = json.read[Forecast](body) else { return "no forecast" }
+    let best = none
+    let most = 0
+    for day in found.days {
+        let tenths = text.decimal(day.high, 1) else { continue }
+        if best == none || tenths > most {
+            best = some(day.date)
+            most = tenths
+        }
+    }
+    let date = best else { return "no forecast" }
+    let degrees = shown(most)
+    return "{found.city}: warmest on {date} with {degrees} degrees"
+}
+
+// 35 is "3.5", and -5 is "-0.5".
+fn shown(tenths: Int) -> Str {
+    if tenths < 0 {
+        let positive = shown(0 - tenths)
+        return "-{positive}"
+    }
+    let whole = tenths / 10
+    let rest = tenths % 10
+    return "{whole}.{rest}"
+}

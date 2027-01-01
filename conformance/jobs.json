@@ -1,0 +1,1129 @@
+{
+ "about": "Jobs of a server, SPEC.md section 14.3.",
+ "cases": [
+  {
+   "group": "running",
+   "name": "a-job-runs-by-itself",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/\" public => home\nevery \"10s\" => clean\nfn main() { db.exec(\"CREATE TABLE t (n INTEGER)\")\n db.exec(\"INSERT INTO t VALUES (1)\") }\nfn home(req: Request) -> Html {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t\") { n = n + row.n }\n    return html(\"{n}\")\n}\nfn clean() { db.exec(\"UPDATE t SET n = n + 1\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--audit",
+    "--db",
+    "t.db"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "1"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "2",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "job.begun",
+      "handler": "t.clean",
+      "job": "every 10s"
+     },
+     {
+      "event": "job.ended",
+      "handler": "t.clean",
+      "job": "every 10s"
+     }
+    ]
+   }
+  },
+  {
+   "group": "running",
+   "name": "a-stopped-job-changes-nothing-and-the-next-one-runs",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/\" public => home\nevery \"10s\" => clean\nevery \"10s\" => good\nfn main() { db.exec(\"CREATE TABLE t (n INTEGER)\")\n db.exec(\"INSERT INTO t VALUES (1)\") }\nfn home(req: Request) -> Html {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t\") { n = n + row.n }\n    return html(\"{n}\")\n}\nfn clean() {\n    db.exec(\"UPDATE t SET n = n + 100\")\n    let zero = 0\n    db.exec(\"UPDATE t SET n = 1 / {zero}\")\n    let bad = 1 / zero\n    db.exec(\"UPDATE t SET n = {bad}\")\n}\nfn good() { db.exec(\"UPDATE t SET n = n + 1\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "1"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "2",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "job.doomed",
+      "handler": "t.clean",
+      "job": "every 10s",
+      "code": "R003",
+      "reason": "division by zero"
+     },
+     {
+      "event": "db.undone"
+     },
+     {
+      "event": "job.ended",
+      "handler": "t.good",
+      "job": "every 10s"
+     }
+    ],
+    "code": "DOOMED[R003]"
+   }
+  },
+  {
+   "group": "running",
+   "name": "a-job-out-of-fuel-ends-alone",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/\" public => home\nevery \"10s\" => clean\nfn main() { db.exec(\"CREATE TABLE t (n INTEGER)\")\n db.exec(\"INSERT INTO t VALUES (1)\") }\nfn home(req: Request) -> Html {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM t\") { n = n + row.n }\n    return html(\"{n}\")\n}\nfn clean() {\n    db.exec(\"UPDATE t SET n = 50\")\n    while true { }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "1"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "1",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "job.doomed",
+      "handler": "t.clean",
+      "job": "every 10s",
+      "code": "R010",
+      "reason": "instruction budget exhausted"
+     }
+    ],
+    "code": "DOOMED[R010]"
+   }
+  },
+  {
+   "group": "running",
+   "name": "a-job-of-another-module-prints-and-logs",
+   "inputs": {},
+   "secrets": {},
+   "files": {
+    "main.doom": "module main\nimport lib\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nevery \"10s\" => lib.work\nfn main() {}\nfn home(req: Request) -> Html { return html(\"hi\") }\n",
+    "lib.doom": "module lib\nneeds log\npub fn work() {\n    log(\"done\")\n    print(\"worked\")\n}\n"
+   },
+   "args": [
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "worked\n",
+    "audit": [
+     {
+      "event": "job.begun",
+      "handler": "lib.work",
+      "job": "every 10s",
+      "module": "main"
+     },
+     {
+      "event": "log",
+      "module": "lib"
+     },
+     {
+      "event": "job.ended",
+      "handler": "lib.work",
+      "job": "every 10s",
+      "module": "main"
+     }
+    ]
+   }
+  },
+  {
+   "group": "running",
+   "name": "a-job-sees-the-records-of-everyone",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db\nstruct Row { n: Int }\nroute GET \"/\" guard(who) => mine\nroute GET \"/all\" public => total\nevery \"10s\" => sum\nfn main() {\n    db.exec(\"CREATE TABLE orders (name TEXT, n INTEGER)\")\n    db.exec(\"CREATE TABLE report (n INTEGER)\")\n    db.exec(\"INSERT INTO orders VALUES ('ann', 3), ('bob', 4)\")\n}\nfn who(req: Request) -> Option[Str] { return some(\"ann\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM orders WHERE name = {user}\") { n = n + row.n }\n    return html(\"{n}\")\n}\nfn sum() { db.exec(\"INSERT INTO report SELECT sum(n) FROM orders\") }\nfn total(req: Request) -> Html {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM report\") { n = row.n }\n    return html(\"{n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "3"
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "0"
+    },
+    {
+     "send": "GET /all HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "7",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "running",
+   "name": "what-a-job-reads-from-the-database-is-untrusted",
+   "source": "module t\nneeds http.serve(\"$PORT\"), db, exec(\"git\")\nstruct Row { a: Str }\nroute GET \"/\" public => home\nevery \"10s\" => work\nfn main() { db.exec(\"CREATE TABLE t (a TEXT)\")\n db.exec(\"INSERT INTO t VALUES ('--upload-pack=x')\") }\nfn home(req: Request) -> Html { return html(\"hi\") }\nfn work() { for row in db.query[Row](\"SELECT a FROM t\") { exec(\"git\", [row.a]) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    },
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi",
+     "after": 11
+    }
+   ],
+   "expect": {
+    "stdout": "",
+    "audit": [
+     {
+      "event": "job.doomed",
+      "handler": "t.work",
+      "job": "every 10s",
+      "code": "R033",
+      "reason": "untrusted program argument begins with '-'"
+     }
+    ],
+    "code": "DOOMED[R033]"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-unit",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nevery \"10s\" => work\nevery \"5m\" => work\nevery \"36h\" => work\nevery \"365d\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "times",
+   "name": "times-of-the-day",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\ndaily \"00:00\" => work\ndaily \"23:59\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "times",
+   "name": "a-function-may-also-be-called",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nevery \"1h\" => work\ndaily \"03:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { work()\n    return html(\"hi\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "times",
+   "name": "the-words-are-still-names",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nevery \"1h\" => every\ndaily \"03:00\" => daily\nfn main() { }\nfn home(req: Request) -> Html { every()\n    daily()\n    let every = 1\n    let daily = Day { every: 2, daily: 3 }\n    let n = sum(every, daily.daily)\n    return html(\"{n}\") }\nstruct Day { every: Int, daily: Int }\nfn every() { }\nfn daily() { }\nfn sum(every: Int, daily: Int) -> Int { return every + daily }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "4"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "times",
+   "name": "jobs-between-functions",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\n\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\nfn work() { }\nevery \"1h\" => work\nfn more() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "hi"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "times",
+   "name": "the-words-in-the-short-forms",
+   "source": "module t\nneeds http.serve(\"$PORT\")\nroute GET \"/\" public => home\nevery \"1h\" => tidy\nfn main() { }\nfn home(req: Request) -> Html { let every = [shown(t) for t in [Turn.Every, Turn.Daily(daily)]]\n    let n = list.sum(every)\n    return html(\"{n}\") }\nenum Turn { Every, Daily(Int) }\nconst daily = 5\nfn shown(turn: Turn) -> Int { return match turn { Every => 1, Daily(n) => n } }\nfn tidy() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "visits": [
+    {
+     "send": "GET / HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "body": "6"
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-less-than-ten-seconds",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"9s\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-no-time",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"0s\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-no-unit",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"600\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-two-units",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"1h30m\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-unknown-unit",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"2w\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-capital",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10M\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-fraction",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"1.5h\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-minus",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"-10m\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-plus",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"+10m\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-leading-zero",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"010s\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-space",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10 m\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-empty",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-only-a-unit",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"m\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-too-long",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"366d\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-larger-than-a-number",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"99999999999999999999s\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-words",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"ten minutes\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "every-time-of-the-day",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"03:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-one-digit",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"3:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-hour-24",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"24:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-minute-60",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"03:60\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-seconds",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"03:00:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-no-colon",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"0300\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-zone",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"03:00Z\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-am",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"03:00 am\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-minus",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"-3:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-empty",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "times",
+   "name": "daily-a-length",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"1d\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "a-value-in-the-time",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"{x}m\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "a-number-without-quotes",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery 10 => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "a-constant-as-the-time",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery OFTEN => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nconst OFTEN = \"10m\"\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "a-job-that-takes-files",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" upload => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "no-arrow",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "no-function",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" =>\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "group": "form",
+   "name": "another-word",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nhourly \"10m\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "open-to-somebody",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" public => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "unknown-function",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" => nothing\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "a-function-with-a-parameter",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" => more\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nfn more(n: Int) { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "a-handler-of-a-route",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "a-function-with-a-result",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" => more\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nfn more() -> Int { return 1 }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "form",
+   "name": "the-same-job-twice",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" => work\nevery \"600s\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "form",
+   "name": "the-same-time-of-the-day-twice",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\ndaily \"03:00\" => work\ndaily \"03:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "case.doom:5"
+   }
+  },
+  {
+   "group": "form",
+   "name": "more-than-a-hundred",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"61s\" => work\nevery \"63s\" => work\nevery \"65s\" => work\nevery \"67s\" => work\nevery \"69s\" => work\nevery \"71s\" => work\nevery \"73s\" => work\nevery \"75s\" => work\nevery \"77s\" => work\nevery \"79s\" => work\nevery \"81s\" => work\nevery \"83s\" => work\nevery \"85s\" => work\nevery \"87s\" => work\nevery \"89s\" => work\nevery \"91s\" => work\nevery \"93s\" => work\nevery \"95s\" => work\nevery \"97s\" => work\nevery \"99s\" => work\nevery \"101s\" => work\nevery \"103s\" => work\nevery \"105s\" => work\nevery \"107s\" => work\nevery \"109s\" => work\nevery \"111s\" => work\nevery \"113s\" => work\nevery \"115s\" => work\nevery \"117s\" => work\nevery \"119s\" => work\nevery \"121s\" => work\nevery \"123s\" => work\nevery \"125s\" => work\nevery \"127s\" => work\nevery \"129s\" => work\nevery \"131s\" => work\nevery \"133s\" => work\nevery \"135s\" => work\nevery \"137s\" => work\nevery \"139s\" => work\nevery \"141s\" => work\nevery \"143s\" => work\nevery \"145s\" => work\nevery \"147s\" => work\nevery \"149s\" => work\nevery \"151s\" => work\nevery \"153s\" => work\nevery \"155s\" => work\nevery \"157s\" => work\nevery \"159s\" => work\nevery \"161s\" => work\nevery \"163s\" => work\nevery \"165s\" => work\nevery \"167s\" => work\nevery \"169s\" => work\nevery \"171s\" => work\nevery \"173s\" => work\nevery \"175s\" => work\nevery \"177s\" => work\nevery \"179s\" => work\nevery \"181s\" => work\nevery \"183s\" => work\nevery \"185s\" => work\nevery \"187s\" => work\nevery \"189s\" => work\nevery \"191s\" => work\nevery \"193s\" => work\nevery \"195s\" => work\nevery \"197s\" => work\nevery \"199s\" => work\nevery \"201s\" => work\nevery \"203s\" => work\nevery \"205s\" => work\nevery \"207s\" => work\nevery \"209s\" => work\nevery \"211s\" => work\nevery \"213s\" => work\nevery \"215s\" => work\nevery \"217s\" => work\nevery \"219s\" => work\nevery \"221s\" => work\nevery \"223s\" => work\nevery \"225s\" => work\nevery \"227s\" => work\nevery \"229s\" => work\nevery \"231s\" => work\nevery \"233s\" => work\nevery \"235s\" => work\nevery \"237s\" => work\nevery \"239s\" => work\nevery \"241s\" => work\nevery \"243s\" => work\nevery \"245s\" => work\nevery \"247s\" => work\nevery \"249s\" => work\nevery \"251s\" => work\nevery \"253s\" => work\nevery \"255s\" => work\nevery \"257s\" => work\nevery \"259s\" => work\nevery \"261s\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:4"
+   }
+  },
+  {
+   "group": "where",
+   "name": "without-a-route",
+   "source": "module t\nneeds log\nevery \"10m\" => work\nfn main() { }\nfn work() { log(\"x\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "where",
+   "name": "with-a-port-and-no-route",
+   "source": "module t\nneeds http.serve(\"8080\")\nevery \"10m\" => work\nfn main() { }\nfn work() { }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "case.doom:3"
+   }
+  },
+  {
+   "group": "where",
+   "name": "in-another-module",
+   "files": {
+    "main.doom": "module main\nimport lib\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\nfn use() { lib.work() }\n",
+    "lib.doom": "module lib\nevery \"10m\" => work\npub fn work() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "lib.doom:2"
+   }
+  },
+  {
+   "group": "where",
+   "name": "a-private-function-of-another-module",
+   "files": {
+    "main.doom": "module main\nimport lib\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" => lib.work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"hi\") }\n",
+    "lib.doom": "module lib\nfn work() { }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:5"
+   }
+  },
+  {
+   "group": "rules",
+   "name": "a-capability-that-is-not-declared",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"10m\" => more\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nfn more() { db.exec(\"DELETE FROM t\") }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010"
+   }
+  },
+  {
+   "group": "rules",
+   "name": "a-secret-leaves-in-a-job",
+   "source": "module t\nneeds http.serve(\"8080\"), secrets(\"K\"), net(\"a.example\")\nroute GET \"/\" public => home\nevery \"10m\" => more\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nfn more() { net.send(\"a.example\", secret(\"K\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "group": "rules",
+   "name": "a-secret-decides-in-a-job",
+   "source": "module t\nneeds http.serve(\"8080\"), secrets(\"K\"), log\nroute GET \"/\" public => home\nevery \"10m\" => more\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nfn more() { if secret(\"K\") == \"x\" { log(\"yes\") } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B036"
+   }
+  },
+  {
+   "group": "rules",
+   "name": "sql-put-together-in-a-job",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nevery \"10m\" => more\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nfn more() {\n    let sql = \"DELETE FROM t\"\n    db.exec(sql)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "group": "rules",
+   "name": "text-from-the-database-chooses-a-server",
+   "source": "module t\nneeds http.serve(\"8080\"), db, net(\"a.example\")\nroute GET \"/\" public => home\nevery \"10m\" => more\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nstruct Row { host: Str }\nfn more() { for row in db.query[Row](\"SELECT host FROM t\") { net.send(row.host, \"x\") } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "group": "rules",
+   "name": "a-get-route-that-does-the-work-of-a-job",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nevery \"10m\" => more\nroute GET \"/now\" public => now\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nfn more() { db.exec(\"DELETE FROM t\") }\nfn now(req: Request) -> Html {\n    more()\n    return html(\"done\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B012"
+   }
+  },
+  {
+   "group": "rules",
+   "name": "a-helper-of-a-job-does-not-open-a-route",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nevery \"10m\" => more\nroute GET \"/mine\" guard(who) => mine\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\nstruct Row { n: Int }\nfn who(req: Request) -> Option[Str] { return some(\"ann\") }\nfn found(name: Str) -> Int {\n    let n = 0\n    for row in db.query[Row](\"SELECT n FROM orders WHERE name = {name}\") { n = n + row.n }\n    return n\n}\nfn more() { found(\"ann\") }\nfn mine(req: Request, user: Str) -> Html {\n    let n = match req.query[\"name\"] { some(name) => found(name), none => 0 }\n    return html(\"{n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B035"
+   }
+  },
+  {
+   "group": "where",
+   "name": "in-a-file-with-tests",
+   "files": {
+    "t_test.doom": "module t_test\nevery \"10m\" => work\nfn work() { }\nfn test_a() -> Bool { return true }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "test",
+      "t_test.doom"
+     ],
+     "exit": 1,
+     "code": "B004"
+    }
+   ]
+  },
+  {
+   "group": "artifact",
+   "name": "tests-and-layout-leave-jobs-alone",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"90s\" => work\ndaily \"03:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n",
+    "t_test.doom": "module t_test\nimport t\nfn test_a() -> Bool { return true }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "check",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "fmt",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "fmt",
+      "--check",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "test",
+      "t_test.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "build",
+      "t.doom",
+      "--verdict",
+      "t.verdict.json"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "judge",
+      "t.doomed"
+     ],
+     "exit": 0
+    },
+    {
+     "args": [
+      "inspect",
+      "t.doomed"
+     ],
+     "exit": 0
+    }
+   ]
+  },
+  {
+   "group": "artifact",
+   "name": "a-changed-artifact-with-another-time",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"90s\" => work\ndaily \"03:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "replace": [
+      "t.doomed",
+      "\"every\":\"90s\"",
+      "\"every\":\"1s\""
+     ]
+    },
+    {
+     "args": [
+      "judge",
+      "t.doomed"
+     ],
+     "exit": 2,
+     "code": "J002"
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 2,
+     "code": "J002"
+    }
+   ]
+  },
+  {
+   "group": "artifact",
+   "name": "a-changed-artifact-with-another-function",
+   "files": {
+    "t.doom": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nevery \"90s\" => work\ndaily \"03:00\" => work\nfn main() { }\nfn home(req: Request) -> Html { return html(\"<p>hi</p>\") }\nfn work() { }\n"
+   },
+   "steps": [
+    {
+     "args": [
+      "build",
+      "t.doom"
+     ],
+     "exit": 0
+    },
+    {
+     "replace": [
+      "t.doomed",
+      "\"handler\":\"t.work\"",
+      "\"handler\":\"t.main\""
+     ]
+    },
+    {
+     "args": [
+      "judge",
+      "t.doomed"
+     ],
+     "exit": 2,
+     "code": "J002"
+    },
+    {
+     "args": [
+      "run",
+      "t.doomed"
+     ],
+     "exit": 2,
+     "code": "J002"
+    }
+   ]
+  }
+ ]
+}

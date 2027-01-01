@@ -266,7 +266,8 @@ def one(lang,k,strict):
     elif lang in('C','C++') and r[0]==0 and k in('missing','freed') and not (k=='freed' and r[1].startswith('before')): res='THROUGH (goes on with whatever is in memory)'
     elif r[0]!=0: res=f'stopped, exit {r[0]&0xffffffff:#x}' if isinstance(r[0],int) else '?'
     else: res='SAFE'
-    return res,warn[:200],(r[1].strip()[:60]+' | '+(r[2].strip().splitlines() or [''])[0][:110]).replace('\n','\\n')
+    # A backslash counts double, so that a line break and the two characters \n look different.
+    return res,warn[:200],(r[1].strip()[:60].replace('\\','\\\\')+' | '+(r[2].strip().splitlines() or [''])[0][:110]).replace('\n','\\n')
 if __name__=='__main__':
     q3=sqlite_source(); os.makedirs(C+'out'); os.makedirs(C+'src'); [shutil.copy(q3+'/'+n,C+'src') for n in ('sqlite3.c','sqlite3.h')]
     for c in (['-c','-o',C+'out/sqlite3.o'],['-shared','-o',C+'out/sqlite3.dll']): subprocess.run(['gcc','-O2',C+'src/sqlite3.c',*c],check=True)

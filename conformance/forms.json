@@ -1,0 +1,1864 @@
+{
+ "about": "Attributes that a value leaves out, values in <meta>, all variants of an enum, addresses as text, and names that a module passes on (SPEC.md sections 6.4, 11.6, 11.8, 12.1 and 14.8).",
+ "cases": [
+  {
+   "name": "true-writes-the-name",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(need: Bool) -> Html {\n    return html(\"<input name=\\\"a\\\" required=\\\"{need}\\\">\")\n}\nfn main() {\n    print(show(true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<input name=\"a\" required>\n"
+   }
+  },
+  {
+   "name": "false-leaves-it-out",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(need: Bool) -> Html {\n    return html(\"<input name=\\\"a\\\" required=\\\"{need}\\\">\")\n}\nfn main() {\n    print(show(false))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<input name=\"a\">\n"
+   }
+  },
+  {
+   "name": "fields-in-any-spelling",
+   "group": "attributes that are left out",
+   "source": "module t\nstruct O { value: Str, on: Bool }\nfn main() {\n    let options = [O { value: \"a\", on: true }, O { value: \"b\", on: false }]\n    let all = [html(\"<option value='{o.value}' SELECTED = '{o.on}'>\") for o in options]\n    print(html(\"{all}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<option value='a' SELECTED><option value='b'>\n"
+   }
+  },
+  {
+   "name": "every-attribute-of-this-kind",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(on: Bool) -> Html {\n    return html(\"<p autofocus=\\\"{on}\\\" autoplay=\\\"{on}\\\" checked=\\\"{on}\\\" controls=\\\"{on}\\\" default=\\\"{on}\\\" disabled=\\\"{on}\\\" formnovalidate=\\\"{on}\\\" hidden=\\\"{on}\\\" inert=\\\"{on}\\\" ismap=\\\"{on}\\\" itemscope=\\\"{on}\\\" loop=\\\"{on}\\\" multiple=\\\"{on}\\\" muted=\\\"{on}\\\" novalidate=\\\"{on}\\\" open=\\\"{on}\\\" playsinline=\\\"{on}\\\" readonly=\\\"{on}\\\" required=\\\"{on}\\\" reversed=\\\"{on}\\\" selected=\\\"{on}\\\">\")\n}\nfn main() {\n    print(show(false))\n    print(show(true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>\n<p autofocus autoplay checked controls default disabled formnovalidate hidden inert ismap itemscope loop multiple muted novalidate open playsinline readonly required reversed selected>\n"
+   }
+  },
+  {
+   "name": "other-attributes-still-say-false",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Bool, b: Bool) -> Html {\n    return html(\"<p aria-hidden=\\\"{a}\\\" data-open=\\\"{b}\\\" draggable=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(false, true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p aria-hidden=\"false\" data-open=\"true\" draggable=\"false\">\n"
+   }
+  },
+  {
+   "name": "some-writes-the-value",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(t: Option[Str], n: Option[Int]) -> Html {\n    return html(\"<p title=\\\"{t}\\\" id=\\\"{n}\\\">\")\n}\nfn main() {\n    print(show(some(input(\"x\")), some(7)))\n}\n",
+   "inputs": {
+    "x": "a \" onclick=\"b<"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p title=\"a &quot; onclick=&quot;b&lt;\" id=\"7\">\n"
+   }
+  },
+  {
+   "name": "none-leaves-it-out",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(t: Option[Str], n: Option[Int]) -> Html {\n    return html(\"<p title=\\\"{t}\\\" id=\\\"{n}\\\">x</p>\")\n}\nfn main() {\n    print(show(none, none))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>x</p>\n"
+   }
+  },
+  {
+   "name": "an-optional-link-is-checked",
+   "group": "attributes that are left out",
+   "source": "module t\nfn link(url: Option[Str]) -> Html { return html(\"<a href=\\\"{url}\\\">x</a>\") }\nfn main() {\n    print(link(some(\"/a?b=c&d\")))\n    print(link(some(input(\"x\"))))\n    print(link(none))\n}\n",
+   "inputs": {
+    "x": "java\tscript:alert(1)"
+   },
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "<a href=\"/a?b=c&amp;d\">x</a>\n<a href=\"about:invalid\">x</a>\n<a>x</a>\n",
+    "audit": [
+     {
+      "event": "link.replaced",
+      "links": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "nothing-around-it-moves",
+   "group": "attributes that are left out",
+   "source": "module t\nfn main() {\n    let no = false\n    let gone = input(\"a\") == \"b\"\n    print(html(\"<input type=text required=\\\"{no}\\\"/>\"))\n    print(html(\"<a href=/x hidden='{gone}' class=b>y</a>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<input type=text />\n<a href=/x class=b>y</a>\n"
+   }
+  },
+  {
+   "name": "in-a-list-of-pieces",
+   "group": "attributes that are left out",
+   "source": "module t\nstruct I { text: Str, tip: Option[Str], away: Bool }\nfn main() {\n    let items = [I { text: \"a\", tip: some(\"a\"), away: false }, I { text: \"b\", tip: none, away: true }]\n    let rows = [html(\"<li title=\\\"{i.tip}\\\" hidden=\\\"{i.away}\\\">{i.text}</li>\") for i in items]\n    print(html(\"<ul>{rows}</ul>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<ul><li title=\"a\">a</li><li hidden>b</li></ul>\n"
+   }
+  },
+  {
+   "name": "an-id-that-may-be-missing",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(i: Option[Id]) -> Html {\n    return html(\"<p id=\\\"{i}\\\">\")\n}\nfn main() {\n    print(show(id.parse(input(\"i\"))))\n}\n",
+   "inputs": {
+    "i": "7"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>\n"
+   }
+  },
+  {
+   "name": "a-text-in-required",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(need: Str) -> Html {\n    return html(\"<input required=\\\"{need}\\\">\")\n}\nfn main() {\n    print(show(\"false\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "a-number-in-checked",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(n: Int) -> Html {\n    return html(\"<input checked=\\\"{n}\\\">\")\n}\nfn main() {\n    print(show(0))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-option-in-disabled",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(n: Option[Bool]) -> Html {\n    return html(\"<input disabled=\\\"{n}\\\">\")\n}\nfn main() {\n    print(show(none))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "markup-in-hidden",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(n: Html) -> Html {\n    return html(\"<p hidden=\\\"{n}\\\">\")\n}\nfn main() {\n    print(show(html(\"\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "two-values-in-required",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Bool, b: Bool) -> Html {\n    return html(\"<input required=\\\"{a}{b}\\\">\")\n}\nfn main() {\n    print(show(true, false))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "a-word-beside-the-value",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Bool) -> Html {\n    return html(\"<input required=\\\"not {a}\\\">\")\n}\nfn main() {\n    print(show(true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "a-flag-without-quotes",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Bool) -> Html {\n    return html(\"<input required={a}>\")\n}\nfn main() {\n    print(show(true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "a-value-as-an-attribute",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Str]) -> Html {\n    return html(\"<input {a}>\")\n}\nfn main() {\n    print(show(some(\"required\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "an-option-between-tags",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Str]) -> Html {\n    return html(\"<p>{a}</p>\")\n}\nfn main() {\n    print(show(some(\"x\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-option-beside-text",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Str]) -> Html {\n    return html(\"<p title=\\\"a {a}\\\">\")\n}\nfn main() {\n    print(show(some(\"x\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-option-of-markup",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Html]) -> Html {\n    return html(\"<p title=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(some(html(\"<b>\"))))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-option-of-a-list",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[List[Str]]) -> Html {\n    return html(\"<p title=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(some([\"x\"])))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "a-list-beside-an-attribute-that-is-there",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(l: List[Str], on: Bool) -> Html {\n    return html(\"<option value=\\\"{l}\\\" selected=\\\"{on}\\\">\")\n}\nfn main() {\n    print(show([\"a\"], true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "a-list-beside-an-option",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(l: List[Int], t: Option[Str]) -> Html {\n    return html(\"<p title=\\\"{t}\\\" id=\\\"{l}\\\">\")\n}\nfn main() {\n    print(show([1, 2], none))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "a-list-as-an-attribute",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(l: List[Str]) -> Html {\n    return html(\"<p class=\\\"{l}\\\">\")\n}\nfn main() {\n    print(show([\"a\", \"b\"]))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-empty-list-as-a-link",
+   "group": "attributes that are left out",
+   "source": "module t\nfn main() {\n    let l = [[]]\n    print(html(\"<a href=\\\"{l}\\\">x</a>\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "a-list-that-was-joined",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(l: List[Str], on: Bool) -> Html {\n    let all = text.join(l, \" \")\n    return html(\"<option class=\\\"{all}\\\" selected=\\\"{on}\\\">\")\n}\nfn main() {\n    print(show([\"a\", \"b\"], true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<option class=\"a b\" selected>\n"
+   }
+  },
+  {
+   "name": "a-value-of-no-known-type-beside-one-that-is-there",
+   "group": "attributes that are left out",
+   "source": "module t\nfn main() {\n    let all = [[1], \"a\"]\n    let v = all[0]\n    let on = true\n    print(html(\"<option value=\\\"{v}\\\" selected=\\\"{on}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "a-value-of-no-known-type-before-an-option",
+   "group": "attributes that are left out",
+   "source": "module t\nfn main() {\n    let all = [[1], \"a\"]\n    let v = all[0]\n    let on = true\n    let t = some(\"x\")\n    print(html(\"<p id=\\\"{v}\\\" title=\\\"{t}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-option-of-no-known-type",
+   "group": "attributes that are left out",
+   "source": "module t\nfn main() {\n    let all = [[1], \"a\"]\n    let v = some(all[0])\n    print(html(\"<p id=\\\"{v}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "a-value-of-no-known-type-alone",
+   "group": "attributes that are left out",
+   "source": "module t\nfn main() {\n    let all = [[1], \"a\"]\n    let v = all[0]\n    let on = true\n    print(html(\"<option value=\\\"{v}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<option value=\"[1]\">\n"
+   }
+  },
+  {
+   "name": "the-text-of-a-value-of-no-known-type",
+   "group": "attributes that are left out",
+   "source": "module t\nfn main() {\n    let all = [[1], \"a\"]\n    let v = all[0]\n    let on = true\n    let s = str(v)\n    print(html(\"<option value=\\\"{s}\\\" selected=\\\"{on}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<option value=\"[1]\" selected>\n"
+   }
+  },
+  {
+   "name": "an-option-of-an-option",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Option[Str]]) -> Html {\n    return html(\"<p title=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(some(some(\"x\"))))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-option-of-a-struct",
+   "group": "attributes that are left out",
+   "source": "module t\nstruct P { x: Int }\nfn show(a: Option[P]) -> Html {\n    return html(\"<p title=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(none))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "an-optional-onclick",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Str]) -> Html {\n    return html(\"<p onclick=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(some(\"x\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "an-optional-style",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Str]) -> Html {\n    return html(\"<p style=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(none))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "an-optional-srcdoc",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Option[Str]) -> Html {\n    return html(\"<iframe srcdoc=\\\"{a}\\\"></iframe>\")\n}\nfn main() {\n    print(show(none))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "async-on-a-script",
+   "group": "attributes that are left out",
+   "source": "module t\nfn show(a: Bool) -> Html {\n    return html(\"<script src=\\\"/a.js\\\" async=\\\"{a}\\\"></script>\")\n}\nfn main() {\n    print(show(true))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "an-optional-secret",
+   "group": "attributes that are left out",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = some(secret(\"K\"))\n    print(html(\"<p title=\\\"{k}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "whether-a-secret-is-long",
+   "group": "attributes that are left out",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let long = len(secret(\"K\")) > 20\n    print(html(\"<p hidden=\\\"{long}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "an-optional-number-of-a-record",
+   "group": "attributes that are left out",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nstruct O { ref_id: Option[Int], item: Str }\nfn main() { db.exec(\"CREATE TABLE o (nr INT, item TEXT)\") }\nfn home(req: Request) -> Html {\n    let rows = [html(\"<a href=\\\"{o.ref_id}\\\">{o.item}</a>\") for o in db.query[O](\"SELECT nr AS ref_id, item FROM o\")]\n    return html(\"{rows}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "name": "the-same-in-a-form",
+   "group": "attributes that are left out",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nstruct O { ref_id: Option[Int], item: Str }\nfn main() { db.exec(\"CREATE TABLE o (nr INT, item TEXT)\") }\nfn home(req: Request) -> Html {\n    let rows = [html(\"<input value=\\\"{o.ref_id}\\\">\") for o in db.query[O](\"SELECT nr AS ref_id, item FROM o\")]\n    return html(\"{rows}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042"
+   }
+  },
+  {
+   "name": "a-description",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<meta name=\"description\" content=\"Ann &lt;b&gt; &quot;x&quot;\">\n"
+   }
+  },
+  {
+   "name": "the-name-comes-later",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<META content='About {who}' NAME=Author>\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<META content='About Ann &lt;b&gt; &quot;x&quot;' NAME=Author>\n"
+   }
+  },
+  {
+   "name": "titles-for-links",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta property=\\\"og:title\\\" content=\\\"{who} | Shop\\\"/><meta property=\\\"og:description\\\" content=\\\"{who}\\\"/>\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Tea"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<meta property=\"og:title\" content=\"Tea | Shop\"/><meta property=\"og:description\" content=\"Tea\"/>\n"
+   }
+  },
+  {
+   "name": "a-picture-for-links",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta property=\\\"og:image\\\" content=\\\"https://shop.example/p/{who}.png\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "a/../b"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<meta property=\"og:image\" content=\"https://shop.example/p/a%2F..%2Fb.png\">\n"
+   }
+  },
+  {
+   "name": "a-picture-that-is-no-address",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta property=\\\"og:image\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "javascript:alert(1)"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<meta property=\"og:image\" content=\"about:invalid\">\n"
+   }
+  },
+  {
+   "name": "a-text-that-looks-like-refresh",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "0;url=https://evil.example"
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<meta name=\"description\" content=\"0;url=https://evil.example\">\n"
+   }
+  },
+  {
+   "name": "meta-refresh",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta http-equiv=\\\"refresh\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-refresh-with-an-address",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta http-equiv=\\\"refresh\\\" content=\\\"0;url={who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-refresh-beside-a-name",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" http-equiv=\\\"refresh\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-refresh-after-the-value",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" content=\\\"{who}\\\" HTTP-EQUIV=refresh>\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-policy",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta http-equiv=\\\"Content-Security-Policy\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-value-that-is-the-name",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"{who}\\\" content=\\\"x\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-value-in-both",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"{who}\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-value-that-is-the-kind",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta http-equiv=\\\"{who}\\\" content=\\\"x\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-referrer",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"referrer\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-viewport",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"viewport\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-robots",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"robots\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-two-names",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" name=\\\"referrer\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-name-and-a-property",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta property=\\\"og:title\\\" name=\\\"referrer\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-two-contents",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" content=\\\"x\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-two-values",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" content=\\\"{who}\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-no-name",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-an-empty-name",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-name-in-disguise",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"descr&#105;ption\\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-name-with-a-space",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description \\\" content=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-charset",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta charset=\\\"{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-without-quotes",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta name=\\\"description\\\" content={who}>\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-in-an-svg",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<svg><meta name=\\\"description\\\" content=\\\"{who}\\\"></svg>\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-the-host-of-a-picture",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta property=\\\"og:image\\\" content=\\\"https://{who}/a.png\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-a-script-as-a-picture",
+   "group": "meta",
+   "source": "module t\nfn show(who: Str) -> Html {\n    return html(\"<meta property=\\\"og:image\\\" content=\\\"javascript:{who}\\\">\")\n}\nfn main() {\n    print(show(input(\"who\")))\n}\n",
+   "inputs": {
+    "who": "Ann <b> \"x\""
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B021"
+   }
+  },
+  {
+   "name": "meta-markup",
+   "group": "meta",
+   "source": "module t\nfn show(a: Html) -> Html {\n    return html(\"<meta name=\\\"description\\\" content=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(html(\"\")))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "meta-an-option",
+   "group": "meta",
+   "source": "module t\nfn show(a: Option[Str]) -> Html {\n    return html(\"<meta name=\\\"description\\\" content=\\\"{a}\\\">\")\n}\nfn main() {\n    print(show(none))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "meta-a-secret",
+   "group": "meta",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(html(\"<meta name=\\\"description\\\" content=\\\"{k}\\\">\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "all-in-their-order",
+   "group": "all variants",
+   "source": "module t\nenum Mood { Happy, Tired, Cross }\nfn main() { for m in Mood.all() { print(Mood.name(m)) } }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "Happy\nTired\nCross\n"
+   }
+  },
+  {
+   "name": "a-choice-from-all",
+   "group": "all variants",
+   "source": "module t\nenum Mood { Happy, Tired, Cross }\nfn option(m: Mood, now: Mood) -> Html {\n    let name = Mood.name(m)\n    let on = m == now\n    return html(\"<option value=\\\"{name}\\\" selected=\\\"{on}\\\">{name}</option>\")\n}\nfn main() {\n    let options = [option(m, Mood.Tired) for m in Mood.all()]\n    print(html(\"{options}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<option value=\"Happy\">Happy</option><option value=\"Tired\" selected>Tired</option><option value=\"Cross\">Cross</option>\n"
+   }
+  },
+  {
+   "name": "all-is-a-list",
+   "group": "all variants",
+   "source": "module t\nenum Mood { Happy, Tired, Cross }\nfn moods() -> List[Mood] { return Mood.all() }\nfn main() {\n    let count = len(moods())\n    let same = moods() == [Mood.Happy, Mood.Tired, Mood.Cross] && Mood.all()[2] == Mood.Cross\n    print(\"{count} {same}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "3 true\n"
+   }
+  },
+  {
+   "name": "all-of-another-module",
+   "group": "all variants",
+   "files": {
+    "main.doom": "module main\nimport k\nfn main() { for x in k.Kind.all() { print(k.Kind.name(x)) } }\n",
+    "k.doom": "module k\npub enum Kind { A, B }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "A\nB\n"
+   }
+  },
+  {
+   "name": "all-with-values",
+   "group": "all variants",
+   "source": "module t\nenum S { Open, Paid(Int) }\nfn main() { print(len(S.all())) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "case.doom:3:"
+   }
+  },
+  {
+   "name": "all-with-an-argument",
+   "group": "all variants",
+   "source": "module t\nenum Mood { Happy, Tired, Cross }\nfn main() { print(len(Mood.all(1))) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "name": "all-without-brackets",
+   "group": "all variants",
+   "source": "module t\nenum Mood { Happy, Tired, Cross }\nfn main() { print(len(Mood.all)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "all-of-a-struct",
+   "group": "all variants",
+   "source": "module t\nstruct S { a: Int }\nfn main() { print(len(S.all())) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "name": "all-of-a-private-enum",
+   "group": "all variants",
+   "files": {
+    "main.doom": "module main\nimport k\nfn main() { print(len(k.Kind.all())) }\n",
+    "k.doom": "module k\nenum Kind { A, B }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "all-in-a-variable-of-this-name",
+   "group": "all variants",
+   "source": "module t\nenum Mood { Happy, Tired, Cross }\nfn main() {\n    let Mood = 1\n    print(len(Mood.all()))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "too-many-lists-of-all",
+   "group": "all variants",
+   "source": "module t\nenum E { V0, V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V30, V31, V32, V33, V34, V35, V36, V37, V38, V39, V40, V41, V42, V43, V44, V45, V46, V47, V48, V49, V50, V51, V52, V53, V54, V55, V56, V57, V58, V59, V60, V61, V62, V63, V64, V65, V66, V67, V68, V69, V70, V71, V72, V73, V74, V75, V76, V77, V78, V79, V80, V81, V82, V83, V84, V85, V86, V87, V88, V89, V90, V91, V92, V93, V94, V95, V96, V97, V98, V99, V100, V101, V102, V103, V104, V105, V106, V107, V108, V109, V110, V111, V112, V113, V114, V115, V116, V117, V118, V119, V120, V121, V122, V123, V124, V125, V126, V127, V128, V129, V130, V131, V132, V133, V134, V135, V136, V137, V138, V139, V140, V141, V142, V143, V144, V145, V146, V147, V148, V149, V150, V151, V152, V153, V154, V155, V156, V157, V158, V159, V160, V161, V162, V163, V164, V165, V166, V167, V168, V169, V170, V171, V172, V173, V174, V175, V176, V177, V178, V179, V180, V181, V182, V183, V184, V185, V186, V187, V188, V189, V190, V191, V192, V193, V194, V195, V196, V197, V198, V199, V200, V201, V202, V203, V204, V205, V206, V207, V208, V209, V210, V211, V212, V213, V214, V215, V216, V217, V218, V219, V220, V221, V222, V223, V224, V225, V226, V227, V228, V229, V230, V231, V232, V233, V234, V235, V236, V237, V238, V239, V240, V241, V242, V243, V244, V245, V246, V247, V248, V249, V250, V251, V252, V253, V254, V255, V256, V257, V258, V259, V260, V261, V262, V263, V264, V265, V266, V267, V268, V269, V270, V271, V272, V273, V274, V275, V276, V277, V278, V279, V280, V281, V282, V283, V284, V285, V286, V287, V288, V289, V290, V291, V292, V293, V294, V295, V296, V297, V298, V299, V300, V301, V302, V303, V304, V305, V306, V307, V308, V309, V310, V311, V312, V313, V314, V315, V316, V317, V318, V319, V320, V321, V322, V323, V324, V325, V326, V327, V328, V329, V330, V331, V332, V333, V334, V335, V336, V337, V338, V339, V340, V341, V342, V343, V344, V345, V346, V347, V348, V349, V350, V351, V352, V353, V354, V355, V356, V357, V358, V359, V360, V361, V362, V363, V364, V365, V366, V367, V368, V369, V370, V371, V372, V373, V374, V375, V376, V377, V378, V379, V380, V381, V382, V383, V384, V385, V386, V387, V388, V389, V390, V391, V392, V393, V394, V395, V396, V397, V398, V399, V400, V401, V402, V403, V404, V405, V406, V407, V408, V409, V410, V411, V412, V413, V414, V415, V416, V417, V418, V419, V420, V421, V422, V423, V424, V425, V426, V427, V428, V429, V430, V431, V432, V433, V434, V435, V436, V437, V438, V439, V440, V441, V442, V443, V444, V445, V446, V447, V448, V449, V450, V451, V452, V453, V454, V455, V456, V457, V458, V459, V460, V461, V462, V463, V464, V465, V466, V467, V468, V469, V470, V471, V472, V473, V474, V475, V476, V477, V478, V479, V480, V481, V482, V483, V484, V485, V486, V487, V488, V489, V490, V491, V492, V493, V494, V495, V496, V497, V498, V499, V500, V501, V502, V503, V504, V505, V506, V507, V508, V509, V510, V511, V512, V513, V514, V515, V516, V517, V518, V519, V520, V521, V522, V523, V524, V525, V526, V527, V528, V529, V530, V531, V532, V533, V534, V535, V536, V537, V538, V539, V540, V541, V542, V543, V544, V545, V546, V547, V548, V549, V550, V551, V552, V553, V554, V555, V556, V557, V558, V559, V560, V561, V562, V563, V564, V565, V566, V567, V568, V569, V570, V571, V572, V573, V574, V575, V576, V577, V578, V579, V580, V581, V582, V583, V584, V585, V586, V587, V588, V589, V590, V591, V592, V593, V594, V595, V596, V597, V598, V599, V600, V601, V602, V603, V604, V605, V606, V607, V608, V609, V610, V611, V612, V613, V614, V615, V616, V617, V618, V619, V620, V621, V622, V623, V624, V625, V626, V627, V628, V629, V630, V631, V632, V633, V634, V635, V636, V637, V638, V639, V640, V641, V642, V643, V644, V645, V646, V647, V648, V649, V650, V651, V652, V653, V654, V655, V656, V657, V658, V659, V660, V661, V662, V663, V664, V665, V666, V667, V668, V669, V670, V671, V672, V673, V674, V675, V676, V677, V678, V679, V680, V681, V682, V683, V684, V685, V686, V687, V688, V689, V690, V691, V692, V693, V694, V695, V696, V697, V698, V699, V700, V701, V702, V703, V704, V705, V706, V707, V708, V709, V710, V711, V712, V713, V714, V715, V716, V717, V718, V719, V720, V721, V722, V723, V724, V725, V726, V727, V728, V729, V730, V731, V732, V733, V734, V735, V736, V737, V738, V739, V740, V741, V742, V743, V744, V745, V746, V747, V748, V749, V750, V751, V752, V753, V754, V755, V756, V757, V758, V759, V760, V761, V762, V763, V764, V765, V766, V767, V768, V769, V770, V771, V772, V773, V774, V775, V776, V777, V778, V779, V780, V781, V782, V783, V784, V785, V786, V787, V788, V789, V790, V791, V792, V793, V794, V795, V796, V797, V798, V799, V800, V801, V802, V803, V804, V805, V806, V807, V808, V809, V810, V811, V812, V813, V814, V815, V816, V817, V818, V819, V820, V821, V822, V823, V824, V825, V826, V827, V828, V829, V830, V831, V832, V833, V834, V835, V836, V837, V838, V839, V840, V841, V842, V843, V844, V845, V846, V847, V848, V849, V850, V851, V852, V853, V854, V855, V856, V857, V858, V859, V860, V861, V862, V863, V864, V865, V866, V867, V868, V869, V870, V871, V872, V873, V874, V875, V876, V877, V878, V879, V880, V881, V882, V883, V884, V885, V886, V887, V888, V889, V890, V891, V892, V893, V894, V895, V896, V897, V898, V899, V900, V901, V902, V903, V904, V905, V906, V907, V908, V909, V910, V911, V912, V913, V914, V915, V916, V917, V918, V919, V920, V921, V922, V923, V924, V925, V926, V927, V928, V929, V930, V931, V932, V933, V934, V935, V936, V937, V938, V939, V940, V941, V942, V943, V944, V945, V946, V947, V948, V949, V950, V951, V952, V953, V954, V955, V956, V957, V958, V959, V960, V961, V962, V963, V964, V965, V966, V967, V968, V969, V970, V971, V972, V973, V974, V975, V976, V977, V978, V979, V980, V981, V982, V983, V984, V985, V986, V987, V988, V989, V990, V991, V992, V993, V994, V995, V996, V997, V998, V999 }\nfn main() {\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n    print(len(E.all()))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "each-value-is-one-piece",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/orders/{x}?by={x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "a/../b?c#d \""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "/orders/a%2F..%2Fb%3Fc%23d%20%22?by=a%2F..%2Fb%3Fc%23d%20%22\n<a href=\"/orders/a%2F..%2Fb%3Fc%23d%20%22?by=a%2F..%2Fb%3Fc%23d%20%22\">\n"
+   }
+  },
+  {
+   "name": "a-path-without-values",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/orders\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": ""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "/orders\n<a href=\"/orders\">\n"
+   }
+  },
+  {
+   "name": "a-value-that-climbs",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/orders/{x}/a\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": ".."
+   },
+   "secrets": {},
+   "args": [
+    "--audit"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout": "about:invalid\n<a href=\"about:invalid\">\n",
+    "audit": [
+     {
+      "event": "link.replaced",
+      "links": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "an-empty-value-before-a-host",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/{x}/evil.example\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": ""
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "about:invalid\n<a href=\"about:invalid\">\n"
+   }
+  },
+  {
+   "name": "two-dots-from-two-values",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/a/{x}{x}/b\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "."
+   },
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "about:invalid\n<a href=\"about:invalid\">\n"
+   }
+  },
+  {
+   "name": "url-with-another-server",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"https://a.example/{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-two-slashes",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"//evil.example/{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-a-backslash",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/\\\\evil.example/{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-a-value-at-the-start",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-no-slash",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"orders/{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-a-space",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/a b/{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-dots",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/a/../{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-dots-in-disguise",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/a/%2e%2e/{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-a-script",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"javascript:{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-with-a-hash",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = input(\"x\")\n    let u = text.url(\"/a#{x}\")\n    print(u)\n    print(html(\"<a href=\\\"{u}\\\">\"))\n}\n",
+   "inputs": {
+    "x": "x"
+   },
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020",
+    "at": "case.doom:4:"
+   }
+  },
+  {
+   "name": "url-from-a-variable",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let x = \"/a/\" + input(\"x\")\n    print(text.url(x))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "name": "url-from-a-constant",
+   "group": "text.url",
+   "source": "module t\nconst HOME = \"/a\"\nfn main() { print(text.url(HOME)) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "name": "url-with-a-secret",
+   "group": "text.url",
+   "source": "module t\nneeds secrets(\"K\")\nfn main() {\n    let k = secret(\"K\")\n    print(text.url(\"/a/{k}\"))\n}\n",
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "url-with-an-option",
+   "group": "text.url",
+   "source": "module t\nfn main() {\n    let k = some(\"a\")\n    print(text.url(\"/a/{k}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040"
+   }
+  },
+  {
+   "name": "url-with-two-arguments",
+   "group": "text.url",
+   "source": "module t\nfn main() { print(text.url(\"/a\", \"b\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "name": "url-with-the-number-of-a-record",
+   "group": "text.url",
+   "source": "module t\nneeds http.serve(\"8080\"), db\nroute GET \"/\" public => home\nstruct O { ref_id: Int, item: Str }\nfn main() { db.exec(\"CREATE TABLE o (nr INT, item TEXT)\") }\nfn home(req: Request) -> Html {\n    let page = html(\"\")\n    for o in db.query[O](\"SELECT nr AS ref_id, item FROM o\") {\n        let url = text.url(\"/o/{o.ref_id}\")\n        page = html(\"{page}<a href=\\\"{url}\\\">{o.item}</a>\")\n    }\n    return page\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B042",
+    "at": "case.doom:9:"
+   }
+  },
+  {
+   "name": "a-url-stays-untrusted",
+   "group": "text.url",
+   "source": "module t\nneeds net(\"a.example\")\nfn main() {\n    let x = input(\"x\")\n    print(net.send(text.url(\"/{x}\"), \"a\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B031"
+   }
+  },
+  {
+   "name": "a-redirect-still-needs-its-text",
+   "group": "text.url",
+   "source": "module t\nneeds http.serve(\"8080\")\nroute GET \"/\" public => home\nfn main() {}\nfn home(req: Request) -> Answer {\n    let next = req.query[\"next\"] ?? \"\"\n    let url = text.url(\"/a/{next}\")\n    return redirect(\"{url}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B020"
+   }
+  },
+  {
+   "name": "url-in-a-contract",
+   "group": "text.url",
+   "source": "module t\nfn f(x: Str) -> Str\n    requires text.url(\"/a/{x}\") != \"\"\n{ return x }\nfn main() { print(f(\"a\")) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B044"
+   }
+  },
+  {
+   "name": "every-kind-of-name",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() {\n    let f = ui.field(\"a\")\n    print(ui.show(f))\n    let g = ui.Field { name: \"b\", kind: ui.Kind.Long }\n    print(ui.shown(g) + \" {ui.MOST}\")\n    for k in ui.Kind.all() { print(ui.Kind.name(k)) }\n    print(told(ui.Kind.parse(\"Text\") ?? ui.Kind.Long))\n}\nfn told(k: ui.Kind) -> Str { return match k { Text => \"text\", Long => \"long\" } }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a: Text\nb: Long 5\nText\nLong\ntext\n"
+   }
+  },
+  {
+   "name": "through-two-modules-and-two-ways",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport all\nimport ui_forms\nfn main() { print(ui_forms.show(all.field(\"a\")) + \" {all.MOST}\") }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n",
+    "all.doom": "module all\npub import ui\npub import ui_forms\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a: Text 5\n"
+   }
+  },
+  {
+   "name": "a-private-name-is-not-passed-on",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.helper(\"a\")) }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "an-import-is-not-passed-on",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.show(ui.field(\"a\"))) }\n",
+    "ui.doom": "module ui\nimport ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "name": "the-inner-module-is-not-imported",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui_forms.show(ui.field(\"a\"))) }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003"
+   }
+  },
+  {
+   "name": "not-inside-of-the-module-itself",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.own()) }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub fn own() -> Str { return show(ui_forms.field(\"a\")) }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B003",
+    "at": "ui.doom:3:"
+   }
+  },
+  {
+   "name": "two-modules-with-one-name",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.MOST) }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub import other\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n",
+    "other.doom": "module other\npub fn field(n: Int) -> Int { return n }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "ui.doom:3:"
+   }
+  },
+  {
+   "name": "a-function-and-a-type-of-one-name",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport a\nfn main() { print(a.x()) }\n",
+    "a.doom": "module a\npub import b\npub import c\npub fn x() -> Int { return 1 }\n",
+    "b.doom": "module b\npub const Kind = 1\n",
+    "c.doom": "module c\npub enum Kind { A }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "an-own-name-again",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.MOST) }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub fn show(n: Int) -> Int { return n }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005",
+    "at": "ui.doom:2:"
+   }
+  },
+  {
+   "name": "an-own-private-name-again",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.MOST) }\n",
+    "ui.doom": "module ui\npub import ui_forms\nfn show(n: Int) -> Int { return n }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "a-cycle",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport a\nfn main() { print(a.x()) }\n",
+    "a.doom": "module a\npub import b\npub fn x() -> Int { return b.y() }\n",
+    "b.doom": "module b\npub import a\npub fn y() -> Int { return 1 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "itself",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport a\nfn main() { print(a.x()) }\n",
+    "a.doom": "module a\npub import a\npub fn x() -> Int { return 1 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "passed-on-twice",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.MOST) }\n",
+    "ui.doom": "module ui\nimport ui_forms\npub import ui_forms\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B005"
+   }
+  },
+  {
+   "name": "a-module-that-is-missing",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.MOST) }\n",
+    "ui.doom": "module ui\npub import nothing\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "after-the-first-function",
+   "group": "pub import",
+   "source": "module t\nfn main() {}\npub import a\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "a-capability-is-not-passed-on",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport a\nfn main() { print(a.get(\"x\") + fs.read(\"data/x\")) }\n",
+    "a.doom": "module a\npub import b\n",
+    "b.doom": "module b\nneeds fs.read(\"data/\")\npub fn get(n: Str) -> Str { return fs.read(\"data/{n}\") }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "a-secret-stays-one",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport a\nfn main() { respond(a.key()) }\n",
+    "a.doom": "module a\npub import b\n",
+    "b.doom": "module b\nneeds secrets(\"K\")\npub fn key() -> Str { return secret(\"K\") }\n"
+   },
+   "inputs": {},
+   "secrets": {
+    "K": "x"
+   },
+   "expect": {
+    "build": "refused",
+    "code": "B030"
+   }
+  },
+  {
+   "name": "the-call-checks-the-type",
+   "group": "pub import",
+   "files": {
+    "main.doom": "module main\nimport ui\nfn main() { print(ui.show(3)) }\n",
+    "ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B040",
+    "at": "main.doom:3:"
+   }
+  },
+  {
+   "name": "a-library-in-two-files",
+   "group": "pub import",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n[dependencies.ui]\npath = \"vendor/ui\"\n[dependencies.ui.sha256]\nui = \"91bb6937887a7306ae2a92d10b26c521f14ef8dfd2fc5476e7c071d5672ba140\"\nui_forms = \"ba9392a9d5eb93f2183791a6c5ed4b15e9b2f895558f62a102a5b5d16672e8e5\"\n[dependencies.ui.grants]\n",
+    "src/main.doom": "module main\nimport ui\nfn main() { print(ui.show(ui.field(\"a\"))) }\n",
+    "vendor/ui/ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "vendor/ui/ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "a: Text\n"
+   }
+  },
+  {
+   "name": "each-file-has-its-digest",
+   "group": "pub import",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n[dependencies.ui]\npath = \"vendor/ui\"\n[dependencies.ui.sha256]\nui = \"91bb6937887a7306ae2a92d10b26c521f14ef8dfd2fc5476e7c071d5672ba140\"\nui_forms = \"ba9392a9d5eb93f2183791a6c5ed4b15e9b2f895558f62a102a5b5d16672e8e5\"\n[dependencies.ui.grants]\n",
+    "src/main.doom": "module main\nimport ui\nfn main() { print(ui.show(ui.field(\"a\"))) }\n",
+    "vendor/ui/ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "vendor/ui/ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 6\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B015"
+   }
+  },
+  {
+   "name": "a-file-without-a-digest",
+   "group": "pub import",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n[dependencies.ui]\npath = \"vendor/ui\"\n[dependencies.ui.sha256]\nui = \"91bb6937887a7306ae2a92d10b26c521f14ef8dfd2fc5476e7c071d5672ba140\"\n[dependencies.ui.grants]\n",
+    "src/main.doom": "module main\nimport ui\nfn main() { print(ui.show(ui.field(\"a\"))) }\n",
+    "vendor/ui/ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "vendor/ui/ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "the-inner-file-stays-inside",
+   "group": "pub import",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n[dependencies.ui]\npath = \"vendor/ui\"\n[dependencies.ui.sha256]\nui = \"91bb6937887a7306ae2a92d10b26c521f14ef8dfd2fc5476e7c071d5672ba140\"\nui_forms = \"ba9392a9d5eb93f2183791a6c5ed4b15e9b2f895558f62a102a5b5d16672e8e5\"\n[dependencies.ui.grants]\n",
+    "vendor/ui/ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "vendor/ui/ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n",
+    "src/main.doom": "module main\nimport ui_forms\nimport ui\nfn main() { print(ui.MOST) }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "src/main.doom:2:"
+   }
+  },
+  {
+   "name": "the-inner-file-has-the-grants-of-its-library",
+   "group": "pub import",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n[grants]\n\"fs.read\" = [\"data/\"]\n[dependencies.ui]\npath = \"vendor/ui\"\n[dependencies.ui.sha256]\nui = \"2c751c7bdf04f113dea77eaa652eeeea7d53d07a2d81809e818d67f9147d01cc\"\nui_forms = \"9d357c66ab4635a9be6a7938cf5b009bb1bb3d92df8bb3934a4ce41db78122fe\"\n[dependencies.ui.grants]\n",
+    "src/main.doom": "module main\nimport ui\nfn main() { print(ui.get()) }\n",
+    "vendor/ui/ui.doom": "module ui\npub import ui_forms\n",
+    "vendor/ui/ui_forms.doom": "module ui_forms\nneeds fs.read(\"data/\")\npub fn get() -> Str { return fs.read(\"data/x\") }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B010"
+   }
+  },
+  {
+   "name": "another-dependency-is-not-passed-on",
+   "group": "pub import",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n[dependencies.ui]\npath = \"vendor/ui\"\n[dependencies.ui.sha256]\nui = \"003eaf8c8320134acdcd4dd7d163f253a75353e97bc6321f1659ed7025450919\"\n[dependencies.ui.grants]\n[dependencies.base]\npath = \"vendor/base\"\n[dependencies.base.sha256]\nbase = \"c7eccb1e90b25dc21aaf886d1c49a7e35d68d8d02f82c269a0db0e469e14f457\"\n[dependencies.base.grants]\n",
+    "src/main.doom": "module main\nimport ui\nfn main() { print(ui.n()) }\n",
+    "vendor/ui/ui.doom": "module ui\npub import base\n",
+    "vendor/base/base.doom": "module base\npub fn n() -> Int { return 7 }\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001",
+    "at": "vendor/ui/ui.doom:2:"
+   }
+  },
+  {
+   "name": "a-program-passes-on-no-dependency",
+   "group": "pub import",
+   "files": {
+    "Doomfile": "[package]\nname = \"app\"\nversion = \"1.0.0\"\nentry = \"src/main.doom\"\n[dependencies.ui]\npath = \"vendor/ui\"\n[dependencies.ui.sha256]\nui = \"91bb6937887a7306ae2a92d10b26c521f14ef8dfd2fc5476e7c071d5672ba140\"\nui_forms = \"ba9392a9d5eb93f2183791a6c5ed4b15e9b2f895558f62a102a5b5d16672e8e5\"\n[dependencies.ui.grants]\n",
+    "vendor/ui/ui.doom": "module ui\npub import ui_forms\npub fn shown(f: ui_forms.Field) -> Str { return ui_forms.show(f) }\n",
+    "vendor/ui/ui_forms.doom": "module ui_forms\npub enum Kind { Text, Long }\npub struct Field { name: Str, kind: Kind }\npub const MOST = 5\nfn helper(s: Str) -> Str { return s }\npub fn field(name: Str) -> Field { return Field { name: name, kind: Kind.Text } }\npub fn show(f: Field) -> Str {\n    let kind = Kind.name(f.kind)\n    return helper(\"{f.name}: {kind}\")\n}\n",
+    "src/main.doom": "module main\nimport tools\nfn main() { print(tools.MOST) }\n",
+    "src/tools.doom": "module tools\npub import ui\n"
+   },
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "build": "refused",
+    "code": "B001"
+   }
+  },
+  {
+   "name": "a-list-named-like-a-parameter",
+   "group": "lists that become a page",
+   "source": "module t\nfn row(cells: List[Str]) -> Html {\n    let cells = [html(\"<td>{cell}</td>\") for cell in cells]\n    return html(\"<tr>{cells}</tr>\")\n}\nfn main() { print(row([\"a\", \"b\"])) }\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<tr><td>a</td><td>b</td></tr>\n"
+   }
+  },
+  {
+   "name": "the-same-name-in-two-ways",
+   "group": "lists that become a page",
+   "source": "module t\nfn show(items: List[Str], bold: Bool) -> Html {\n    let count = 0\n    if bold {\n        let list = [html(\"<b>{x}</b>\") for x in items]\n        count = len(list)\n        return html(\"{list}|{count}\")\n    }\n    let list = [html(\"<i>{x}</i>\") for x in items]\n    return html(\"{list}|{count}\")\n}\nfn main() {\n    print(show([\"x\", \"y\"], true))\n    print(show([\"x\", \"y\"], false))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<b>x</b><b>y</b>|2\n<i>x</i><i>y</i>|0\n"
+   }
+  },
+  {
+   "name": "a-list-that-a-loop-makes-again",
+   "group": "lists that become a page",
+   "source": "module t\nfn main() {\n    let list = [html(\"<p>{x}</p>\") for x in [\"s\"]]\n    let page = html(\"\")\n    for i in list.range(0, 3) {\n        page = html(\"{page}{list}\")\n        let list = [html(\"<p>{x}</p>\") for x in [i]]\n    }\n    print(page)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "<p>s</p><p>0</p><p>1</p>\n"
+   }
+  },
+  {
+   "name": "too-little-fuel-for-a-list-and-its-pieces",
+   "group": "lists that become a page",
+   "source": "module t\nfn row(cells: List[Int]) -> Html {\n    let cells = [html(\"<td>{cell}</td>\") for cell in cells]\n    return html(\"{cells}\")\n}\nfn main() {\n    let made = row(list.range(0, 1000))\n    print(len(text.split(str(made), \"<td>\")) - 1)\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1000\n"
+   }
+  },
+  {
+   "name": "in-the-condition-of-a-list-that-becomes-a-page",
+   "group": "where it stopped",
+   "source": "module t\nfn show(ps: List[Int], z: Int) -> Html {\n    let ps = [\n        html(\"<li>{p}</li>\")\n        for p in ps\n        if 10 / (p - z) > 0\n    ]\n    return html(\"<ul>{ps}</ul>\")\n}\nfn main() {\n    print(show([3, 2, 1], 1))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:6 in show\n    called at case.doom:11 in main\n"
+   }
+  },
+  {
+   "name": "in-the-piece-of-such-a-page",
+   "group": "where it stopped",
+   "source": "module t\nfn main() {\n    let x = text.repeat(\"a\", 1000000)\n    let l = [\n        1,\n        2\n    ]\n    let all = [\n        html(\"\"\"\n            <li hidden=\"{on}\">\n            {x}</li>\n            \"\"\")\n        for on in [true, false]\n    ]\n    print(html(\"{all}\"))\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at case.doom:9 in main"
+   }
+  },
+  {
+   "name": "in-a-function-that-was-passed-on",
+   "group": "where it stopped",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 3,
+    "stdout": "",
+    "code": "    at inner.doom:2 in part\n    called at main.doom:3 in main\n"
+   },
+   "files": {
+    "main.doom": "module main\nimport lib\nfn main() { print(lib.part(0)) }\n",
+    "lib.doom": "module lib\npub import inner\n",
+    "inner.doom": "module inner\npub fn part(n: Int) -> Int { return 1 / n }\n"
+   }
+  },
+  {
+   "name": "a-condition-with-an-option-and-continue",
+   "group": "loops that end early",
+   "source": "module t\nfn next(n: Int) -> Option[Bool] {\n    if n > 3 { return none }\n    return some(n < 3)\n}\nfn main() {\n    let n = 0\n    while next(n) ?? false {\n        n = n + 1\n        if n == 2 { continue }\n        print(n)\n    }\n    print(\"end {n}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "1\n3\nend 3\n"
+   }
+  },
+  {
+   "name": "a-condition-with-options-and-break",
+   "group": "loops that end early",
+   "source": "module t\nfn main() {\n    let n = 0\n    while none ?? none ?? none ?? true {\n        n = n + 1\n        if n == 3 { break }\n    }\n    while match some(n) { some(x) => x < 6, none => false } {\n        n = n + 1\n        if n == 5 { continue }\n        print(n)\n    }\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "expect": {
+    "exit": 0,
+    "stdout": "4\n6\n"
+   }
+  }
+ ]
+}

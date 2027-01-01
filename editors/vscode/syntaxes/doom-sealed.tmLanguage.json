@@ -1,0 +1,5 @@
+{
+  "name": "Sealed Doom program",
+  "scopeName": "source.doom-sealed",
+  "patterns": [{ "include": "source.json" }]
+}

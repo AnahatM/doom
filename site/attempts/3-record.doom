@@ -17,7 +17,7 @@ fn sign_in(form: Html) -> Html { return html("<h1>Sign in</h1>{form}") }
 
 // Add this to the query, and it compiles: AND owner = {user}
 fn show(req: Request, user: Str) -> Json {
-    let text = match req.path["id"] { some(part) => part, none => "" }
+    let text = req.path["id"] ?? ""
     match id.parse(text) {
         some(id) => { return json(db.query[Order]("SELECT id, item FROM orders WHERE id = {id}")) }
         none => { return json("no such order") }

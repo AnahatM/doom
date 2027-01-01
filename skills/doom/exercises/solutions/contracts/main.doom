@@ -1,0 +1,28 @@
+// The seats of a theatre.
+module main
+
+pub fn free(taken: Int, all: Int) -> Int
+    requires taken >= 0 && taken <= all && all <= 100000
+    ensures result == all - taken
+{
+    return all - taken
+}
+
+pub fn book(taken: Int, wanted: Int, all: Int) -> Int
+    requires taken >= 0 && taken <= all && all <= 100000
+    requires wanted >= 1 && wanted <= 10 && wanted <= all - taken
+    ensures result == taken + wanted && result <= all
+{
+    return taken + wanted
+}
+
+pub fn ask(taken: Int, text: Str, all: Int) -> Int
+    requires taken >= 0 && taken <= all && all <= 100000
+    ensures result >= taken && result <= all
+{
+    let wanted = text.decimal(text.trim(text), 0) ?? 0
+    if wanted >= 1 && wanted <= 10 && wanted <= free(taken, all) { return book(taken, wanted, all) }
+    return taken
+}
+
+fn main() { print(ask(0, input("seats"), 50)) }

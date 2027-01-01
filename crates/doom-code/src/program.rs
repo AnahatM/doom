@@ -1,6 +1,10 @@
 //! A decoded program body.
 
+use crate::job::Job;
+use crate::lines::Lines;
+use crate::migration::Migration;
 use crate::route::{Login, Route};
+use crate::tool::Toolbox;
 use crate::{Cap, Instr};
 use std::collections::BTreeMap;
 
@@ -47,6 +51,14 @@ pub struct Program {
     /// No two of them could answer the same request.
     pub routes: Vec<Route>,
     pub login: Option<Login>,
+    /// Only beside routes.
+    pub jobs: Vec<Job>,
+    /// What runs once for each database, before `main`.
+    pub migrations: Vec<Migration>,
+    /// For messages only.
+    pub lines: Lines,
+    /// What agents may call.
+    pub toolbox: Option<Toolbox>,
 }
 
 impl Program {

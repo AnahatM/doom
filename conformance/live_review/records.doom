@@ -1,0 +1,151 @@
+// Pages on which something belongs to a record: choices, texts, open windows, and what somebody is about to press.
+module main
+import ui
+needs db, http.serve("9852")
+
+login "/login" => account, sign_in
+
+route GET "/" public live "10s" => home
+route POST "/" public live => act
+route POST "/new" public => new
+route POST "/gone" public => gone
+route GET "/turned" public live "10s" => turned
+route GET "/token" public live "10s" => token
+route POST "/token" public live => act
+route GET "/ids" public live "10s" => ids
+route POST "/ids/{id}/remove" public live => remove
+route GET "/hidden" public live "10s" => hidden
+route GET "/many" public live => many
+route GET "/note" login fresh "10s" live "10s" => note
+route POST "/note" login fresh "10s" live => noted
+route GET "/open" public live "10s" => open
+
+struct Item { id: Id, name: Str }
+struct Account { hash: Str }
+
+fn main() {
+    db.exec("CREATE TABLE items (id TEXT PRIMARY KEY, name TEXT, at INTEGER)")
+    db.exec("CREATE TABLE accounts (name TEXT, hash TEXT)")
+    for name in ["ann", "bob"] {
+        let hash = password.hash(input("password"))
+        db.exec("INSERT INTO accounts VALUES ({name}, {hash})")
+    }
+    for name in ["one", "two", "three"] { add(name) }
+}
+
+fn account(name: Str) -> Option[Str] {
+    for a in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") { return some(a.hash) }
+    return none
+}
+
+fn sign_in(form: Html) -> Html { return html("<title>in</title>{form}") }
+
+fn add(name: Str) {
+    let id = id.new()
+    db.exec("INSERT INTO items VALUES ({id}, {name}, (SELECT count(*) FROM items))")
+}
+
+fn items() -> List[Item] { return db.query[Item]("SELECT id, name FROM items ORDER BY at DESC") }
+
+fn frame(body: List[Html]) -> Html { return ui.view(ui.site("Records"), "Records", body) }
+
+// Nothing here has an id but the windows, as in a program whose author did not think of it.
+fn home(req: Request) -> Html { return listed(items(), "") }
+
+fn listed(all: List[Item], said: Str) -> Html {
+    let now = str(time.now())
+    let rows = [html("""
+        <tr><td>{i.name}</td><td>{now}</td>
+        <td><form method="post" action="/"><input type="hidden" name="id" value="{i.name}"><input name="note" aria-label="Note"><button>Ship</button></form></td>
+        <td><details><summary>More</summary>about {i.name}</details></td></tr>
+        """) for i in all]
+    let windows = [ui.confirm(ui.Look.Danger, "delete-{i.id}", "/?of={i.name}", "Delete {i.name}", "Delete {i.name}?", "It is gone then.") for i in all]
+    let plain = bare(all)
+    let options = [html("<option value=\"{i.name}\">{i.name}</option>") for i in all]
+    return frame([
+        html("<p id=\"said\">{said}</p><table><tbody>{rows}</tbody></table>"), ui.actions(windows),
+        html("<form method=\"post\" action=\"/\" id=\"choose\"><select name=\"one\" aria-label=\"One\">{options}</select><select name=\"some\" aria-label=\"Some\" multiple>{options}</select><button>Choose</button></form>"),
+        html("<ul id=\"bare\">{plain}</ul>")
+    ])
+}
+
+// Only the text says which is which.
+fn bare(all: List[Item]) -> Html {
+    let rows = [html("<li>{i.name} <input aria-label=\"Bare\"></li>") for i in all]
+    return html("{rows}")
+}
+
+fn act(req: Request) -> Html {
+    let id = req.form["id"] ?? ""
+    let note = req.form["note"] ?? ""
+    let one = req.form["one"] ?? ""
+    return listed(items(), "id={id} note={note} one={one}")
+}
+
+fn new(req: Request) -> Answer {
+    add(req.form["name"] ?? "")
+    return redirect("/")
+}
+
+fn gone(req: Request) -> Answer {
+    let name = req.form["name"] ?? ""
+    db.exec("DELETE FROM items WHERE name = {name}")
+    return redirect("/")
+}
+
+// Another order every time.
+fn turned(req: Request) -> Html {
+    let odd = time.now() / 10000 % 2 == 1
+    return listed(if odd { items() } else { list.reverse(items()) }, "")
+}
+
+// A hidden value that changes with every page, as a counter of versions does.
+fn token(req: Request) -> Html {
+    let now = time.now()
+    return frame([html("<p id=\"now\">{now}</p><form method=\"post\" action=\"/token\"><input type=\"hidden\" name=\"version\" value=\"{now}\"><textarea name=\"note\" aria-label=\"Note\"></textarea><button>Save</button></form>")])
+}
+
+// Rows with an id, a button that takes one away, and a list in which the server says what is chosen.
+fn ids(req: Request) -> Html {
+    let rows = [ui.row_at("item-{i.id}", [ui.say(i.name), ui.post(ui.Look.Second, text.url("/ids/{i.id}/remove"), "Remove")]) for i in items()]
+    let odd = time.now() / 10000 % 2 == 1
+    let even = !odd
+    return frame([
+        ui.table(ui.head([ui.col("Name"), ui.num("")]), rows),
+        html("<select name=\"state\" aria-label=\"State\"><option value=\"a\" selected=\"{odd}\">a</option><option value=\"b\" selected=\"{even}\">b</option></select>")
+    ])
+}
+
+fn remove(req: Request) -> Answer {
+    let id = id.parse(req.path["id"] ?? "") else { return redirect("/ids") }
+    db.exec("DELETE FROM items WHERE id = {id}")
+    return redirect("/ids")
+}
+
+// Names that hide properties of the document and of a form.
+fn hidden(req: Request) -> Html {
+    let now = time.now()
+    return frame([html("""
+        <p id="now">{now}</p><img name="hidden" src="/x.png" alt=""><img name="body" src="/x.png" alt=""><img name="activeElement" src="/x.png" alt="">
+        <form method="get" action="/hidden"><input name="closest" aria-label="a"><input name="dataset" aria-label="b"><input name="matches" aria-label="c"><button>Go</button></form>
+        """)])
+}
+
+fn many(req: Request) -> Html {
+    let up = (req.query["order"] ?? "") == "up"
+    let numbers = if up { list.range(0, 4000) } else { list.reverse(list.range(0, 4000)) }
+    let rows = [html("<tr id=\"row-{n}\"><td>{n}</td><td>x</td></tr>") for n in numbers]
+    return frame([html("<a href=\"/many?order=up\">up</a> <a href=\"/many\">down</a><table><tbody>{rows}</tbody></table>")])
+}
+
+fn note(req: Request, user: Str) -> Html {
+    let now = time.now()
+    return frame([html("<p id=\"now\">{now}</p><form method=\"post\" action=\"/note\"><textarea name=\"note\" aria-label=\"Note\"></textarea><button>Save</button></form>")])
+}
+
+fn noted(req: Request, user: Str) -> Answer { return redirect("/note") }
+
+fn open(req: Request) -> Html {
+    let now = time.now()
+    return frame([html("<p id=\"now\">{now}</p><textarea aria-label=\"Note\"></textarea>")])
+}

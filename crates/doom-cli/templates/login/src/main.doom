@@ -1,0 +1,80 @@
+module main
+import notes
+import ui
+needs db, http.serve("8080"), mail("smtp.example.com")
+
+// Doom keeps the accounts: passwords, codes from an app, links by e-mail, and the sessions.
+login "/login" accounts second_factor mail "https://notes.example.com" open => frame
+
+// "live": the page changes without a reload, with a small script of Doom.
+route GET "/" login live => home
+route POST "/" login live => add
+route POST "/remove/{id}" login live => remove
+route POST "/send" login live => send
+route POST "/leave" login fresh "5m" live => leave
+
+// How the tables came to be what they are. Each of these runs once for a database, before `main`. One that ran
+// is never changed: write the next one below.
+migrate "001 notes" {
+    db.exec("CREATE TABLE notes (id TEXT PRIMARY KEY, owner TEXT NOT NULL, text TEXT NOT NULL)")
+    db.exec("CREATE INDEX notes_of_owner ON notes (owner)")
+}
+
+fn main() {}
+
+// The name and the look of all pages, such as `with { theme: ui.Theme.Dark }`.
+fn site() -> ui.Site { return ui.site("NAME") }
+
+// Around the forms that Doom makes for the accounts.
+fn frame(title: Str, form: Html) -> Html { return ui.door(site(), title, form) }
+
+fn new_note() -> ui.Form { return ui.form("/", "Add", [ui.field("text", "New note") with { most: 500 }]) }
+
+// The second parameter is the address of who is signed in. It comes from Doom, and no request can change it.
+pub fn home(req: Request, user: Str) -> Html { return notes_page(user, new_note(), req.query["done"] ?? "") }
+
+fn notes_page(user: Str, form: ui.Form, done: Str) -> Html {
+    let sent = if done == "sent" { "The mail is on its way." } else { "" }
+    let toast = if done == "full" { "That is enough mail for now." } else { sent }
+    let site = site() with { user: user, account: "/login/account", toast: toast }
+    let head = ui.head([ui.col("Note"), ui.num("")]) with { empty: "You have no notes yet." }
+    return ui.view(site, "Notes", [
+        ui.show(form),
+        ui.table(head, [row(note) for note in notes.all(user)]),
+        ui.actions([
+            ui.post(ui.Look.Second, "/send", "Send them to me"),
+            ui.confirm(ui.Look.Danger, "leave", "/leave", "Delete my account", "Delete your account?", "Your notes go with it.")
+        ])
+    ])
+}
+
+fn row(note: notes.Note) -> Html {
+    return ui.row_at("note-{note.id}", [ui.say(note.text), ui.post(ui.Look.Second, "/remove/{note.id}", "Remove")])
+}
+
+pub fn add(req: Request, user: Str) -> Answer {
+    let form = ui.filled(new_note(), req.form)
+    if !form.ok { return page(notes_page(user, form, "")) }
+    notes.add(user, ui.value(form, "text"))
+    return redirect("/")
+}
+
+pub fn remove(req: Request, user: Str) -> Answer {
+    let id = id.parse(req.path["id"] ?? "") else { return redirect("/") }
+    notes.remove(user, id)
+    return redirect("/")
+}
+
+// A mail with the notes of a person goes to this person. To anybody else it would not compile.
+pub fn send(req: Request, user: Str) -> Answer {
+    let list = text.join([note.text for note in notes.all(user)], "\n")
+    if mail.send(user, "Your notes", list) { return redirect("/?done=sent") }
+    return redirect("/?done=full")
+}
+
+// Doom asks for the password again before it comes here.
+pub fn leave(req: Request, user: Str) -> Answer {
+    notes.remove_all(user)
+    account.remove(user)
+    return redirect("/")
+}

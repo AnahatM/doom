@@ -16,8 +16,13 @@ fn write_value(v: &Value, out: &mut String) -> Option<()> {
         Value::Null => out.push_str("null"),
         Value::Bool(true) => out.push_str("true"),
         Value::Bool(false) => out.push_str("false"),
-        Value::Number(n) if n.is_i64() || n.is_u64() => write!(out, "{n}").ok()?,
-        Value::Number(_) => return None,
+        // Most numbers of an artifact are places that have one digit.
+        Value::Number(n) => match (n.as_u64(), n.as_i64()) {
+            (Some(n @ 0..=9), _) => out.push(char::from(b'0' + n as u8)),
+            (Some(n), _) => write!(out, "{n}").ok()?,
+            (None, Some(n)) => write!(out, "{n}").ok()?,
+            (None, None) => return None,
+        },
         Value::String(s) => write_string(s, out),
         Value::Array(items) => {
             out.push('[');
@@ -30,26 +35,40 @@ fn write_value(v: &Value, out: &mut String) -> Option<()> {
             out.push(']');
         }
         Value::Object(map) => {
-            // UTF-8 byte order is code point order. Sorted here rather than relying on the map type.
-            let mut entries: Vec<_> = map.iter().collect();
-            entries.sort_by(|a, b| a.0.cmp(b.0));
-            out.push('{');
-            for (i, (k, item)) in entries.into_iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                write_string(k, out);
-                out.push(':');
-                write_value(item, out)?;
+            // UTF-8 byte order is code point order. Looked at here rather than relying on the map type.
+            if map.keys().is_sorted() {
+                write_entries(map.iter(), out)?;
+            } else {
+                let mut entries: Vec<_> = map.iter().collect();
+                entries.sort_by(|a, b| a.0.cmp(b.0));
+                write_entries(entries.into_iter(), out)?;
             }
-            out.push('}');
         }
     }
     Some(())
 }
 
+fn write_entries<'v>(entries: impl Iterator<Item = (&'v String, &'v Value)>, out: &mut String) -> Option<()> {
+    out.push('{');
+    for (i, (k, item)) in entries.enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        write_string(k, out);
+        out.push(':');
+        write_value(item, out)?;
+    }
+    out.push('}');
+    Some(())
+}
+
 fn write_string(s: &str, out: &mut String) {
     out.push('"');
+    if s.bytes().all(|b| matches!(b, b' '..=b'~') && b != b'"' && b != b'\\') {
+        out.push_str(s);
+        out.push('"');
+        return;
+    }
     for c in s.chars() {
         match c {
             '"' => out.push_str("\\\""),

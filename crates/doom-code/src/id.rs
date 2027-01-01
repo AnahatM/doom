@@ -144,4 +144,10 @@ mod tests {
             assert!(!counts(no), "{no}");
         }
     }
+
+    #[test]
+    fn a_word_that_ends_in_id_can_be_any_thing() {
+        assert!(names_record("hotelId") && names_record("hotelID") && names_record("my_hotelId"));
+        assert!(!names_record("hotelid") && !names_record("HOTELID") && !names_record("Id2"));
+    }
 }

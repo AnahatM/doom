@@ -1,0 +1,36 @@
+module main_test
+import main
+import board
+
+fn send(name: Str, text: Str) -> Answer {
+    let form = put(put(map(), "name", name), "text", text)
+    return main.add(request(form))
+}
+
+fn request(form: Map[Str]) -> Request {
+    return Request { method: "POST", path: map(), query: map(), form: form, headers: map(), body: "" }
+}
+
+fn test_a_message_is_shown() -> Bool {
+    send("Ann", " Hello ")
+    return board.latest(1)[0].text == "Hello"
+}
+
+fn test_an_empty_message_is_not_kept() -> Bool {
+    send("Ann", "  ")
+    return len(board.latest(1)) == 0
+}
+
+// What a visitor writes is text on the page, and never a part of it.
+fn test_a_script_is_only_text() -> Bool {
+    send("Ann", input("<script>steal()</script>"))
+    let shown = str(main.home(request(map())))
+    return text.contains(shown, "&lt;script&gt;") && !text.contains(shown, "<script>")
+}
+
+// A quote does not end the value, so the rest of it is no SQL.
+fn test_a_message_cannot_change_the_statement() -> Bool {
+    send("Ann", "first")
+    send("Bob", input("'); DROP TABLE messages; --"))
+    return len(board.latest(10)) == 2
+}

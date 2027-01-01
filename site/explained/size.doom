@@ -1,0 +1,10 @@
+module pages
+
+fn size(asked: Int) -> Int
+    ensures result >= 1 && result <= 100
+{
+    if asked > 100 { return 100 }
+    return asked
+}
+
+fn main() { print(size(int(input("size")))) }

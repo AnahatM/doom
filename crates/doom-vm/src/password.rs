@@ -32,7 +32,7 @@ pub(crate) fn random(out: &mut [u8]) -> Res<()> {
 }
 
 /// Base64 without padding, as hashes of this format use it.
-fn base64(bytes: &[u8]) -> String {
+pub(crate) fn base64(bytes: &[u8]) -> String {
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
         let bits = (0..3).fold(0u32, |n, i| n << 8 | u32::from(chunk.get(i).copied().unwrap_or(0)));

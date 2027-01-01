@@ -3,8 +3,9 @@
 
 use crate::builtins::{undecided, INVALID};
 use crate::doom::{doom, Doom, Res, FAULT, LIST_LIMIT, TEXT_LIMIT};
+use crate::joints::any_moves;
 use crate::machine::Machine;
-use crate::value::{equal, Data, Label, Text, Value};
+use crate::value::{equal, Data, Label, Text, TextBuf, Value};
 use doom_code::{limits, Builtin};
 
 const NOT_TEXT: Doom = doom("R004", "this function needs strings");
@@ -13,24 +14,24 @@ const NOT_NUMBER: Doom = doom("R004", "this function needs integers");
 const OUTSIDE: Doom = doom("R002", "index out of bounds");
 /// What handling one item costs, in bytes. The same on every platform, so that a program needs the same
 /// fuel everywhere.
-const ITEM: usize = 24;
+pub(crate) const ITEM: usize = 24;
 
 /// Most decimal places, because 10 to the 18th is the largest power of ten that is an Int.
 const MOST_PLACES: i64 = 18;
 
 /// Only a Str: markup and JSON would stop being whole.
-fn text(v: &Value) -> Res<&Text> {
+pub(crate) fn text(v: &Value) -> Res<&Text> {
     match &v.data {
         Data::Str(t) => Ok(t),
         _ => Err(NOT_TEXT),
     }
 }
 
-fn items(v: &Value) -> Res<&[Value]> {
+pub(crate) fn items(v: &Value) -> Res<&[Value]> {
     v.as_list().map(|l| l.items()).ok_or(NOT_LIST)
 }
 
-fn number(v: &Value) -> Res<i64> {
+pub(crate) fn number(v: &Value) -> Res<i64> {
     match v.data {
         Data::Int(n) => Ok(n),
         _ => Err(NOT_NUMBER),
@@ -55,12 +56,31 @@ fn byte(t: &Text, at: usize) -> usize {
     }
 }
 
-fn size(v: &Value) -> usize {
+pub(crate) fn size(v: &Value) -> usize {
     v.as_text().map_or(0, |t| t.as_str().len())
 }
 
-fn sum(sizes: impl Iterator<Item = usize>) -> usize {
+/// The character that is all of `part`. It is found in a text with less work than a longer part.
+fn only(part: &str) -> Option<char> {
+    let mut all = part.chars();
+    all.next().filter(|_| all.as_str().is_empty())
+}
+
+/// How often `part` stands in `s`.
+pub(crate) fn count(s: &str, part: &str) -> usize {
+    match only(part) {
+        Some(c) => s.matches(c).count(),
+        None => s.matches(part).count(),
+    }
+}
+
+pub(crate) fn sum(sizes: impl Iterator<Item = usize>) -> usize {
     sizes.fold(0, usize::saturating_add)
+}
+
+/// What it costs to compare each item with `wanted`. Only texts of the same length are looked at further.
+pub(crate) fn search(all: &[Value], wanted: &Value) -> usize {
+    sum(all.iter().map(|v| ITEM + if size(v) == size(wanted) { size(v) } else { 0 }))
 }
 
 /// A number such as `-12.50` or `1.2e3` in units of 10 to the power of minus `places`, rounded half away from
@@ -132,16 +152,23 @@ impl Machine<'_> {
         let third = || z.ok_or(FAULT);
         match b {
             Builtin::TextTrim | Builtin::TextLower | Builtin::TextUpper => {
-                let s = text(x)?.as_str();
+                let t = text(x)?;
+                let s = t.as_str();
                 self.spend(s.len())?;
                 // Only ASCII, so that the answer is the same with every version of Unicode, and no other
                 // letter turns into one that a check before did not see.
-                let made = match b {
-                    Builtin::TextTrim => s.trim_matches([' ', '\t', '\n', '\r', '\x0c']).to_string(),
-                    Builtin::TextLower => s.to_ascii_lowercase(),
-                    _ => s.to_ascii_uppercase(),
-                };
-                self.heap.str(made, label)
+                if b == Builtin::TextTrim {
+                    let blank = [' ', '\t', '\n', '\r', '\x0c'];
+                    let from = s.len() - s.trim_start_matches(blank).len();
+                    return self.heap.piece(
+                        (t, x.label),
+                        from..s.trim_end_matches(blank).len().max(from),
+                        label,
+                    );
+                }
+                let lower = b == Builtin::TextLower;
+                let made = if lower { s.to_ascii_lowercase() } else { s.to_ascii_uppercase() };
+                self.heap.as_before(made, (t, x.label), label)
             }
             Builtin::TextContains | Builtin::TextStartsWith | Builtin::TextEndsWith | Builtin::TextFind => {
                 let (s, part) = (text(x)?.as_str(), text(second()?)?.as_str());
@@ -168,17 +195,27 @@ impl Machine<'_> {
                 self.heap.list(made.into_iter().collect(), label)
             }
             Builtin::TextSplit => {
-                let (s, by) = (text(x)?.as_str(), text(second()?)?.as_str());
+                let (t, by) = (text(x)?, text(second()?)?.as_str());
+                let s = t.as_str();
                 if by.is_empty() {
                     return Err(INVALID);
                 }
                 self.spend(s.len().saturating_add(by.len()))?;
-                let parts = s.matches(by).count().saturating_add(1);
+                let parts = count(s, by).saturating_add(1);
                 if parts > limits::LIST {
                     return Err(LIST_LIMIT);
                 }
                 self.spend(s.len().saturating_add(parts.saturating_mul(ITEM)))?;
-                let parts = s.split(by).map(|p| self.heap.str(p.into(), label)).collect::<Res<_>>()?;
+                let mut from = 0;
+                let part = |p: &str| {
+                    let piece = from..from + p.len();
+                    from = piece.end + by.len();
+                    self.heap.piece((t, x.label), piece, label)
+                };
+                let parts = match only(by) {
+                    Some(c) => s.split(c).map(part).collect::<Res<_>>()?,
+                    None => s.split(by).map(part).collect::<Res<_>>()?,
+                };
                 self.heap.list(parts, label)
             }
             Builtin::TextJoin => {
@@ -195,14 +232,30 @@ impl Machine<'_> {
                 }
                 let bytes = whole(|t| t.as_str().len());
                 self.spend(bytes)?;
-                let mut made = String::with_capacity(bytes);
-                for (i, t) in texts.iter().enumerate() {
-                    if i > 0 {
-                        made.push_str(between.as_str());
-                    }
-                    made.push_str(t.as_str());
+                let of = second()?.label;
+                let kinds = texts.iter().zip(parts).map(|(t, item)| (*t, x.label.join(item.label)));
+                let (mut still, mut whole) = (between.still(of), between.whole(of));
+                for (t, label) in kinds.clone() {
+                    (still, whole) = (still && t.still(label), whole && t.whole(label));
                 }
-                self.heap.str(made, label)
+                if still {
+                    let mut made = String::with_capacity(bytes);
+                    for (i, t) in texts.iter().enumerate() {
+                        if i > 0 {
+                            made.push_str(between.as_str());
+                        }
+                        made.push_str(t.as_str());
+                    }
+                    return self.heap.still(made, whole, label);
+                }
+                let mut made = TextBuf::with_room(bytes);
+                for (i, (t, label)) in kinds.enumerate() {
+                    if i > 0 {
+                        made.whole(between, of)?;
+                    }
+                    made.whole(t, label)?;
+                }
+                self.heap.joined(made, None, label)
             }
             Builtin::TextReplace => {
                 let (t, old, new) = (text(x)?, text(second()?)?, text(third()?)?);
@@ -211,7 +264,7 @@ impl Machine<'_> {
                 }
                 let s = t.as_str();
                 self.spend(s.len().saturating_add(old.as_str().len()))?;
-                let found = s.matches(old.as_str()).count();
+                let found = count(s, old.as_str());
                 let after = |of: fn(&Text) -> usize| {
                     of(t)
                         .saturating_sub(found.saturating_mul(of(old)))
@@ -220,15 +273,33 @@ impl Machine<'_> {
                 if after(Text::chars) > limits::TEXT {
                     return Err(TEXT_LIMIT);
                 }
-                self.spend(after(|t| t.as_str().len()))?;
-                self.heap.str(s.replace(old.as_str(), new.as_str()), label)
+                let bytes = after(|t| t.as_str().len());
+                self.spend(bytes)?;
+                let (of, with) = (x.label, third()?.label);
+                if new.still(with) {
+                    let made = match only(old.as_str()) {
+                        Some(c) => s.replace(c, new.as_str()),
+                        None => s.replace(old.as_str(), new.as_str()),
+                    };
+                    // Often it is the line breaks that are replaced.
+                    if t.still(of) || !any_moves(&made) {
+                        return self.heap.still(made, t.whole(of) && new.whole(with), label);
+                    }
+                }
+                let (mut made, mut done) = (TextBuf::with_room(bytes), 0);
+                for (at, _) in s.match_indices(old.as_str()) {
+                    made.part(t, done..at, of)?;
+                    made.whole(new, with)?;
+                    done = at + old.as_str().len();
+                }
+                made.part(t, done..s.len(), of)?;
+                self.heap.joined(made, None, label)
             }
             Builtin::TextSlice => {
                 let t = text(x)?;
                 let (from, to) = span(second()?, third()?, t.chars())?;
                 self.spend(t.as_str().len())?;
-                let part = t.as_str().get(byte(t, from)..byte(t, to)).ok_or(FAULT)?;
-                self.heap.str(part.into(), label)
+                self.heap.piece((t, x.label), byte(t, from)..byte(t, to), label)
             }
             Builtin::ListSlice => {
                 let all = items(x)?;
@@ -260,11 +331,9 @@ impl Machine<'_> {
             Builtin::ListContains => {
                 let (all, wanted) = (items(x)?, second()?);
                 if matches!(wanted.data, Data::List(_) | Data::Map(_)) {
-                    return Err(doom("R004", "list.contains() looks for one plain value"));
+                    crate::library::single(wanted)?;
                 }
-                // Only texts of the same length are compared further than that.
-                let compared = |v: &Value| ITEM + if size(v) == size(wanted) { size(v) } else { 0 };
-                self.spend(sum(all.iter().map(compared)))?;
+                self.spend(search(all, wanted))?;
                 let mut found = false;
                 for v in all {
                     found = found || equal(v, wanted)?;
@@ -282,7 +351,7 @@ impl Machine<'_> {
                 self.spend(count.saturating_mul(ITEM))?;
                 self.heap.list((from..to).map(|n| Value::int(n, label)).collect(), label)
             }
-            _ => Err(FAULT),
+            _ => self.library(b, args, label),
         }
     }
 }

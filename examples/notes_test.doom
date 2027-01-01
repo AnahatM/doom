@@ -9,7 +9,6 @@ struct Row { id: Id }
 
 // Ann writes a note, and this is its id.
 fn anns_note() -> Str {
-    notes.main()
     notes.add(request("text", "Ann's idea"), "ann")
     return str(db.query[Row]("SELECT id FROM notes WHERE owner = 'ann'")[0].id)
 }
@@ -31,7 +30,6 @@ fn test_nobody_sees_the_notes_of_others() -> Bool {
 }
 
 fn test_text_of_a_visitor_stays_text() -> Bool {
-    notes.main()
     notes.add(request("text", input("'); DROP TABLE notes; --")), "ann")
     return len(db.query("SELECT text FROM notes")) == 1
 }

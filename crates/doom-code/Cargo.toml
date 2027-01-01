@@ -10,6 +10,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# More engines for the same patterns. The compiler for the browser would become a sixth larger with them.
+fast-patterns = ["regex/perf"]
+
 [dependencies]
 regex.workspace = true
 serde_json.workspace = true

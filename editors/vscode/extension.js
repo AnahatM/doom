@@ -27,6 +27,7 @@ function activate(context) {
     vscode.workspace.onDidCloseTextDocument((document) => tell("didClose", document)),
     vscode.languages.registerHoverProvider(files, { provideHover: hover }),
     vscode.languages.registerDefinitionProvider(files, { provideDefinition: definition }),
+    vscode.languages.registerCodeActionsProvider(files, { provideCodeActions: fixes }, { providedCodeActionKinds: [vscode.CodeActionKind.QuickFix] }),
     vscode.languages.registerDocumentSymbolProvider(files, { provideDocumentSymbols: outline }),
     vscode.languages.registerCompletionItemProvider(files, { provideCompletionItems: complete }, "."),
     { dispose: stop },
@@ -135,10 +136,25 @@ function received(method, params) {
 }
 
 /** The answer of the server to a question about a place, or null without a server. */
-async function ask(method, document, position) {
+async function ask(method, document, position, more = {}) {
   const to = server;
   if (!to || !(await to.ready)) return null;
-  return to.request(`textDocument/${method}`, { textDocument: { uri: document.uri.toString() }, position });
+  return to.request(`textDocument/${method}`, { textDocument: { uri: document.uri.toString() }, position, ...more });
+}
+
+/** The repairs that have one right answer, for the errors in these lines. */
+async function fixes(document, { start, end }) {
+  const place = ({ line, character }) => ({ line, character });
+  const about = { range: { start: place(start), end: place(end) }, context: { diagnostics: [] } };
+  return ((await ask("codeAction", document, undefined, about)) || []).map((offered) => {
+    const action = new vscode.CodeAction(offered.title, vscode.CodeActionKind.QuickFix);
+    action.edit = new vscode.WorkspaceEdit();
+    action.isPreferred = true;
+    for (const [uri, edits] of Object.entries(offered.edit.changes)) {
+      for (const e of edits) action.edit.replace(vscode.Uri.parse(uri), range(e.range), e.newText);
+    }
+    return action;
+  });
 }
 
 async function hover(document, position) {

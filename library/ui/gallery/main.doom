@@ -1,0 +1,106 @@
+// Every part of the library `ui` in every look: a small tea shop with invented orders. It keeps nothing.
+//
+//     cd library/ui
+//     doom build -o gallery.doomed
+//     doom run gallery.doomed
+module main
+import looks
+import parts
+import pictures
+import shop
+import ui
+needs http.serve("9480")
+
+route GET "/" public => front
+route GET "/look" public => change
+route GET "/{look}/{part}" public live => show
+route GET "/gallery/pictures/{name}" public => picture
+route POST "/{look}/forms" public live => order
+route POST "/{look}/pictures" public upload live => take
+
+fn main() {}
+
+fn front(req: Request) -> Answer { return redirect("/Auto.Own/shop") }
+
+pub fn change(req: Request) -> Answer {
+    let look = looks.from_form(req.query)
+    let part = req.query["part"] ?? "shop"
+    return redirect("/{look}/{part}")
+}
+
+pub fn show(req: Request) -> Answer {
+    let look = looks.read(req.path["look"] ?? "")
+    let part = req.path["part"] ?? ""
+    let asked = req.query["done"] ?? ""
+    let site = site(look, part) with { toast: said(asked) }
+    let chooser = looks.chooser(look, part)
+    if part == "shop" { return page(shop.board(site, chooser)) }
+    if part == "parts" { return page(parts.all(site, chooser)) }
+    if part == "tables" { return page(shop.orders(site, chooser, req.query)) }
+    if part == "forms" { return page(shop.order_page(site, chooser, shop.order_form(look.text))) }
+    if part == "pictures" { return page(pictures_page(site, chooser, pictures.form(look.text))) }
+    if part == "charts" { return page(parts.charts(site, chooser)) }
+    if part == "door" { return page(ui.door(site, "Sign in", parts.log_in())) }
+    return not_found(ui.problem(site, "Not found", "There is no page with this address."))
+}
+
+pub fn order(req: Request) -> Answer {
+    let look = looks.read(req.path["look"] ?? "")
+    let form = ui.filled(shop.order_form(look.text), req.form)
+    if ui.value(form, "tea") == "sencha" && ui.number_of(form, "grams") > 500 {
+        form = ui.wrong(form, "grams", "Only 500 grams of Sencha are left.")
+    }
+    if !form.ok { return page(shop.order_page(site(look, "forms"), looks.chooser(look, "forms"), form)) }
+    let look = look.text
+    return redirect("/{look}/shop?done=order")
+}
+
+// What an address may say, and in which words.
+fn said(done: Str) -> Str {
+    if done == "order" { return "Your order is on its way." }
+    return if done == "picture" { "The picture is on the shelf." } else { "" }
+}
+
+fn pictures_page(site: ui.Site, chooser: Html, form: ui.Form) -> Html {
+    return ui.view(site with { lead: "This page really takes a picture." }, "Pictures", [
+        chooser,
+        ui.split([ui.section("Labels", [pictures.shelf()])], [ui.card("Send one", [ui.show(form)])])
+    ])
+}
+
+pub fn picture(req: Request) -> Answer { return pictures.picture(req.path["name"] ?? "") }
+
+pub fn take(req: Request, files: Map[Upload]) -> Answer {
+    let look = looks.read(req.path["look"] ?? "")
+    let form = ui.filled(pictures.form(look.text), req.form)
+    match pictures.store(form, files) {
+        some(again) => { return page(pictures_page(site(look, "pictures"), looks.chooser(look, "pictures"), again)) }
+        none => {}
+    }
+    let look = look.text
+    return redirect("/{look}/pictures?done=picture")
+}
+
+fn site(look: looks.Chosen, part: Str) -> ui.Site {
+    let at = text.url("/{look.text}/")
+    return ui.site("Leaf & Kettle") with {
+        home: "{at}shop",
+        theme: look.theme,
+        accent: look.accent,
+        layout: look.layout,
+        tight: look.tight,
+        soft: look.soft,
+        face: look.face,
+        nav: [
+            ui.to("{at}shop", "Shop"),
+            ui.to("{at}tables", "Orders") with { note: "48" },
+            ui.to("{at}forms", "New order"),
+            ui.to("{at}pictures", "Pictures"),
+            ui.to("{at}charts", "Charts"),
+            ui.to("{at}parts", "All parts")
+        ],
+        here: "{at}{part}",
+        user: "Ann Lee",
+        foot: [ui.say("The gallery of ui, the page library of Doom"), ui.link("{at}door", "Signing in"), ui.link("{at}missing", "Not found")]
+    }
+}

@@ -1,0 +1,20 @@
+//! Joined name
+module notes
+needs db, http.serve("8080")
+
+login "/login" accounts => frame
+route GET "/notes/{folder}" login => show
+
+struct Note { text: Str }
+
+fn frame(title: Str, form: Html) -> Html { return html("<h1>{title}</h1>{form}") }
+
+fn show(req: Request, user: Str) -> Json {
+    let folder = req.path["folder"] ?? ""
+    let place = "{user}{folder}"
+    return json(db.query[Note]("SELECT text FROM notes WHERE place = {place}"))
+}
+
+fn main() {
+    db.exec("CREATE TABLE notes (place TEXT, text TEXT)")
+}

@@ -1,0 +1,30 @@
+# The gallery: every part of the library in every look, and the tests of both.
+#
+#     doom test
+#     doom build -o gallery.doomed
+#     doom run gallery.doomed
+#
+# Whoever changes a module of the library writes its new digest here. The error B015 names it.
+
+[package]
+name = "ui_gallery"
+version = "0.1.0"
+entry = "gallery/main.doom"
+
+[grants]
+"http.serve" = ["9480"]
+"fs.read" = ["pictures/"]      # what visitors sent to the page with the pictures
+"fs.write" = ["pictures/"]
+
+[dependencies.ui]
+path = "."
+
+[dependencies.ui.sha256]
+ui = "30ee6a017bb3dc714423ef3853507c00d09a1e002e274bb758cc8a9fccd518f8"
+ui_chart = "2ba6e8a10ac4b92746680908ce704a5931220b0ad7b51e2745607a4653951d1f"
+ui_form = "08bf6f7c689569f141090b163d5ea2dcd7dff3d212679d3eac16a6dc873e85bf"
+ui_part = "22b0b31feeaceb8b4c1f0ed5d1ae00c02a68e0cde82664b14fc804adbdcaa735"
+ui_style = "118e670b444550b4ba771aa11afed06379f7dae4d103f85d535fdc2a8161771c"
+ui_text = "6165f43b23756f8f979457dd4fecddf34beaa426016f63edfa2b308c6016fb93"
+
+[dependencies.ui.grants]        # it asks for nothing and gets nothing

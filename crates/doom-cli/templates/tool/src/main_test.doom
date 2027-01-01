@@ -1,0 +1,18 @@
+module main_test
+import main
+import sales
+
+fn sale(line: Str) -> List[sales.Sale] {
+    return match sales.read(line) { some(sale) => [sale], none => [] }
+}
+
+fn test_a_line_is_read() -> Bool { return sales.total(sale("Tea, 3, 4.50")) == 1350 }
+
+fn test_any_line_is_read_or_skipped(line: Str) -> Bool { return sales.total(sale(line)) >= 0 }
+
+fn test_money_has_two_places() -> Bool { return sales.money(1205) == "12.05" && sales.money(7) == "0.07" }
+
+// Whoever gives the name cannot leave the folder.
+fn r021_no_way_out_of_the_folder() { main.report(input("../Doomfile")) }
+
+fn r050_a_missing_file_stops_the_program() { main.report("nothing") }

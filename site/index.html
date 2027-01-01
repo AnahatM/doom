@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Doom: a secure programming language for people and AI agents</title>
-<meta name="description" content="A secure programming language: SQL injection, leaked keys and broken access control are compile errors, and the machine checks again. Try it in your browser.">
+<meta name="description" content="A secure programming language that looks like Rust: SQL injection, leaked keys and broken access control do not compile. With accounts, live pages and AI tools.">
 <link rel="canonical" href="{{site}}">
 <meta property="og:url" content="{{site}}">
 <meta property="og:site_name" content="Doom">
 <meta property="og:title" content="Doom: the programming language with built-in security">
-<meta property="og:description" content="Security enforced at the machine level. Try to break it in your browser.">
-<meta property="og:image" content="{{site}}assets/social-preview.png">
+<meta property="og:description" content="Security enforced at the machine level. Accounts, live pages and tools for AI agents are part of the language. Try to break it in your browser.">
+<meta property="og:image" content="{{site}}assets/social-preview.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="The logo of Doom, a programming language with built-in security">
+<meta property="og:image:alt" content="Insecure code is doomed. Doom, the programming language with built-in security">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="{{lime}}">
@@ -149,10 +149,32 @@
 </section>
 
 <section class="row kit" data-runes="take what you need and ship it sealed" id="examples" aria-labelledby="examples-title">
-  <header class="rail"><h2 id="examples-title">The arsenal</h2><p>Web server, log-in, SQLite, HTTPS, JSON, passwords and signing are part of the language.</p><a href="docs/cookbook">More in the cookbook</a></header>
+  <header class="rail"><h2 id="examples-title">The arsenal</h2><p>Looks like Rust. No borrow checker. Web server, accounts, SQLite, HTTPS, JSON and signing are part of the language.</p><a href="docs/cookbook">More in the cookbook</a></header>
   <div class="stage">
   <div class="tabs" role="tablist" aria-label="Examples">{{sampletabs}}</div>
   {{samples}}
+  </div>
+</section>
+
+<section class="row built" id="built" aria-labelledby="built-title">
+  <header class="rail"><h2 id="built-title">Three apps. No&nbsp;script of&nbsp;yours</h2><p>Pages, forms, tables and charts come with Doom. So do the parts where apps usually break.</p><a href="docs/ui">The library for pages</a></header>
+  <div class="stage">
+  <div class="deck">{{windows}}</div>
+  <ul class="powers">
+    <li><button type="button" class="pane" data-window="0" aria-pressed="true">{{icon:lock}}<b>Accounts in one line</b><span>Second factor, a way back in, all sessions.</span><code class="doom">login "/login" accounts second_factor => frame</code></button></li>
+    <li><button type="button" class="pane" data-window="1" aria-pressed="false">{{icon:page}}<b>Live pages</b><span>Somebody answers, and every screen knows.</span><code class="doom">route GET "/desk/{ticket}" login shared live "10s" => work</code></button></li>
+    <li><button type="button" class="pane" data-window="2" aria-pressed="false">{{icon:machine}}<b>Tools for AI agents</b><span>“reads” is a promise. A DELETE does not compile.</span><code class="doom">tool find_suspects guard(client) shared reads => find_suspects</code></button></li>
+  </ul>
+  </div>
+</section>
+
+<section class="row reasons" data-runes="ask the judge and the judge gives a reason" id="reasons" aria-labelledby="reasons-title">
+  <header class="rail"><h2 id="reasons-title">It tells you why</h2><p>Which value breaks a promise. What a program may do that it could not do yesterday.</p><a href="docs/contracts">Contracts and proofs</a></header>
+  <div class="stage">
+  <div class="cases">
+    <div class="case pane"><p class="asked"><code>doom prove</code><span>before anybody runs it</span></p>{{proof}}</div>
+    <div class="case pane"><p class="asked"><code>doom review</code><span>before you say yes</span></p>{{review}}</div>
+  </div>
   </div>
 </section>
 
@@ -221,6 +243,7 @@
 <section class="start" aria-labelledby="start-title" data-pool>
   <pre class="tide ink" data-rows="34" aria-hidden="true"></pre>
   <h2 id="start-title">Meet your doom</h2>
+  <p class="year">The definitive language for 2027</p>
   <div class="split">
     <div class="box"><pre tabindex="0"><code id="install">doom new shop
 cd shop

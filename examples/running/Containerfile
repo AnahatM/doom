@@ -1,0 +1,15 @@
+# A deployed program in a container (docs/running.md). Beside it: doom for Linux, the Deployfile, the public keys,
+# shop.deployed and entrypoint.sh. The private key of the server stays where the program was deployed.
+FROM debian:bookworm-slim
+COPY doom /usr/local/bin/doom
+COPY Deployfile *.doomkey.pub shop.deployed /srv/shop/
+COPY entrypoint.sh /entrypoint.sh
+RUN useradd --system --uid 10001 shop \
+ && mkdir -p /srv/shop/data /srv/shop/files \
+ && chown shop /srv/shop/data /srv/shop/files \
+ && chmod 755 /usr/local/bin/doom /entrypoint.sh
+USER shop
+WORKDIR /srv/shop
+VOLUME ["/srv/shop/data", "/srv/shop/files"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=20s CMD ["doom", "status", "9100", "--ready"]
+ENTRYPOINT ["/entrypoint.sh"]

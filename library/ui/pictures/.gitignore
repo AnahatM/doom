@@ -1,0 +1,3 @@
+# The pictures that visitors sent stay out of the repository.
+*
+!.gitignore

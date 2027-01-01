@@ -1,0 +1,22 @@
+module check_test
+import main
+needs fs.read("out/"), fs.write("data/")
+
+fn written(log: Str) -> Str {
+    fs.write("data/day.log", log)
+    main.report("day")
+    return text.trim(fs.read("out/day.txt"))
+}
+
+fn test_the_example() -> Bool {
+    let log = "a GET /tea 200\na GET /tea 200\nnonsense\n\nb GET /no 404\n"
+    return written(log) == "3 requests, 1 skipped\n200 2\n404 1"
+}
+
+fn test_statuses_are_in_order() -> Bool {
+    return written("a GET / 500\na GET / 200\na GET / 301") == "3 requests, 0 skipped\n200 1\n301 1\n500 1"
+}
+
+fn test_an_empty_log() -> Bool { return written("") == "0 requests, 0 skipped" }
+
+fn r021_no_way_out_of_the_folder() { main.report(input("../../other")) }

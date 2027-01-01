@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "reference"))
 sys.dont_write_bytecode = True
 import doom
 
+# No input has a line break: `print` writes one beside other text as an escape, which the reference predates (lines.json).
 INPUTS, SECRETS, FUEL = {"i": "12"}, {"K": "k3y"}, 3000
 TEXTS = ['"a"', '"-7"', '"12"', '"<b>&\'"', '"h\u00e9"', '""', '"x{{y}}"']
 PATTERNS = ["[a-z]+", "-?[0-9]+", "(a|b)*", "[-a-zA-Z0-9 <>&']*"]

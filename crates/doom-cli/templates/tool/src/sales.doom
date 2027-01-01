@@ -1,0 +1,34 @@
+// Adds up sales. This module only calculates, so it needs nothing.
+module sales
+
+// With these limits no sum of sales is too large for an Int, and `doom prove` can show it.
+pub struct Sale { product: Str, count: Int, cents: Int }
+    keeps count > 0 && count <= 10000
+    keeps cents > 0 && cents <= 100000000
+
+// A line such as `Tea,3,4.50`, or none if it is something else.
+pub fn read(line: Str) -> Option[Sale] {
+    let cells = text.split(line, ",")
+    if len(cells) != 3 { return none }
+    let count = text.decimal(text.trim(cells[1]), 0) else { return none }
+    let cents = text.decimal(text.trim(cells[2]), 2) else { return none }
+    if count < 1 || count > 10000 || cents < 1 || cents > 100000000 { return none }
+    return some(Sale { product: text.trim(cells[0]), count: count, cents: cents })
+}
+
+pub fn total(sales: List[Sale]) -> Int
+    ensures result >= 0
+{
+    let cents = 0
+    for sale in sales { cents = cents + sale.count * sale.cents }
+    return cents
+}
+
+// 1250 is "12.50".
+pub fn money(cents: Int) -> Str
+    requires cents >= 0
+{
+    let whole = cents / 100
+    let rest = text.pad(str(cents % 100), 2, "0")
+    return "{whole}.{rest}"
+}

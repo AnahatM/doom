@@ -14,7 +14,7 @@ fn all() -> impl Iterator<Item = Builtin> {
 
 #[test]
 fn none_of_them_takes_a_secret() {
-    assert_eq!(all().count(), 17);
+    assert_eq!(all().count(), 36);
     for b in all() {
         let n = b.runtime_arity();
         for at in 0..n {
@@ -38,12 +38,12 @@ fn none_of_them_takes_a_secret() {
 
 /// Calls each function in a way that works, with the input `q` as argument `at`, and gives the calls.
 fn with_input(b: Builtin, input: &[Value]) -> Vec<Vec<Value>> {
-    // Constants: 2 is "a", 3 is 0, 4 is 1.
+    // Constants: 2 is "a", 3 is 0, 4 is 1, 6 is a form of a date.
     let (a, zero, one) = (vec![c(2)], vec![c(3)], vec![c(4)]);
     let of = |x: &[Value]| [x, &[list(1)]].concat();
     let x = input.to_vec();
     let args: Vec<Vec<Vec<Value>>> = match b {
-        Builtin::TextTrim | Builtin::TextLower | Builtin::TextUpper => vec![vec![x]],
+        Builtin::TextTrim | Builtin::TextLower | Builtin::TextUpper | Builtin::TextLine => vec![vec![x]],
         Builtin::TextJoin => vec![vec![of(&x), a.clone()], vec![[c(2), c(2), list(2)].to_vec(), x]],
         Builtin::TextReplace => {
             vec![
@@ -58,14 +58,41 @@ fn with_input(b: Builtin, input: &[Value]) -> Vec<Vec<Value>> {
         Builtin::ListReverse | Builtin::ListSort => vec![vec![of(&x)]],
         Builtin::ListContains => vec![vec![of(&x), a.clone()], vec![of(&a), x]],
         Builtin::ListRange => return Vec::new(),
+        Builtin::TimeParse | Builtin::TextLines => vec![vec![x]],
+        Builtin::ListUnique => vec![vec![of(&x)]],
+        Builtin::ListJoin => vec![vec![of(&x), of(&a)], vec![of(&a), of(&x)]],
+        Builtin::ListIndex => vec![vec![of(&x), a.clone()], vec![of(&a), x]],
+        Builtin::TextRepeat | Builtin::TextPad | Builtin::TextPadEnd => numbers(b, x),
+        Builtin::TimeText | Builtin::TimeDay => numbers(b, x),
+        Builtin::TimeParts | Builtin::TimeOf | Builtin::TimeFormat | Builtin::TimeAddMonths => numbers(b, x),
+        Builtin::ListSum | Builtin::ListMin | Builtin::ListMax => numbers(b, x),
         _ => vec![vec![x.clone(), a.clone()], vec![a, x]],
     };
     args.into_iter().map(|args| [args.concat(), vec![call(b)]].concat()).collect()
 }
 
+/// The arguments of a function that takes numbers, with one that was counted in the input.
+fn numbers(b: Builtin, x: Vec<Value>) -> Vec<Vec<Vec<Value>>> {
+    let n = [&x[..], &[c(2), call(Builtin::TextCount)]].concat();
+    let (a, zero, one) = (vec![c(2)], vec![c(3)], vec![c(4)]);
+    match b {
+        Builtin::TextRepeat => vec![vec![x, one], vec![a, n]],
+        Builtin::TextPad | Builtin::TextPadEnd => {
+            vec![vec![x.clone(), one.clone(), a.clone()], vec![a.clone(), n, a]]
+        }
+        Builtin::TimeText | Builtin::TimeDay | Builtin::TimeParts => vec![vec![n]],
+        Builtin::TimeOf => {
+            (0..3).map(|at| (0..3).map(|i| if i == at { &n } else { &one }.clone()).collect()).collect()
+        }
+        Builtin::TimeFormat => vec![vec![n, vec![c(6)]]],
+        Builtin::TimeAddMonths => vec![vec![n.clone(), zero.clone()], vec![zero, n]],
+        _ => vec![vec![[n, vec![list(1)]].concat()]],
+    }
+}
+
 #[test]
 fn untrusted_text_stays_untrusted() {
-    let consts = json!(["q", "a", 0, 1, "SELECT 1"]);
+    let consts = json!(["q", "a", 0, 1, "SELECT 1", "YYYY"]);
     let input = [c(1), json!(["CALLB", "input", 1])];
     for b in all() {
         for made in with_input(b, &input) {
@@ -99,6 +126,10 @@ fn a_changed_name_is_not_who_is_signed_in() {
         assert_eq!(run([sorted.clone(), item(3)].concat()), "R037", "{}", b.name());
         assert_eq!(run([sorted, item(4)].concat()), "", "{}", b.name());
     }
+    let joined =
+        all_of_it(Builtin::ListJoin, &[[user(), vec![list(1)]].concat(), [part(5), vec![list(1)]].concat()]);
+    assert_eq!(run([joined.clone(), item(3)].concat()), "");
+    assert_eq!(run([joined, item(4)].concat()), "R037");
 }
 
 #[test]

@@ -75,7 +75,11 @@ impl Kind {
                     Some((module, short)) => (modules.iter().position(|m| m.name == module)?, short),
                     None => (at, name),
                 };
-                let found = modules.get(at)?.structs.iter().find(|s| s.name == short)?;
+                let named =
+                    |at: usize| Some((at, modules.get(at)?.structs.iter().find(|s| s.name == short)?));
+                // Or in a module that this one passes on.
+                let passed = || doom_check::passed_on(modules).get(at)?.iter().find_map(|at| named(*at));
+                let (at, found) = named(at).or_else(passed)?;
                 let field = |p: &Param| Some((p.name.clone(), Kind::of(&p.ty, modules, at, depth)?));
                 Kind::Struct(name.into(), found.fields.iter().map(field).collect::<Option<_>>()?)
             }

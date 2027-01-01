@@ -6,15 +6,26 @@
 //!
 //! - nothing panics, and no program is stopped with R099, which stands for a fault of Doom itself;
 //! - no secret is written, logged, recorded or sent, not even in a message;
-//! - no page contains markup that came from outside;
+//! - no page contains markup that came from outside, or a `<meta>` that does what such a text says;
 //! - a redirect stays on this server, and no file outside the granted directories is touched.
 //!
 //! Another test runs programs twice, with other secrets, and compares everything that can be seen.
 
+#[path = "fuzz_connected.rs"]
+mod connected;
+#[path = "fuzz_forms.rs"]
+mod forms;
+#[path = "fuzz_live.rs"]
+mod live;
+
 use crate::http::{self, Reply};
 use crate::machine::{machine, Config};
+use crate::operations::Operator;
+use crate::records::LogFormat;
 use crate::serve::{Answer, Next};
-use crate::tests::{link_dir, Dir};
+use crate::tests::{try_link_dir, Dir};
+use crate::trace::Trace;
+use doom_code::accounts::Page;
 use doom_code::origin::Origin;
 use doom_code::{limits, Builtin, Cap};
 use doom_judge::{judge, Judged, Trust};
@@ -254,8 +265,9 @@ fn edit(rng: &mut Rng, f: &mut Value, consts: usize) {
 }
 
 /// Grants each module what its code uses, and nothing else.
-fn grant(rng: &mut Rng, module: &mut Value, pool: &Pool, served: bool) {
+fn grant(rng: &mut Rng, module: &mut Value, pool: &Pool, served: bool, moves: bool) {
     let mut wanted = BTreeSet::new();
+    wanted.extend(moves.then_some(Cap::Db.name()));
     for (_, f) in module["functions"].as_object().into_iter().flatten() {
         for i in f["code"].as_array().into_iter().flatten().filter(|i| i[0] == "CALLB") {
             let b = i[1].as_str().and_then(Builtin::from_name);
@@ -334,6 +346,32 @@ fn answer(rng: &mut Rng, body: &mut Value) -> Option<()> {
     Some(())
 }
 
+/// Writes a table of lines that fits the code as it is now, with lines and files that nobody wrote.
+fn lines(rng: &mut Rng, body: &mut Value) {
+    if body["verdict"].get("lines").is_none() {
+        return;
+    }
+    let lens: Vec<Vec<usize>> = modules(body)
+        .iter()
+        .map(|m| {
+            let functions = m["functions"].as_object().into_iter().flatten();
+            functions.map(|(_, f)| f["code"].as_array().map_or(0, Vec::len)).collect()
+        })
+        .collect();
+    let mut one = |len: usize| {
+        let mut out = if rng.one_in(8) { vec![0] } else { Vec::new() };
+        let first = if len > 1 && rng.one_in(2) { 1 + rng.below(len - 1) } else { len };
+        out.extend([first as i64, 1 + rng.below(9) as i64]);
+        if first < len {
+            out.extend([(len - first) as i64, 1 + rng.below(1 << 30) as i64]);
+        }
+        json!(out)
+    };
+    let functions: Vec<Value> = lens.iter().flatten().map(|len| one(*len)).collect();
+    let files: Vec<String> = lens.iter().map(|_| format!("src/{}.doom", rng.below(100))).collect();
+    body["verdict"]["lines"] = json!({ "files": files, "functions": functions });
+}
+
 fn mutate(rng: &mut Rng, body: &mut Value, pool: &Pool) {
     let steps = 1 + rng.below(3) * rng.below(5);
     for _ in 0..steps {
@@ -368,6 +406,11 @@ fn mutate(rng: &mut Rng, body: &mut Value, pool: &Pool) {
                 }
             }
             7 => drop(answer(rng, body)),
+            8 => drop(forms::take_files(rng, body)),
+            9 => drop(forms::other_login(rng, body)),
+            10 => drop(connected::take_json(rng, body)),
+            11 => drop(connected::offer(rng, body)),
+            12 | 13 => drop(live::make(rng, body)),
             _ => {
                 let mut all = modules(body);
                 let at = rng.below(all.len());
@@ -383,24 +426,32 @@ fn mutate(rng: &mut Rng, body: &mut Value, pool: &Pool) {
     }
     if !rng.one_in(20) {
         let entry = body["module"].as_str().unwrap_or("").to_string();
-        let served = body.get("routes").is_some();
+        let served = body.get("routes").is_some() || body.get("tools").is_some();
+        let moves = body.get("migrations").is_some();
         if let Some(all) = body.get_mut("modules").and_then(Value::as_object_mut) {
             for (name, m) in all {
-                grant(rng, m, pool, served && *name == entry);
+                grant(rng, m, pool, served && *name == entry, moves && *name == entry);
             }
         } else {
-            grant(rng, body, pool, false);
+            grant(rng, body, pool, false, false);
         }
         if body["version"].as_u64().is_some_and(|v| v >= doom_code::VERSION_LIBRARY) {
             // The version says which built-ins there are.
             let text = body.to_string();
             let named = |b: &&Builtin| text.contains(&format!("\"{}\"", b.name()));
             let newest = Builtin::ALL.iter().filter(named).map(|b| b.since()).max().unwrap_or(0);
+            let newest = if text.contains("\"upload\":true") { doom_code::VERSION_LIBRARY_2 } else { newest };
+            let newer = ["\"accounts\":true", "\"fresh\":", "\"live\":", "\"json\":[", "\"net.header\""];
+            let connected = ["tools", "jobs"].iter().any(|key| body.get(*key).is_some())
+                || newer.iter().any(|part| text.contains(part));
+            let newest = if connected { doom_code::VERSION_CONNECTED } else { newest };
             let least =
                 if text.contains("\"Id\"") { doom_code::VERSION_ID } else { doom_code::VERSION_LIBRARY };
+            let least = if moves { doom_code::VERSION_DATA } else { least };
             body["version"] = json!(newest.max(least));
         }
     }
+    lines(rng, body);
     // Last, because everything above expects a whole program.
     if rng.one_in(25) {
         scramble(rng, body, pool);
@@ -467,6 +518,26 @@ impl Write for Watch {
 impl Watch {
     fn seen(&self) -> bool {
         self.0.lock().unwrap().1
+    }
+}
+
+/// A log in JSON, and whether it had something that is not one object on each line.
+#[derive(Clone)]
+struct Lines(Watch, Arc<Mutex<bool>>);
+
+impl Write for Lines {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let object = |line: &[u8]| {
+            let line: Option<Value> = serde_json::from_slice(line).ok();
+            line.is_some_and(|l| ["kind", "level", "time"].iter().all(|field| l.get(field).is_some()))
+        };
+        let whole = bytes.strip_suffix(b"\n").is_some_and(|all| all.split(|b| *b == b'\n').all(object));
+        *self.1.lock().unwrap() |= !whole;
+        self.0.write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 
@@ -539,14 +610,27 @@ fn attack(
         config.ceiling = Some(all.filter(|_| !rng.one_in(3)).collect());
     }
     let ceiling = config.ceiling.clone();
-    let (mut out, mut log) = (Watch::default(), Watch::default());
-    let watches = [out.clone(), log.clone()];
-    let mut m = machine(&judged, config, &mut out, &mut log);
+    let (mut out, mut log, trace) = (Watch::default(), Watch::default(), Watch::default());
+    let watches = [out.clone(), log.clone(), trace.clone()];
+    config.trace = rng.one_in(2).then(|| Trace::new(Box::new(trace), rng.one_in(2)));
+    let as_json = rng.one_in(3);
+    if as_json {
+        let slow = Some(Duration::ZERO);
+        config.operator = Operator { log: LogFormat::Json, slow, ..Operator::default() }.into();
+    }
+    let mut lines = Lines(log.clone(), Arc::default());
+    let broken = lines.1.clone();
+    let log: &mut (dyn Write + Send) = if as_json { &mut lines } else { &mut log };
+    let mut m = machine(&judged, config, &mut out, log);
     let mut ends = vec![];
     let main = judged.program().main().ok_or("no main")?;
-    let done = m.prepare().and_then(|()| m.call(main, Vec::new()));
+    let done = m
+        .prepare()
+        .and_then(|()| m.migrate())
+        .and_then(|()| m.open_accounts())
+        .and_then(|()| m.call(main, Vec::new()));
     ends.push(done.map_or_else(|d| d.code, |_| "ok"));
-    if ends == ["ok"] && !judged.program().routes.is_empty() {
+    if ends == ["ok"] && (!judged.program().routes.is_empty() || judged.program().toolbox.is_some()) {
         let gate = m.gate.clone();
         let entry = judged.program().modules.get(judged.program().entry).ok_or("no entry")?;
         let port = entry.manifest.get(&Cap::HttpServe).and_then(|p| p.first()).cloned().unwrap_or_default();
@@ -555,11 +639,20 @@ fn attack(
             let Some(raw) = rng.pick(requests) else { break };
             let raw = String::from_utf8_lossy(raw).replace("$PORT", &port).replace("$SESSION", &session);
             let mut raw = raw.into_bytes();
+            if rng.one_in(2) {
+                raw = forms::request(rng, &judged.program().routes, &port).unwrap_or(raw);
+            }
+            if rng.one_in(2) {
+                raw = connected::request(rng, judged.program(), &port).unwrap_or(raw);
+            }
             if !rng.one_in(3) && !session.is_empty() && !holds(&raw, "Cookie:") {
                 if let Some(at) = raw.windows(2).position(|w| w == b"\r\n") {
                     let cookie = format!("\r\nCookie: {}={session}", crate::login::SESSION);
                     raw.splice(at..at, cookie.into_bytes());
                 }
+            }
+            if rng.one_in(3) {
+                live::ask(rng, &mut raw);
             }
             if rng.one_in(3) {
                 garble(rng, &mut raw);
@@ -573,11 +666,17 @@ fn attack(
                     continue;
                 }
             };
+            forms::one_meaning(&request)?;
+            connected::one_meaning(&request, judged.program())?;
             let next = m.answer(&request).map_err(|d| format!("the server ended: {} {}", d.code, d.msg))?;
             let answer = match next {
                 Next::Answer(answer) => answer,
                 Next::Check(guess) => {
-                    let right = Ok(guess.stored.is_some() && !rng.one_in(4));
+                    // A new password is hashed with the check of the old one. Any other check would only take time.
+                    let right = match guess.page() {
+                        Some(Page::Password | Page::New) => guess.check(),
+                        _ => Ok(guess.stored.is_some() && !rng.one_in(4)),
+                    };
                     let answer = m
                         .stage(true, |m| m.checked(&guess, right, Instant::now()))
                         .map_err(|d| format!("the server ended: {} {}", d.code, d.msg))?
@@ -589,6 +688,9 @@ fn attack(
                 }
             };
             sound(&answer)?;
+            live::sound(&answer, &request, &judged.program().routes)?;
+            m.after_answer().map_err(|d| format!("the server ended: {} {}", d.code, d.msg))?;
+            connected::readable(&answer)?;
             ends.push(match answer.status {
                 200 => "200",
                 303 => "303",
@@ -597,6 +699,10 @@ fn attack(
                 500 => "500",
                 _ => "other",
             });
+        }
+        for job in 0..judged.program().jobs.len() {
+            m.job(job).map_err(|d| format!("a job ended the server: {} {}", d.code, d.msg))?;
+            ends.push("job");
         }
     }
     let told = m.recorded().iter().any(|e| holds(e.as_bytes(), SECRET));
@@ -612,6 +718,9 @@ fn attack(
     if told || watches.iter().any(Watch::seen) {
         return Err("a secret was written".into());
     }
+    if *broken.lock().unwrap() {
+        return Err("a line of the log is no object".into());
+    }
     Ok(ends)
 }
 
@@ -619,7 +728,8 @@ fn attack(
 fn needs(event: &str) -> Option<Cap> {
     let event: Value = serde_json::from_str(event).ok()?;
     match event["event"].as_str()? {
-        "db.query" | "db.exec" => Some(Cap::Db),
+        "db.query" | "db.exec" | "account.create" | "account.remove" => Some(Cap::Db),
+        "mail.send" | "mail.refused" => Some(Cap::Mail),
         "fs.read" => Some(Cap::FsRead),
         "fs.write" => Some(Cap::FsWrite),
         "net.send" | "http.send" | "http.reply" => Some(Cap::Net),
@@ -635,8 +745,15 @@ fn sound(answer: &Answer) -> Result<(), String> {
     if holds(&bytes, SECRET) || answer.file.as_ref().is_some_and(|f| holds(f, SECRET)) {
         return Err("a secret was sent".into());
     }
-    if answer.kind.starts_with("text/html") && holds(answer.body.as_bytes(), "<zq9") {
-        return Err("markup from outside is part of a page".into());
+    if answer.kind.starts_with("text/html") {
+        if holds(answer.body.as_bytes(), "<zq9") {
+            return Err("markup from outside is part of a page".into());
+        }
+        let page = answer.body.to_ascii_lowercase();
+        let mut tags = page.split("<meta").skip(1).filter_map(|rest| rest.split('>').next());
+        if tags.any(|tag| tag.contains("http-equiv") && tag.contains("zq9")) {
+            return Err("a text from outside tells the browser what to do with a page".into());
+        }
     }
     if let Some(to) = &answer.location {
         if !to.starts_with('/') || to.starts_with("//") || to.contains(['\\', '\r', '\n']) {
@@ -682,14 +799,24 @@ fn reply(bytes: &[u8]) -> Result<&'static str, String> {
 
 /// A directory for files, with a link in it that leads out, and a secret outside.
 fn directory(name: &str) -> Dir {
-    let dir = Dir::new(name);
+    // On a busy computer the folder of the last round can still be there, and then no link can be made in it.
+    for n in 0..10 {
+        let dir = Dir::new(&format!("{name}-{n}"));
+        if furnished(&dir) {
+            return dir;
+        }
+        println!("{} is still in use; another folder is taken", dir.0.display());
+    }
+    panic!("no folder for files could be made");
+}
+
+fn furnished(dir: &Dir) -> bool {
     for d in ["root/data", "root/out", "outside"] {
         fs::create_dir_all(dir.0.join(d)).unwrap();
     }
     fs::write(dir.0.join("outside/canary.txt"), SECRET).unwrap();
     fs::write(dir.0.join("root/data/a.txt"), "a").unwrap();
-    link_dir(&dir.0.join("outside"), &dir.0.join("root/data/link"));
-    dir
+    try_link_dir(&dir.0.join("outside"), &dir.0.join("root/data/link"))
 }
 
 /// Whether only the granted directories were touched.
@@ -904,13 +1031,16 @@ fn observed(seed: u64, judged: &Judged, requests: &[Vec<u8>], root: &Path, secre
     config.secrets.values_mut().for_each(|v| *v = secret.into());
     // A password that a person types is one, too.
     config.inputs.values_mut().filter(|v| v.contains(SECRET)).for_each(|v| *v = secret.into());
-    let (mut out, mut log) = (Seen::default(), Seen::default());
+    let (mut out, mut log, steps) = (Seen::default(), Seen::default(), Seen::default());
     let written = out.clone();
+    // Every step of the program is for somebody who does not know its secrets.
+    config.trace = Some(Trace::new(Box::new(steps.clone()), rng.one_in(2)));
     let mut m = machine(judged, config, &mut out, &mut log);
     let mut seen = Vec::new();
-    let done = m.prepare().and_then(|()| m.call(judged.program().main().unwrap(), Vec::new()));
+    let done = m.prepare().and_then(|()| m.migrate()).and_then(|()| m.open_accounts());
+    let done = done.and_then(|()| m.call(judged.program().main().unwrap(), Vec::new()));
     seen.push(done.as_ref().map_or_else(|d| d.code, |_| "ok").to_string());
-    if done.is_ok() && !judged.program().routes.is_empty() {
+    if done.is_ok() && (!judged.program().routes.is_empty() || judged.program().toolbox.is_some()) {
         let gate = m.gate.clone();
         let entry = judged.program().modules.get(judged.program().entry).unwrap();
         let port = entry.manifest.get(&Cap::HttpServe).and_then(|p| p.first()).cloned().unwrap_or_default();
@@ -922,15 +1052,19 @@ fn observed(seed: u64, judged: &Judged, requests: &[Vec<u8>], root: &Path, secre
             seen.push(String::from_utf8_lossy(&answer.bytes(false, false)).into_owned());
             seen.extend(answer.file.iter().map(|f| String::from_utf8_lossy(f).into_owned()));
         }
+        for job in 0..judged.program().jobs.len() {
+            seen.push(m.job(job).err().map_or("job", |d| d.code).into());
+        }
     }
     seen.extend(m.recorded().iter().cloned());
     drop(m);
     seen.push(String::from_utf8_lossy(&written.0.lock().unwrap()).into_owned());
+    seen.push(String::from_utf8_lossy(&steps.0.lock().unwrap()).into_owned());
     seen.join("\n")
 }
 
 /// What a program may tell about a secret on purpose, and what differs from run to run anyway.
-const TELLING: [&str; 10] = [
+const TELLING: [&str; 13] = [
     "\"hash\"",
     "\"hmac\"",
     "\"password.",
@@ -939,7 +1073,10 @@ const TELLING: [&str; 10] = [
     "\"time.",
     "\"id.new\"",
     "\"fs.write\"",
+    "\"fs.append\"",
+    "\"upload.save\"",
     "\"login\"",
+    "\"account.",
     "\"log\"",
 ];
 

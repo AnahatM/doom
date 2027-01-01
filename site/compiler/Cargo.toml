@@ -1,7 +1,7 @@
 # The compiler of Doom for the landing page. It is not part of the workspace, because it is built for browsers only.
 [package]
 name = "doom-in-the-browser"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
@@ -16,7 +16,8 @@ doom-code = { path = "../../crates/doom-code" }
 serde_json = "1.0"
 
 [profile.release]
-opt-level = "s"
+# Everybody who opens the page loads it, and a check takes a few milliseconds.
+opt-level = "z"
 lto = "fat"
 codegen-units = 1
 strip = true

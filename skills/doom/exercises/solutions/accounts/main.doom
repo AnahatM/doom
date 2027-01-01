@@ -1,0 +1,94 @@
+// Expenses behind a log-in. Everybody sees only their own.
+module main
+needs db, http.serve("18090")
+
+login "/login" => account, sign_in
+
+route GET "/" login => home
+route POST "/" login => add
+route POST "/remove/{id}" login => remove
+route GET "/join" public => join
+route POST "/join" public => create
+
+struct Account { hash: Str }
+struct Expense { id: Id, label: Str, cents: Int }
+
+pub fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS accounts (name TEXT PRIMARY KEY, hash TEXT)")
+    db.exec("CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, owner TEXT, label TEXT, cents INTEGER)")
+}
+
+fn account(name: Str) -> Option[Str] {
+    for a in db.query[Account]("SELECT hash FROM accounts WHERE name = {name}") { return some(a.hash) }
+    return none
+}
+
+fn sign_in(form: Html) -> Html { return html("<h1>Sign in</h1>{form}<p><a href=\"/join\">Join</a></p>") }
+
+fn join(req: Request) -> Html {
+    return html("""
+        <h1>Join</h1>
+        <form method="post" action="/join">
+            <input name="name" aria-label="Name">
+            <input name="password" type="password" minlength="15" aria-label="Password">
+            <button>Join</button>
+        </form>
+        """)
+}
+
+fn create(req: Request) -> Answer {
+    let name = text.trim(req.form["name"] ?? "")
+    if name == "" || account(name) != none { return redirect("/join") }
+    let hash = password.hash(req.form["password"] ?? "")
+    db.exec("INSERT INTO accounts (name, hash) VALUES ({name}, {hash})")
+    return redirect("/")
+}
+
+// 1250 is "12.50".
+fn money(cents: Int) -> Str {
+    let whole = cents / 100
+    let rest = text.pad(str(cents % 100), 2, "0")
+    return "{whole}.{rest}"
+}
+
+pub fn home(req: Request, user: Str) -> Html {
+    let expenses = db.query[Expense]("SELECT id, label, cents FROM expenses WHERE owner = {user}")
+    let items = [item(expense) for expense in expenses]
+    let total = money(list.sum([expense.cents for expense in expenses]))
+    return html("""
+        <h1>Expenses of {user}</h1>
+        <ul>{items}</ul>
+        <p>Total: {total}</p>
+        <form method="post" action="/">
+            <input name="label" aria-label="What for">
+            <input name="amount" aria-label="Amount">
+            <button>Add</button>
+        </form>
+        """)
+}
+
+fn item(expense: Expense) -> Html {
+    let amount = money(expense.cents)
+    return html("""
+        <li>
+            {expense.label}: {amount}
+            <form method="post" action="/remove/{expense.id}"><button>Remove</button></form>
+        </li>
+        """)
+}
+
+pub fn add(req: Request, user: Str) -> Answer {
+    let label = text.trim(req.form["label"] ?? "")
+    let cents = text.decimal(text.trim(req.form["amount"] ?? ""), 2) ?? 0
+    if label != "" && cents > 0 && cents <= 100000000 {
+        let id = id.new()
+        db.exec("INSERT INTO expenses (id, owner, label, cents) VALUES ({id}, {user}, {label}, {cents})")
+    }
+    return redirect("/")
+}
+
+pub fn remove(req: Request, user: Str) -> Answer {
+    let id = id.parse(req.path["id"] ?? "") else { return redirect("/") }
+    db.exec("DELETE FROM expenses WHERE id = {id} AND owner = {user}")
+    return redirect("/")
+}

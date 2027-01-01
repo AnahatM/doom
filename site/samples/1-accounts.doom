@@ -1,0 +1,17 @@
+//! Accounts | One line. People join by e-mail, set up a second factor and see their sessions. Your program never sees a password.
+module club
+needs db, http.serve("8080"), mail("smtp.example.com")
+
+login "/login" accounts second_factor mail "https://club.example.com" open => frame
+route GET "/" login => home
+
+// The look around the pages that Doom makes.
+fn frame(title: Str, form: Html) -> Html {
+    return html("<main><h1>{title}</h1>{form}</main>")
+}
+
+fn home(req: Request, user: Str) -> Html {
+    return html("<h1>Hello, {user}</h1><a href=\"/login/account\">Your account</a>")
+}
+
+fn main() {}

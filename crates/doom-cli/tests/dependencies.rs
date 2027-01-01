@@ -60,6 +60,25 @@ fn what_is_copied_and_what_is_said() {
     assert_eq!(b.read("app/vendor/csv/csv.doom"), CSV);
 }
 
+/// What nobody here can change is only counted, except where the program always stops.
+#[test]
+fn notes_and_proofs_of_a_dependency_are_counted() {
+    let b = package("dependency-notes");
+    let csv = "module csv\npub fn half(n: Int) -> Int {\n    print(html(\"{n}\"))\n    return n + 1\n}\n";
+    b.write("csv/csv.doom", csv);
+    b.write("app/src/main.doom", "module main\nimport csv\nfn main() { print(csv.half(1) + 1) }\n");
+    b.doom_in("app", &["add", "../csv"]).is(0, "");
+    let of = |args: &[&str]| -> Value { serde_json::from_str(&b.doom_in("app", args).stdout).unwrap() };
+    let v = of(&["check", "--json"]);
+    assert_eq!((&v["hardened"], &v["hardened_in_dependencies"]), (&json!([]), &json!({ "csv": 1 })), "{v}");
+    let v = of(&["prove", "--json"]);
+    assert_eq!(v["dependencies"], json!({ "csv": { "proved": 0, "checked": 1 } }), "{v}");
+    assert_eq!((&v["checked"], v["proofs"].as_array().map(Vec::len)), (&json!(2), Some(1)), "{v}");
+    let r = b.doom_in("app", &["prove"]);
+    r.is(0, "");
+    assert!(r.stdout.contains("dependency csv: 0 proved, 1 checked at run time\n"), "{}", r.stdout);
+}
+
 #[test]
 fn ends_of_lines_do_not_count_and_everything_else_does() {
     let b = package("dependency-lines");
@@ -146,4 +165,72 @@ fn a_link_is_no_module() {
     fs::remove_file(b.dir.join("csv/csv.doom")).unwrap();
     std::os::unix::fs::symlink("/etc/passwd", b.dir.join("csv/csv.doom")).unwrap();
     b.doom_in("app", &["add", "../csv", "--replace"]).is(1, "there is no file");
+}
+
+/// The library of pages, which comes with doom.
+const UI: [&str; 6] = ["ui", "ui_chart", "ui_form", "ui_part", "ui_style", "ui_text"];
+
+fn library() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../library/ui")
+}
+
+#[test]
+fn doom_brings_a_library_of_its_own() {
+    let b = Bench::new("dependency-own");
+    b.doom(&["new", "app"]).is(0, "");
+    let r = b.doom_in("app", &["add", "ui"]);
+    r.is(0, "");
+    assert!(r.stdout.contains("it asks for: none\nit may use:  none\n"), "{}", r.stdout);
+    for module in UI {
+        let text = fs::read_to_string(library().join(format!("{module}.doom"))).unwrap();
+        assert_eq!(b.read(&format!("app/vendor/ui/{module}.doom")), text);
+    }
+    assert!(b.read("app/vendor/ui/LICENSE").contains("Apache License"));
+    b.write(
+        "app/src/main.doom",
+        "module main\nimport ui\npub fn greeting(name: Str) -> Str { return name }\nfn main() { respond(ui.view(ui.site(\"Shop\"), \"Orders\", [ui.p(input(\"x\"))])) }\n",
+    );
+    b.doom_in("app", &["build"]).is(0, "");
+    let r = b.doom_in("app", &["run", "app.doomed", "--input", "x=<script>"]);
+    r.is(0, "");
+    assert!(r.stdout.contains("<p>&lt;script&gt;</p>") && !r.stdout.contains("<script>"), "{}", r.stdout);
+    // It is pinned like everything else.
+    b.write("app/vendor/ui/ui_text.doom", b.read("app/vendor/ui/ui_text.doom") + "\n");
+    b.doom_in("app", &["build"]).is(1, "B015");
+    b.doom_in("app", &["add", "ui"]).is(1, "--replace");
+    b.doom_in("app", &["add", "ui", "--replace"]).is(0, "");
+    b.doom_in("app", &["build"]).is(0, "");
+}
+
+#[test]
+fn a_folder_with_the_name_of_a_library_is_not_mixed_up_with_it() {
+    let b = Bench::new("dependency-shadow");
+    b.doom(&["new", "app"]).is(0, "");
+    fs::create_dir(b.dir.join("app/ui")).unwrap();
+    b.write("app/ui/ui.doom", "module ui\npub fn mine() -> Int { return 1 }\n");
+    let before = b.read("app/Doomfile");
+    b.doom_in("app", &["add", "ui"]).is(1, "./ui");
+    assert!(b.read("app/Doomfile") == before && !b.exists("app/vendor"));
+    b.doom_in("app", &["add", "./ui"]).is(0, "");
+    assert!(b.read("app/vendor/ui/ui.doom").contains("mine"));
+}
+
+/// The gallery pins the library, so this also finds a digest that was not brought up to date.
+#[test]
+fn the_library_passes_its_own_tests() {
+    let b = Bench::new("library-ui");
+    fs::create_dir(b.dir.join("gallery")).unwrap();
+    for from in ["", "gallery/"] {
+        for file in fs::read_dir(library().join(from)).unwrap().map(|f| f.unwrap()) {
+            let name = file.file_name().into_string().unwrap();
+            if name.ends_with(".doom") || name == "Doomfile" {
+                fs::copy(file.path(), b.dir.join(format!("{from}{name}"))).unwrap();
+            }
+        }
+    }
+    b.doom(&["test", "--runs", "20"]).is(0, "");
+    b.doom(&["build", "-o", "gallery.doomed"]).is(0, "");
+    for module in UI {
+        b.doom(&["fmt", "--check", &format!("{module}.doom")]).is(0, "");
+    }
 }

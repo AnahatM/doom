@@ -5,7 +5,9 @@
 
 use crate::doomfile::{self, inside, problem, Doomfile, Res, Source};
 use crate::finding::Finding;
+use crate::library::{Library, LICENCE};
 use crate::package::MAX_SOURCE;
+use crate::shown::Shown;
 use crate::{capabilities, package, temporary};
 use doom_code::{sha256_hex, Builtin, Cap, Manifest};
 use serde_json::{json, Value};
@@ -169,15 +171,77 @@ pub(crate) struct Added {
     pub approved: bool,
 }
 
+/// Where the modules of a dependency come from.
+enum Origin<'a> {
+    Folder(&'a Path),
+    /// From doom itself.
+    Own(&'static Library),
+}
+
+impl<'a> Origin<'a> {
+    fn of(folder: &'a Path) -> Result<Self, String> {
+        let Some(library) = Library::named(folder) else { return Ok(Origin::Folder(folder)) };
+        if folder.symlink_metadata().is_ok() {
+            // Nobody should get other code than they think.
+            let name = folder.display();
+            return Err(format!(
+                "'{name}' is a library of doom and also here; write ./{name} for the one here, or give it another name to add the library"
+            ));
+        }
+        Ok(Origin::Own(library))
+    }
+
+    /// How a message names one of its modules.
+    fn file(&self, module: &str) -> PathBuf {
+        match self {
+            Origin::Folder(folder) => folder.join(format!("{module}.doom")),
+            Origin::Own(_) => format!("{module}.doom").into(),
+        }
+    }
+
+    fn has(&self, module: &str) -> bool {
+        match self {
+            Origin::Folder(_) => std::fs::symlink_metadata(self.file(module)).is_ok_and(|m| m.is_file()),
+            Origin::Own(library) => library.module(module).is_some(),
+        }
+    }
+
+    fn text(&self, module: &str, room: &mut usize) -> Result<String, String> {
+        match self {
+            Origin::Folder(_) => package::text(&self.file(module), room).map_err(|e| e.to_string()),
+            Origin::Own(library) => Ok(library.module(module).unwrap_or_default().into()),
+        }
+    }
+
+    /// Writes the files with a licence, because a licence travels with the code.
+    fn licences(&self, to: &Path) -> io::Result<()> {
+        let folder = match self {
+            Origin::Folder(folder) => folder,
+            Origin::Own(_) => return std::fs::write(to.join("LICENSE"), LICENCE),
+        };
+        for file in std::fs::read_dir(folder)? {
+            let file = file?;
+            let name = file.file_name().to_string_lossy().to_ascii_uppercase();
+            let legal = ["LICENSE", "LICENCE", "COPYING", "NOTICE"].iter().any(|l| name.starts_with(l));
+            if legal && file.file_type()?.is_file() && file.metadata()?.len() < 1 << 20 {
+                std::fs::copy(file.path(), to.join(file.file_name()))?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Copies the module `name` from `folder`, and the modules it needs from there, into the package here, and
-/// writes its entry in the Doomfile.
+/// writes its entry in the Doomfile. The bare name of a library of doom stands for that library.
 pub(crate) fn add(folder: &Path, name: Option<&str>, grant: bool, replace: bool) -> Result<Added, String> {
     let shown = |p: doomfile::Problem| format!("{}:{}: {}", doomfile::NAME, p.line, p.msg);
     let rules = doomfile::here().map_err(shown)?;
     let rules = rules.ok_or("there is no Doomfile here; run doom add in the folder of the package")?;
-    let name = match name {
-        Some(name) => name.to_string(),
-        None => folder
+    let origin = Origin::of(folder)?;
+    let name = match (name, &origin) {
+        (Some(name), _) => name.to_string(),
+        (None, Origin::Own(_)) => folder.display().to_string(),
+        (None, Origin::Folder(folder)) => folder
             .canonicalize()
             .ok()
             .and_then(|f| f.file_name()?.to_str().map(String::from))
@@ -193,7 +257,7 @@ pub(crate) fn add(folder: &Path, name: Option<&str>, grant: bool, replace: bool)
             "the dependency '{name}' is here already; give --replace to put this one in its place"
         ));
     }
-    let (files, needs) = gather(folder, &name, &rules)?;
+    let (files, needs) = gather(&origin, &name, &rules)?;
     let mut dependency = Dependency {
         path: format!("{FOLDER}/{name}").into(),
         modules: files.iter().map(|(module, text)| (module.clone(), digest(text))).collect(),
@@ -205,7 +269,7 @@ pub(crate) fn add(folder: &Path, name: Option<&str>, grant: bool, replace: bool)
         dependency.grants = needs.clone();
     }
     let text = entry(&rules, &dependency)?;
-    store(folder, &dependency, &files, old, &text)?;
+    store(&origin, &dependency, &files, old, &text)?;
     let approved = crate::approval::NAMES.iter().any(|n| Path::new(n).exists());
     Ok(Added { dependency, needs, approved })
 }
@@ -213,27 +277,26 @@ pub(crate) fn add(folder: &Path, name: Option<&str>, grant: bool, replace: bool)
 type Gathered = (BTreeMap<String, String>, Manifest);
 
 /// The module and those of its folder that it imports, and what all of them need.
-fn gather(folder: &Path, name: &str, rules: &Doomfile) -> Result<Gathered, String> {
+fn gather(origin: &Origin, name: &str, rules: &Doomfile) -> Result<Gathered, String> {
     let (mut files, mut needs) = (BTreeMap::new(), Manifest::new());
     let mut room = MAX_SOURCE;
     let mut waiting = VecDeque::from([name.to_string()]);
-    let regular = |file: &Path| std::fs::symlink_metadata(file).is_ok_and(|m| m.is_file());
     while let Some(module) = waiting.pop_front() {
         if files.contains_key(&module) {
             continue;
         }
-        let file = folder.join(format!("{module}.doom"));
-        if !regular(&file) {
+        let file = origin.file(&module);
+        if !origin.has(&module) {
             return Err(format!(
                 "there is no file {}; name the folder that holds the modules, and the one to use with --as",
-                file.display()
+                file.shown()
             ));
         }
-        let text = package::text(&file, &mut room).map_err(|e| e.to_string())?;
+        let text = origin.text(&module, &mut room)?;
         let parsed =
             doom_syntax::parse(&text).map_err(|e| Finding::new(&file, e.line, "B001", &e.msg).to_string())?;
         if parsed.name != module {
-            return Err(format!("{} must begin with 'module {module}'", file.display()));
+            return Err(format!("{} must begin with 'module {module}'", file.shown()));
         }
         let holder = rules.dependencies.holder(&module).filter(|d| d.name != name);
         if let Some(other) = holder {
@@ -241,12 +304,12 @@ fn gather(folder: &Path, name: &str, rules: &Doomfile) -> Result<Gathered, Strin
         }
         let own = rules.entry.with_file_name(format!("{module}.doom"));
         if own.exists() || rules.entry.file_stem().is_some_and(|s| s == module.as_str()) {
-            return Err(format!("this package already has a module '{module}': {}", own.display()));
+            return Err(format!("this package already has a module '{module}': {}", own.shown()));
         }
         for need in &parsed.needs {
-            let cap = Cap::from_name(&need.cap).ok_or(format!("{}: unknown capability", file.display()))?;
+            let cap = Cap::from_name(&need.cap).ok_or(format!("{}: unknown capability", file.shown()))?;
             if cap == Cap::HttpServe {
-                return Err(format!("{} is a server and not a module for others", file.display()));
+                return Err(format!("{} is a server and not a module for others", file.shown()));
             }
             let all: &mut Vec<String> = needs.entry(cap).or_default();
             all.extend(need.params.iter().cloned());
@@ -254,12 +317,19 @@ fn gather(folder: &Path, name: &str, rules: &Doomfile) -> Result<Gathered, Strin
             all.dedup();
         }
         for import in &parsed.imports {
-            if regular(&folder.join(format!("{}.doom", import.name))) {
+            if origin.has(&import.name) {
                 waiting.push_back(import.name.clone());
+            } else if import.public {
+                return Err(format!(
+                    "{}:{}: 'pub import' passes on modules of the same folder, and '{}' is none",
+                    file.shown(),
+                    import.line,
+                    import.name
+                ));
             } else if rules.dependencies.get(&import.name).is_none() {
                 return Err(format!(
                     "{}:{}: this module needs '{}', which is not in its folder; add that one first",
-                    file.display(),
+                    file.shown(),
                     import.line,
                     import.name
                 ));
@@ -272,12 +342,12 @@ fn gather(folder: &Path, name: &str, rules: &Doomfile) -> Result<Gathered, Strin
 
 /// The Doomfile with this dependency. Every other line stays as it is.
 fn entry(rules: &Doomfile, d: &Dependency) -> Result<String, String> {
-    let section = format!("[dependencies.{}", d.name);
+    let start = format!("[dependencies.{}", d.name);
     let mut skipping = false;
     let mut text = String::new();
     for line in rules.text.lines() {
         if line.trim_start().starts_with('[') {
-            let rest = line.trim_start().strip_prefix(&section);
+            let rest = line.trim_start().strip_prefix(&start);
             skipping = rest.is_some_and(|r| r.starts_with([']', '.']));
         }
         if !skipping {
@@ -285,18 +355,7 @@ fn entry(rules: &Doomfile, d: &Dependency) -> Result<String, String> {
             text.push('\n');
         }
     }
-    let mut text = text.trim_end().to_string();
-    let path = d.path.to_string_lossy().replace('\\', "/");
-    text += &format!("\n\n{section}]\npath = \"{path}\"\n\n{section}.sha256]\n");
-    d.modules.iter().for_each(|(module, sha256)| text += &format!("{module} = \"{sha256}\"\n"));
-    text += &format!("\n{section}.grants]        # what it may do at most\n");
-    for (cap, params) in &d.grants {
-        let value = match cap {
-            Cap::Db | Cap::Log => "true".into(),
-            _ => format!("[{}]", params.iter().map(|p| quoted(p)).collect::<Vec<_>>().join(", ")),
-        };
-        text += &format!("{} = {value}\n", quoted(cap.name()));
-    }
+    let text = format!("{}\n\n{}", text.trim_end(), section(d));
     // Whatever somebody wrote into the file, only this dependency may have changed.
     let made = doomfile::from(&text)
         .map_err(|p| format!("the Doomfile cannot be changed: line {}: {}", p.line, p.msg))?;
@@ -313,6 +372,38 @@ fn entry(rules: &Doomfile, d: &Dependency) -> Result<String, String> {
     }
 }
 
+/// What the Doomfile says about one dependency.
+fn section(d: &Dependency) -> String {
+    let start = format!("[dependencies.{}", d.name);
+    let path = d.path.to_string_lossy().replace('\\', "/");
+    let mut text = format!("{start}]\npath = \"{path}\"\n\n{start}.sha256]\n");
+    d.modules.iter().for_each(|(module, sha256)| text += &format!("{module} = \"{sha256}\"\n"));
+    text += &format!("\n{start}.grants]        # what it may do at most\n");
+    for (cap, params) in &d.grants {
+        let value = match cap {
+            Cap::Db | Cap::Log => "true".into(),
+            _ => format!("[{}]", params.iter().map(|p| quoted(p)).collect::<Vec<_>>().join(", ")),
+        };
+        text += &format!("{} = {value}\n", quoted(cap.name()));
+    }
+    text
+}
+
+/// A library of doom in a new package: its files, and what stands in the Doomfile. It gets no permission.
+pub(crate) fn beforehand(library: &'static Library) -> (Vec<(String, &'static str)>, String) {
+    let folder = format!("{FOLDER}/{}", library.name);
+    let mut files: Vec<_> =
+        library.modules().map(|(name, text)| (format!("{folder}/{name}.doom"), text)).collect();
+    files.push((format!("{folder}/LICENSE"), LICENCE));
+    let d = Dependency {
+        name: library.name.into(),
+        path: folder.into(),
+        modules: library.modules().map(|(name, text)| (name.into(), digest(text))).collect(),
+        ..Dependency::default()
+    };
+    (files, section(&d))
+}
+
 fn quoted(text: &str) -> String {
     let one = |c: char| match c {
         '"' | '\\' => format!("\\{c}"),
@@ -324,7 +415,7 @@ fn quoted(text: &str) -> String {
 
 /// Writes the folder and then the Doomfile, each complete before it takes its place.
 fn store(
-    folder: &Path,
+    origin: &Origin,
     d: &Dependency,
     files: &BTreeMap<String, String>,
     old: Option<&Dependency>,
@@ -335,10 +426,7 @@ fn store(
         return Err(format!("{FOLDER} is not a folder"));
     }
     if d.path.symlink_metadata().is_ok() && old.is_none_or(|old| old.path != d.path) {
-        return Err(format!(
-            "{} is here already, and the Doomfile does not say what it is",
-            d.path.display()
-        ));
+        return Err(format!("{} is here already, and the Doomfile does not say what it is", d.path.shown()));
     }
     std::fs::create_dir_all(FOLDER).map_err(failed)?;
     let new = Path::new(FOLDER).join(temporary("new").map_err(failed)?);
@@ -347,16 +435,7 @@ fn store(
         for (module, text) in files {
             std::fs::File::create_new(new.join(format!("{module}.doom")))?.write_all(text.as_bytes())?;
         }
-        // A licence travels with the code.
-        for file in std::fs::read_dir(folder)? {
-            let file = file?;
-            let name = file.file_name().to_string_lossy().to_ascii_uppercase();
-            let legal = ["LICENSE", "LICENCE", "COPYING", "NOTICE"].iter().any(|l| name.starts_with(l));
-            if legal && file.file_type()?.is_file() && file.metadata()?.len() < 1 << 20 {
-                std::fs::copy(file.path(), new.join(file.file_name()))?;
-            }
-        }
-        Ok(())
+        origin.licences(&new)
     };
     let away = Path::new(FOLDER).join(temporary("old").map_err(failed)?);
     let replaced = old.is_some_and(|old| old.path == d.path) && d.path.exists();

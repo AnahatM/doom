@@ -8,8 +8,8 @@ import argparse, fnmatch, functools, gzip, http.server, os
 from common import OUT
 
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".txt": "text/plain", ".xml": "text/xml", ".wasm": "application/wasm",
-         ".png": "image/png", ".pdf": "application/pdf", ".woff2": "font/woff2"}
-PACKED_ALREADY = (".png", ".pdf", ".woff2")
+         ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".pdf": "application/pdf", ".woff2": "font/woff2"}
+PACKED_ALREADY = (".png", ".webp", ".jpg", ".pdf", ".woff2")
 
 def rules():
     """_headers as [pattern, {name: value}]."""

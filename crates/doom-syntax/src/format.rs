@@ -12,6 +12,7 @@ use crate::SyntaxError;
 use std::collections::HashSet;
 
 const INDENT: &str = "    ";
+const QUOTES: &str = "\"\"\"";
 
 /// `src` in the usual layout.
 pub fn format(src: &str) -> Result<String, SyntaxError> {
@@ -69,8 +70,10 @@ struct Writer<'a> {
     /// The braces of the bodies after them.
     apart: HashSet<usize>,
     open: Vec<Bracket>,
-    /// Whether a `requires` or `ensures` is being written.
-    contract: bool,
+    /// The words after which a condition begins, so that a `-` there has one operand.
+    words: HashSet<usize>,
+    /// How many brackets were open where the contract began that is being written.
+    contract: Option<usize>,
     /// Of the line being written.
     indent: usize,
     out: String,
@@ -88,7 +91,8 @@ impl<'a> Writer<'a> {
             contracts: layout.contracts.iter().copied().collect(),
             apart: layout.apart.iter().copied().collect(),
             open: Vec::new(),
-            contract: false,
+            words: layout.contracts.iter().chain(&layout.checks).copied().collect(),
+            contract: None,
             indent: 0,
             out: String::with_capacity(src.len() + src.len() / 8),
         };
@@ -151,7 +155,8 @@ impl<'a> Writer<'a> {
                 self.out.push(' ');
             }
             self.token(i, tok);
-            last = Last::Token(*line);
+            // A long string ends on another line than it begins.
+            last = Last::Token(*line + self.span(i).matches('\n').count() as u32);
         }
         if !self.out.is_empty() {
             self.out.push('\n');
@@ -174,8 +179,10 @@ impl<'a> Writer<'a> {
     }
 
     fn token(&mut self, i: usize, tok: &Tok) {
-        if self.contracts.contains(&i) || self.apart.contains(&i) {
-            self.contract = self.contracts.contains(&i);
+        if self.contracts.contains(&i) {
+            self.contract = Some(self.open.len());
+        } else if self.apart.contains(&i) || self.starts.contains(&i) {
+            self.contract = None;
         }
         if opens(tok) {
             // The block of a statement belongs to the statement, however many lines its head takes.
@@ -184,8 +191,35 @@ impl<'a> Writer<'a> {
         } else if self.closes(i) {
             self.open.pop();
         }
-        let text = self.lexed.spans.get(i).and_then(|s| self.src.get(s.clone()));
-        self.out.push_str(text.unwrap_or_default());
+        let text = self.span(i);
+        if text.contains('\n') {
+            self.long_string(text);
+        } else {
+            self.out.push_str(text);
+        }
+    }
+
+    /// The text of token `i` in the source.
+    fn span(&self, i: usize) -> &'a str {
+        self.lexed.spans.get(i).and_then(|s| self.src.get(s.clone())).unwrap_or_default()
+    }
+
+    /// The text of a long string stands one step further in than the line that it begins on. What stands
+    /// further in than its end stays so.
+    fn long_string(&mut self, text: &str) {
+        let last = text.rsplit('\n').next().unwrap_or_default();
+        let before = last.strip_suffix(QUOTES).unwrap_or_default();
+        let indent = INDENT.repeat(self.indent + 1);
+        self.out.push_str(QUOTES);
+        let inside = text.split_inclusive('\n').skip(1);
+        for line in inside.map(|l| l.trim_end_matches(['\n', '\r'])) {
+            self.out.push('\n');
+            // An empty line may be shorter than the others.
+            if let Some(shown) = line.strip_prefix(before).filter(|shown| !shown.is_empty()) {
+                self.out.push_str(&indent);
+                self.out.push_str(shown);
+            }
+        }
     }
 
     fn closes(&self, i: usize) -> bool {
@@ -211,13 +245,16 @@ impl<'a> Writer<'a> {
         let first = self.starts.contains(&i) || opens(before);
         let next = *before == Tok::P(",") && !self.open.is_empty();
         // What goes on from the line before stands further in, so that it does not look like a statement.
-        let further = usize::from(self.contract && self.open.is_empty());
+        let further = usize::from(self.contract == Some(self.open.len()) && !self.starts.contains(&i));
         self.base() + usize::from(!first && !next) + further
     }
 
     /// Whether there is a space between token `i` and the one before it on the same line.
     fn spaced(&self, i: usize) -> bool {
         let Some(p) = i.checked_sub(1) else { return false };
+        if self.words.contains(&p) {
+            return true;
+        }
         match (self.tok(p), self.tok(i)) {
             (_, Tok::P("," | ";" | ")" | "]" | "." | ":")) => false,
             (Tok::P("(" | "[" | "." | "!"), _) | (Tok::P("{"), Tok::P("}")) => false,
@@ -231,8 +268,9 @@ impl<'a> Writer<'a> {
     /// Whether the `-` at `i` has only one operand.
     fn negates(&self, i: usize) -> bool {
         self.starts.contains(&i)
-            || i.checked_sub(1)
-                .is_none_or(|p| !matches!(self.tok(p), Tok::P("}")) && !ends_value(self.tok(p)))
+            || i.checked_sub(1).is_none_or(|p| {
+                self.words.contains(&p) || (!matches!(self.tok(p), Tok::P("}")) && !ends_value(self.tok(p)))
+            })
     }
 }
 
@@ -277,8 +315,9 @@ mod tests {
         body("return[1,2][0]", "return [1, 2][0]");
         body("for k,v in m{print( k )}", "for k, v in m { print(k) }");
         body("return match o{some( x )=>x,none=>-1}", "return match o { some(x) => x, none => -1 }");
-        let src = "module t import u needs db,net( \"a\" )pub struct S{a:List[ Int ],}pub fn f(a:Int)->Map[u.T]{}route GET \"/\" guard( f )shared=>g";
-        let want = "module t\nimport u\nneeds db, net(\"a\")\npub struct S { a: List[Int], }\npub fn f(a: Int) -> Map[u.T] {}\nroute GET \"/\" guard(f) shared => g\n";
+        assert_eq!(shown("module t pub  import a import b"), "module t\npub import a\nimport b\n");
+        let src = "module t import u needs db,net( \"a\" )pub struct S{a:List[ Int ],}pub fn f(a:Int)->Map[u.T]{}route GET \"/\" guard( f )shared=>g every  \"10m\"=>u.g daily\"03:00\"=>g";
+        let want = "module t\nimport u\nneeds db, net(\"a\")\npub struct S { a: List[Int], }\npub fn f(a: Int) -> Map[u.T] {}\nroute GET \"/\" guard(f) shared => g\nevery \"10m\" => u.g\ndaily \"03:00\" => g\n";
         assert_eq!(shown(src), want);
     }
 
@@ -291,6 +330,22 @@ mod tests {
         let src = "module t\nfn f(a: Int) // one\n\n  requires a > 0 // two\n{\na = 1\n}\nfn requires(result: Int) { let ensures = result }";
         let want = "module t\nfn f(a: Int) // one\n\n    requires a > 0 // two\n{\n    a = 1\n}\nfn requires(result: Int) { let ensures = result }\n";
         assert_eq!(shown(src), want);
+    }
+
+    #[test]
+    fn contracts_of_loops_and_structs_stand_below_them() {
+        body(
+            "while i<9 invariant -1<i&&\ni<9 decreases 9-i{i=i+1}",
+            "while i < 9\n    invariant -1 < i &&\n        i < 9\n    decreases 9 - i\n{ i = i + 1 }",
+        );
+        body(
+            "if a{for x in l invariant done<9{b()c()}}",
+            "if a {\n    for x in l\n        invariant done < 9\n    {\n        b()\n        c()\n    }\n}",
+        );
+        body("check(a)&&all x in l:x>0", "check (a) && all x in l: x > 0");
+        body("check -a<b", "check -a < b");
+        let want = "module t\npub struct R { a: Int, b: Int }\n    keeps a <= b\n    keeps -1 < a &&\n        a < 9\nfn f() {}\n";
+        assert_eq!(shown("module t pub struct R{a:Int,b:Int}keeps a<=b keeps -1<a&&\na<9 fn f(){}"), want);
     }
 
     #[test]
@@ -326,6 +381,40 @@ mod tests {
         {
             assert!(!says("a(1) // one", other), "{other}");
         }
+    }
+
+    #[test]
+    fn values_that_choose_and_lists_that_are_made() {
+        body("let x=if a{1}else{-2}", "let x = if a { 1 } else { -2 }");
+        body("let x = if a {\n1 }\nelse { 2 }", "let x = if a {\n    1\n} else { 2 }");
+        body("let x=o??p??-1", "let x = o ?? p ?? -1");
+        body("let x=o\nelse\n{return}", "let x = o else { return }");
+        body("let x=o else{a()return}", "let x = o else {\n    a()\n    return\n}");
+        body("while a{if b{break}continue}", "while a {\n    if b { break }\n    continue\n}");
+        body("let x=[ a.b for k,v in m if v>1 ]", "let x = [a.b for k, v in m if v > 1]");
+        body("let x=[\na(v)\nfor v in m\nif v>1\n]", "let x = [\n    a(v)\n    for v in m\n    if v > 1\n]");
+        body(
+            "match s{Open=>{a()}Paid( d )=>{b()c()}}",
+            "match s {\n    Open => { a() }\n    Paid(d) => {\n        b()\n        c()\n    }\n}",
+        );
+        let src = "module t pub enum S{A,B(Int,List[ Str ])}const N=-1 pub const T=\"a\"fn f(){}";
+        let want =
+            "module t\npub enum S { A, B(Int, List[Str]) }\nconst N = -1\npub const T = \"a\"\nfn f() {}\n";
+        assert_eq!(shown(src), want);
+    }
+
+    #[test]
+    fn long_strings_keep_their_text() {
+        body(
+            "f(\"\"\"\n<a>\n\n  <b>\n\"\"\"  , 1)\ng()",
+            "f(\"\"\"\n    <a>\n\n      <b>\n    \"\"\", 1)\ng()",
+        );
+        body("let a = \"\"\"\r\n\t\tx\r\n\t\t \r\n\t\t\"\"\"", "let a = \"\"\"\n    x\n     \n    \"\"\"");
+        body("if a { f(\"\"\"\n \"\"\") }", "if a {\n    f(\"\"\"\n        \"\"\")\n}");
+        assert_eq!(
+            shown("module t const A = \"\"\"\nx\n\"\"\""),
+            "module t\nconst A = \"\"\"\n    x\n    \"\"\"\n"
+        );
     }
 
     #[test]

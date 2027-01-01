@@ -26,6 +26,18 @@
 		</dict>
 		<dict>
 			<key>include</key>
+			<string>#job</string>
+		</dict>
+		<dict>
+			<key>include</key>
+			<string>#migrate</string>
+		</dict>
+		<dict>
+			<key>include</key>
+			<string>#tool</string>
+		</dict>
+		<dict>
+			<key>include</key>
 			<string>#code</string>
 		</dict>
 	</array>
@@ -37,6 +49,82 @@
 			<string>//.*$</string>
 			<key>name</key>
 			<string>comment.line.double-slash.doom</string>
+		</dict>
+		<key>long-string</key>
+		<dict>
+			<key>begin</key>
+			<string>"""(?=\s*$)</string>
+			<key>end</key>
+			<string>^\s*(""")</string>
+			<key>name</key>
+			<string>string.quoted.triple.doom</string>
+			<key>beginCaptures</key>
+			<dict>
+				<key>0</key>
+				<dict>
+					<key>name</key>
+					<string>punctuation.definition.string.begin.doom</string>
+				</dict>
+			</dict>
+			<key>endCaptures</key>
+			<dict>
+				<key>1</key>
+				<dict>
+					<key>name</key>
+					<string>punctuation.definition.string.end.doom</string>
+				</dict>
+			</dict>
+			<key>patterns</key>
+			<array>
+				<dict>
+					<key>match</key>
+					<string>\\[nt"\\]</string>
+					<key>name</key>
+					<string>constant.character.escape.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>\\.</string>
+					<key>name</key>
+					<string>invalid.illegal.escape.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>\{\{|\}\}</string>
+					<key>name</key>
+					<string>constant.character.escape.brace.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>(\{)([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)(\})</string>
+					<key>name</key>
+					<string>meta.interpolation.doom</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>punctuation.section.interpolation.begin.doom</string>
+						</dict>
+						<key>2</key>
+						<dict>
+							<key>name</key>
+							<string>variable.other.interpolation.doom</string>
+						</dict>
+						<key>3</key>
+						<dict>
+							<key>name</key>
+							<string>punctuation.section.interpolation.end.doom</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>[{}]</string>
+					<key>name</key>
+					<string>invalid.illegal.brace.doom</string>
+				</dict>
+			</array>
 		</dict>
 		<key>string</key>
 		<dict>
@@ -84,7 +172,7 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>(\{)([A-Za-z_][A-Za-z0-9_]*)(\})</string>
+					<string>(\{)([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)(\})</string>
 					<key>name</key>
 					<string>meta.interpolation.doom</string>
 					<key>captures</key>
@@ -127,7 +215,7 @@
 				</dict>
 			</dict>
 			<key>end</key>
-			<string>^(?=\s*(?!db\b|fs\.|net\b|exec\b|secrets\b|log\b|http\.|//|$)\S)|(?=\b(?:fn|pub|struct|import)\b)</string>
+			<string>^(?=\s*(?!db\b|fs\.|net\b|exec\b|secrets\b|log\b|http\.|//|$)\S)|(?=\b(?:fn|pub|struct|enum|const|import)\b)</string>
 			<key>name</key>
 			<string>meta.needs.doom</string>
 			<key>patterns</key>
@@ -142,7 +230,7 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>\b(?:fs\.read|fs\.write|net\.key|http\.serve|db|exec|net|secrets|log)\b(?!\.)</string>
+					<string>\b(?:fs\.read|fs\.write|net\.header|net\.key|http\.serve|db|exec|net|mail|secrets|log)\b(?!\.)</string>
 					<key>name</key>
 					<string>support.constant.capability.doom</string>
 				</dict>
@@ -153,6 +241,19 @@
 					<string>invalid.illegal.capability.doom</string>
 				</dict>
 			</array>
+		</dict>
+		<key>migrate</key>
+		<dict>
+			<key>match</key>
+			<string>^\s*(migrate)(?=\s+")</string>
+			<key>captures</key>
+			<dict>
+				<key>1</key>
+				<dict>
+					<key>name</key>
+					<string>keyword.other.migrate.doom</string>
+				</dict>
+			</dict>
 		</dict>
 		<key>route</key>
 		<dict>
@@ -204,9 +305,49 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>\b(?:public|login|shared)\b(?!\s*$)</string>
+					<string>\b(?:public|login|shared|upload|fresh|aside|json|live)\b(?!\s*$)</string>
 					<key>name</key>
 					<string>storage.modifier.access.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>=&gt;</string>
+					<key>name</key>
+					<string>keyword.operator.arrow.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>\b[A-Za-z_][A-Za-z0-9_]*\b</string>
+					<key>name</key>
+					<string>entity.name.function.doom</string>
+				</dict>
+			</array>
+		</dict>
+		<key>job</key>
+		<dict>
+			<key>begin</key>
+			<string>^\s*(every|daily)\s+(?=")</string>
+			<key>beginCaptures</key>
+			<dict>
+				<key>1</key>
+				<dict>
+					<key>name</key>
+					<string>keyword.other.job.doom</string>
+				</dict>
+			</dict>
+			<key>end</key>
+			<string>$</string>
+			<key>name</key>
+			<string>meta.job.doom</string>
+			<key>patterns</key>
+			<array>
+				<dict>
+					<key>include</key>
+					<string>#comment</string>
+				</dict>
+				<dict>
+					<key>include</key>
+					<string>#string</string>
 				</dict>
 				<dict>
 					<key>match</key>
@@ -250,6 +391,75 @@
 				</dict>
 				<dict>
 					<key>match</key>
+					<string>\b(?:accounts|second_factor|required|mail|open)\b(?=.*=&gt;)</string>
+					<key>name</key>
+					<string>storage.modifier.login.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>=&gt;</string>
+					<key>name</key>
+					<string>keyword.operator.arrow.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>\b[A-Za-z_][A-Za-z0-9_]*\b</string>
+					<key>name</key>
+					<string>entity.name.function.doom</string>
+				</dict>
+			</array>
+		</dict>
+		<key>tool</key>
+		<dict>
+			<key>begin</key>
+			<string>^\s*(tools(?=\s+")|tool(?=\s+[A-Za-z_][A-Za-z0-9_]*\s+(?:public|guard)\b))</string>
+			<key>beginCaptures</key>
+			<dict>
+				<key>1</key>
+				<dict>
+					<key>name</key>
+					<string>keyword.other.tool.doom</string>
+				</dict>
+			</dict>
+			<key>end</key>
+			<string>$</string>
+			<key>name</key>
+			<string>meta.tool.doom</string>
+			<key>patterns</key>
+			<array>
+				<dict>
+					<key>include</key>
+					<string>#comment</string>
+				</dict>
+				<dict>
+					<key>include</key>
+					<string>#string</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>\b(guard)\s*(\()\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)\s*(\))</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>storage.modifier.access.doom</string>
+						</dict>
+						<key>3</key>
+						<dict>
+							<key>name</key>
+							<string>entity.name.function.doom</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>\b(?:public|shared|reads|aside)\b(?!\s*$)</string>
+					<key>name</key>
+					<string>storage.modifier.access.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
 					<string>=&gt;</string>
 					<key>name</key>
 					<string>keyword.operator.arrow.doom</string>
@@ -269,6 +479,10 @@
 				<dict>
 					<key>include</key>
 					<string>#comment</string>
+				</dict>
+				<dict>
+					<key>include</key>
+					<string>#long-string</string>
 				</dict>
 				<dict>
 					<key>include</key>
@@ -323,7 +537,7 @@
 		<key>contract</key>
 		<dict>
 			<key>begin</key>
-			<string>(?&lt;![.\w])(requires|ensures)(?=\s+(?:["A-Za-z0-9_(\[]|!(?!=)))</string>
+			<string>(?&lt;![.\w])(requires|ensures|invariant|decreases|keeps)(?=\s+(?:["A-Za-z0-9_(\[-]|!(?!=)))</string>
 			<key>beginCaptures</key>
 			<dict>
 				<key>1</key>
@@ -333,14 +547,14 @@
 				</dict>
 			</dict>
 			<key>end</key>
-			<string>(?=[{}]|(?&lt;![.\w])(?:requires|ensures|fn|pub|struct)\s+(?:["A-Za-z0-9_(\[]|!(?!=)))</string>
+			<string>(?=[{}]|(?&lt;![.\w])(?:requires|ensures|invariant|decreases|keeps|route|login|fn|pub|struct)\s+(?:["A-Za-z0-9_(\[-]|!(?!=)))</string>
 			<key>name</key>
 			<string>meta.contract.doom</string>
 			<key>patterns</key>
 			<array>
 				<dict>
 					<key>match</key>
-					<string>(?&lt;![.\w])result\b(?!\s*\()</string>
+					<string>(?&lt;![.\w])(?:result|done)\b(?!\s*\()</string>
 					<key>name</key>
 					<string>variable.language.result.doom</string>
 				</dict>
@@ -407,6 +621,40 @@
 				</dict>
 				<dict>
 					<key>match</key>
+					<string>\b(enum)\s+([A-Z][A-Za-z0-9_]*)</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>storage.type.enum.doom</string>
+						</dict>
+						<key>2</key>
+						<dict>
+							<key>name</key>
+							<string>entity.name.type.enum.doom</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>\b(const)\s+([A-Za-z_][A-Za-z0-9_]*)(?=\s*=)</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>storage.type.const.doom</string>
+						</dict>
+						<key>2</key>
+						<dict>
+							<key>name</key>
+							<string>variable.other.constant.doom</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
+					<key>match</key>
 					<string>\b(let)\s+([A-Za-z_][A-Za-z0-9_]*)</string>
 					<key>captures</key>
 					<dict>
@@ -452,7 +700,7 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>(?&lt;![.\w])(fs)(\.)(read|write)(?=\s*[\[(])</string>
+					<string>(?&lt;![.\w])(fs)(\.)(read|write|exists|list|lines|append)(?=\s*[\[(])</string>
 					<key>captures</key>
 					<dict>
 						<key>1</key>
@@ -606,7 +854,7 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>(?&lt;![.\w])(time)(\.)(now|monotonic)(?=\s*[\[(])</string>
+					<string>(?&lt;![.\w])(time)(\.)(now|monotonic|text|day|parse|parts|of|format|add_months)(?=\s*[\[(])</string>
 					<key>captures</key>
 					<dict>
 						<key>1</key>
@@ -694,6 +942,50 @@
 				</dict>
 				<dict>
 					<key>match</key>
+					<string>(?&lt;![.\w])(upload)(\.)([A-Za-z_][A-Za-z0-9_]*)(?=\s*[\[(])</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>support.class.upload.doom</string>
+						</dict>
+						<key>2</key>
+						<dict>
+							<key>name</key>
+							<string>punctuation.accessor.doom</string>
+						</dict>
+						<key>3</key>
+						<dict>
+							<key>name</key>
+							<string>support.function.upload.doom</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>(?&lt;![.\w])(mail|account|personal)(\.)([A-Za-z_][A-Za-z0-9_]*)(?=\s*[\[(])</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>support.class.$1.doom</string>
+						</dict>
+						<key>2</key>
+						<dict>
+							<key>name</key>
+							<string>punctuation.accessor.doom</string>
+						</dict>
+						<key>3</key>
+						<dict>
+							<key>name</key>
+							<string>support.function.$1.doom</string>
+						</dict>
+					</dict>
+				</dict>
+				<dict>
+					<key>match</key>
 					<string>(?&lt;![.\w])(?:input|secret|print|respond|html|json|expect|hash|hmac|len|str|int|push|map|put|keys|exec|log|redirect|not_found|page|file|range)(?=\s*\()</string>
 					<key>name</key>
 					<string>support.function.doom</string>
@@ -709,6 +1001,30 @@
 					<string>(?&lt;!\.)\b(?:if|else|while|for|in|match|return|with)\b</string>
 					<key>name</key>
 					<string>keyword.control.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>(?&lt;![.\w])(?:break|continue)\b(?=\s*(?:[;}]|//|$))</string>
+					<key>name</key>
+					<string>keyword.control.loop.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>(?&lt;![.\w])(?:all|any)(?=\s+[A-Za-z_][A-Za-z0-9_]*\s+in\b)</string>
+					<key>name</key>
+					<string>keyword.operator.each.doom</string>
+				</dict>
+				<dict>
+					<key>match</key>
+					<string>^\s*(check)(?=\s+(?:["A-Za-z0-9_(\[]|!(?!=)))</string>
+					<key>captures</key>
+					<dict>
+						<key>1</key>
+						<dict>
+							<key>name</key>
+							<string>keyword.other.contract.doom</string>
+						</dict>
+					</dict>
 				</dict>
 				<dict>
 					<key>match</key>
@@ -754,7 +1070,7 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>\b(?:Request|Response|Answer)\b</string>
+					<string>\b(?:Request|Response|Answer|Upload|Time)\b</string>
 					<key>name</key>
 					<string>support.class.web.doom</string>
 				</dict>
@@ -818,7 +1134,7 @@
 				</dict>
 				<dict>
 					<key>match</key>
-					<string>&amp;&amp;|\|\||!</string>
+					<string>&amp;&amp;|\|\||\?\?|!</string>
 					<key>name</key>
 					<string>keyword.operator.logical.doom</string>
 				</dict>

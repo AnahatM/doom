@@ -1,6 +1,7 @@
 //! Ed25519 key files (SPEC.md section 13): one line of text that says which half of a key it holds.
 
 use crate::read_up_to;
+use crate::shown::Shown;
 use doom_code::{hex, key_id, unhex, ED25519};
 use doom_judge::PublicKey;
 use ed25519_dalek::SigningKey;
@@ -32,7 +33,7 @@ pub(crate) fn generate(name: &Path) -> Result<(PathBuf, PathBuf, String), String
         PathBuf::from(path)
     };
     let (private, public) = (with(".doomkey"), with(".doomkey.pub"));
-    let cannot = |path: &Path, e: io::Error| format!("cannot create {}: {e}", path.display());
+    let cannot = |path: &Path, e: io::Error| format!("cannot create {}: {e}", path.shown());
 
     let mut seed = [0; 32];
     getrandom::fill(&mut seed).map_err(|e| format!("the system gave no random numbers: {e}"))?;
@@ -65,27 +66,39 @@ fn write_line(file: &mut File, kind: &str, key: &[u8; 32]) -> io::Result<()> {
 /// Runs a program that comes with Windows and returns what it prints.
 #[cfg(windows)]
 fn tool(name: &str, args: &[&OsStr]) -> io::Result<Vec<u8>> {
+    printed(windows_program(name).args(args))
+}
+
+#[cfg(windows)]
+pub(crate) fn windows_program(name: &str) -> std::process::Command {
     let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into()));
-    let out = std::process::Command::new(system.join("System32").join(name)).args(args).output()?;
+    std::process::Command::new(system.join("System32").join(name))
+}
+
+/// What a program prints, if it succeeds.
+#[cfg(windows)]
+pub(crate) fn printed(command: &mut std::process::Command) -> io::Result<Vec<u8>> {
+    let out = command.output()?;
     if out.status.success() {
         Ok(out.stdout)
     } else {
+        let name = Path::new(command.get_program()).file_name().unwrap_or_default().to_string_lossy();
         Err(io::Error::other(format!("{name} failed")))
     }
 }
 
 /// Creates a file that only its owner can read, before anything is written to it. If that is not
 /// possible there is no file.
-fn create_private(path: &Path) -> io::Result<File> {
+pub(crate) fn create_private(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
+    options.read(true).write(true).create_new(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     // Nobody else can open the file while its permissions are being set.
     #[cfg(windows)]
     std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 0);
     let file = options.open(path)?;
-    match owner_only(path, &file) {
+    match owner_only(path).and_then(|()| is_private(path, &file)) {
         Ok(true) => Ok(file),
         other => {
             drop(file);
@@ -95,17 +108,36 @@ fn create_private(path: &Path) -> io::Result<File> {
     }
 }
 
-/// Some file systems ignore the permissions a file is created with, so look at the result.
+/// Whether only its owner can read a file. Some file systems ignore the permissions that a file is created
+/// with, so this looks at the result.
 #[cfg(unix)]
-fn owner_only(_: &Path, file: &File) -> io::Result<bool> {
+pub(crate) fn is_private(_: &Path, file: &File) -> io::Result<bool> {
     use std::os::unix::fs::PermissionsExt;
     Ok(file.metadata()?.permissions().mode() & 0o077 == 0)
+}
+
+#[cfg(windows)]
+pub(crate) fn is_private(path: &Path, _: &File) -> io::Result<bool> {
+    let found = tool("icacls.exe", &[std::path::absolute(path)?.as_ref()])?;
+    let found = String::from_utf8_lossy(&found);
+    Ok(found.matches(":(").count() == 1 && found.contains(":(F)"))
+}
+
+#[cfg(not(any(unix, windows)))]
+pub(crate) fn is_private(_: &Path, _: &File) -> io::Result<bool> {
+    Ok(false)
+}
+
+/// A file is created with these permissions already.
+#[cfg(not(windows))]
+fn owner_only(_: &Path) -> io::Result<()> {
+    Ok(())
 }
 
 /// A new file inherits the permissions of its folder. This replaces them with one entry, for the
 /// current user, using the tools of Windows because the standard library has no access to them.
 #[cfg(windows)]
-fn owner_only(path: &Path, _: &File) -> io::Result<bool> {
+fn owner_only(path: &Path) -> io::Result<()> {
     let tool = |name: &str, args: &[&OsStr]| -> io::Result<String> {
         tool(name, args).map(|out| String::from_utf8_lossy(&out).into_owned())
     };
@@ -121,18 +153,12 @@ fn owner_only(path: &Path, _: &File) -> io::Result<bool> {
     // administrators. They would stay beside ours. The file is still empty, so nothing is shown meanwhile.
     tool("icacls.exe", &[path.as_ref(), "/reset".as_ref()])?;
     tool("icacls.exe", &[path.as_ref(), "/inheritance:r".as_ref(), "/grant:r".as_ref(), &grant])?;
-    let found = tool("icacls.exe", &[path.as_ref()])?;
-    Ok(found.matches(":(").count() == 1 && found.contains(":(F)"))
-}
-
-#[cfg(not(any(unix, windows)))]
-fn owner_only(_: &Path, _: &File) -> io::Result<bool> {
-    Ok(false)
+    Ok(())
 }
 
 /// Reads one half of a key. Messages never quote the file, which could be a private key.
 fn read(path: &Path, wanted: &str) -> Result<[u8; 32], String> {
-    let wrong = |why: &str| format!("cannot use the key {}: {why}", path.display());
+    let wrong = |why: &str| format!("cannot use the key {}: {why}", path.shown());
     let bytes = read_up_to(path, MAX_SIZE).map_err(|e| wrong(&e.to_string()))?;
     let text = bytes.and_then(|b| String::from_utf8(b).ok()).unwrap_or_default();
     let line = text.strip_suffix('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).unwrap_or(&text);
@@ -153,5 +179,5 @@ pub(crate) fn private(path: &Path) -> Result<SigningKey, String> {
 pub(crate) fn public(path: &Path) -> Result<PublicKey, String> {
     let bytes = read(path, PUBLIC)?;
     PublicKey::new(&bytes)
-        .ok_or_else(|| format!("cannot use the key {}: it is not a safe Ed25519 key", path.display()))
+        .ok_or_else(|| format!("cannot use the key {}: it is not a safe Ed25519 key", path.shown()))
 }

@@ -1,0 +1,25 @@
+// The tasks. Every query names the owner. One that uses a request without the owner does not compile.
+module tasks
+needs db
+
+/// Something to do.
+pub struct Task { id: Id, title: Str }
+
+pub fn add(owner: Str, title: Str) -> Task {
+    let id = id.new()
+    db.exec("INSERT INTO tasks (id, owner, title) VALUES ({id}, {owner}, {title})")
+    return Task { id: id, title: title }
+}
+
+pub fn all(owner: Str) -> List[Task] {
+    return db.query[Task]("SELECT id, title FROM tasks WHERE owner = {owner}")
+}
+
+// The task that is gone now, or none.
+pub fn remove(owner: Str, id: Id) -> Option[Task] {
+    for task in db.query[Task]("SELECT id, title FROM tasks WHERE id = {id} AND owner = {owner}") {
+        db.exec("DELETE FROM tasks WHERE id = {id} AND owner = {owner}")
+        return some(task)
+    }
+    return none
+}

@@ -1,5 +1,8 @@
 # Packages, signing and deployment
 
+After this page you can split a program into modules, use one that somebody else wrote without trusting it, let a person approve what a program may do, and
+put it on a server that believes nobody.
+
 ## A package
 
 A program can have several modules, and each one declares its own capabilities. `users.doom` may use the
@@ -18,6 +21,10 @@ pub fn find(name: Str) -> List[User] {
 
 `main.doom` in the same directory writes `import users` and calls `users.find(name)`. Names without `pub` stay
 private to their module.
+
+When a module gets too long, split it without a change for its users. After `pub import shop_prices` in `shop.doom`, everybody who imports `shop`
+can call `shop.price(...)`, although the function stands in `shop_prices.doom`. It keeps the capabilities of its own file. A name that would mean
+two things is an error (B005), and only modules of the same folder can be passed on.
 
 A `Doomfile` describes the package. Its `[grants]` are a ceiling set by whoever deploys it: the build stops if the
 source asks for more, and `doom run` does not start an artifact that needs more.
@@ -73,6 +80,14 @@ csv = "28b4790546ac5009bd938b2cdf9af1977dac04239381268eed95fc2ba35fa7a7"
   an update that suddenly wants the network does not build.
 - **It cannot reach into your program.** It sees the modules of its own folder and other dependencies, and you see only the module
   with its name.
+
+Three libraries come with `doom` itself. They are copied and pinned in the same way, and nothing is fetched:
+
+| Command | Adds |
+| --- | --- |
+| `doom add ui` | [whole web pages](ui.md): tables, forms, dialogs, charts |
+| `doom add ai --grant` | [questions to the models of Anthropic](ai.md), with permission for this one server and key |
+| `doom add chat` | [questions to every other model](ai.md#other-services-and-models-on-your-own-machine), also on your own machine. It needs no permission |
 
 If a module needs another one that is not in its folder, `doom add` says which, and you add that one first. A name can stand for one
 module only; `--as` names the module to use if the folder is called differently.
@@ -131,15 +146,18 @@ db = true
 
 [limits]
 requests_per_minute = 120
+workers = 4
 
 [site]
 hosts = ["www.example.com"]
 https = true
+proxies = ["127.0.0.1"]
 
 [files]
 root = "site"
 database = "app.db"
 log = "effects.log"
+sessions = "sessions"
 ```
 
 ```
@@ -152,6 +170,9 @@ doom deploy app.doompack --key server.doomkey --check    # after an update of Do
 `doom deploy` refuses a program with a known flaw, with more permissions than the server grants, without the secrets it
 needs, or with a query that does not fit the real tables. It repairs nothing. `doom run` then accepts only what was deployed
 here, under the rules that are in the `Deployfile` now, and writes every effect to the log.
+
+`sessions` keeps people signed in when the server is started again. `workers` is how many pages it makes at the same time, 1 to 8.
+[Web programs](web.md#many-visitors-at-once) explains both.
 
 To try it with the examples (PowerShell on Windows, or with `cp` in place of `copy`):
 
@@ -169,4 +190,6 @@ doom run directory.deployed --input name=alice
 `effects.log` then shows what the program did. Change a number in the `Deployfile`, and the program does not start until it is
 deployed again.
 
-With `https = true` put a proxy in front that speaks HTTPS and sets `X-Forwarded-Proto` and `X-Forwarded-For` itself.
+With `https = true` put a proxy in front that speaks HTTPS and sets `X-Forwarded-Proto` and `X-Forwarded-For` itself, and name it in
+`proxies`. [Running a program for others](running.md) has the files for systemd, a container, Caddy and nginx, and shows how to
+ask whether the server is well, how to read its log and how to stop it.

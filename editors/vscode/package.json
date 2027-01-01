@@ -2,7 +2,7 @@
   "name": "doom-lang",
   "displayName": "Doom",
   "description": "Colours, errors with their fixes while you type, completion, formatting and tests for the Doom programming language",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "anahatm",
   "author": { "name": "Anahat Mudgal", "url": "https://github.com/AnahatM" },
   "license": "Apache-2.0",
@@ -15,7 +15,7 @@
   "keywords": ["doom", "security", "language"],
   "engines": { "vscode": "^1.85.0" },
   "main": "./extension.js",
-  "files": ["LICENSE", "extension.js", "doom.js", "server.js", "language-configuration.json", "doomfile-configuration.json", "snippets.json", "syntaxes/*.json", "icon.png"],
+  "files": ["LICENSE", "extension.js", "doom.js", "server.js", "language-configuration.json", "doomfile-configuration.json", "snippets.json", "syntaxes/*.json", "icons/*.svg", "icon.png"],
   "activationEvents": ["workspaceContains:**/Doomfile"],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -35,19 +35,32 @@
         "aliases": ["Doom"],
         "extensions": [".doom"],
         "configuration": "./language-configuration.json",
-        "icon": { "light": "./icon.png", "dark": "./icon.png" }
+        "icon": { "light": "./icons/source.svg", "dark": "./icons/source.svg" }
       },
       {
         "id": "doomfile",
         "aliases": ["Doomfile (TOML)"],
         "filenames": ["Doomfile", "Deployfile"],
         "configuration": "./doomfile-configuration.json",
-        "icon": { "light": "./icon.png", "dark": "./icon.png" }
+        "icon": { "light": "./icons/project.svg", "dark": "./icons/project.svg" }
+      },
+      {
+        "id": "doom-sealed",
+        "aliases": ["Sealed Doom program (JSON)"],
+        "extensions": [".doomed", ".deployed", ".doompack"],
+        "icon": { "light": "./icons/sealed.svg", "dark": "./icons/sealed.svg" }
+      },
+      {
+        "id": "doom-key",
+        "aliases": ["Doom key"],
+        "extensions": [".doomkey", ".doomkey.pub"],
+        "icon": { "light": "./icons/key.svg", "dark": "./icons/key.svg" }
       }
     ],
     "grammars": [
       { "language": "doom", "scopeName": "source.doom", "path": "./syntaxes/doom.tmLanguage.json" },
-      { "language": "doomfile", "scopeName": "source.doomfile", "path": "./syntaxes/doomfile.tmLanguage.json" }
+      { "language": "doomfile", "scopeName": "source.doomfile", "path": "./syntaxes/doomfile.tmLanguage.json" },
+      { "language": "doom-sealed", "scopeName": "source.doom-sealed", "path": "./syntaxes/doom-sealed.tmLanguage.json" }
     ],
     "snippets": [{ "language": "doom", "path": "./snippets.json" }],
     "commands": [
@@ -87,7 +100,9 @@
       }
     },
     "configurationDefaults": {
-      "[doom]": { "editor.formatOnSave": true, "editor.insertSpaces": true, "editor.tabSize": 4 }
+      "[doom]": { "editor.formatOnSave": true, "editor.insertSpaces": true, "editor.tabSize": 4 },
+      "[doom-sealed]": { "editor.wordWrap": "on" },
+      "files.readonlyInclude": { "**/*.doomed": true, "**/*.deployed": true, "**/*.doompack": true }
     }
   }
 }

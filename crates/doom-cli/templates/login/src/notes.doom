@@ -1,0 +1,21 @@
+// The notes. Every query names the owner. One that uses a request without the owner does not compile.
+module notes
+needs db
+
+pub struct Note { id: Id, text: Str }
+
+pub fn add(owner: Str, text: Str) -> Id {
+    let id = id.new()
+    db.exec("INSERT INTO notes (id, owner, text) VALUES ({id}, {owner}, {text})")
+    return id
+}
+
+pub fn all(owner: Str) -> List[Note] {
+    return db.query[Note]("SELECT id, text FROM notes WHERE owner = {owner}")
+}
+
+pub fn remove(owner: Str, id: Id) {
+    db.exec("DELETE FROM notes WHERE id = {id} AND owner = {owner}")
+}
+
+pub fn remove_all(owner: Str) { db.exec("DELETE FROM notes WHERE owner = {owner}") }

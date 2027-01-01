@@ -1,0 +1,44 @@
+module main
+import sales
+needs fs.read("data/"), fs.write("out/")
+
+fn main() { report(input("file")) }
+
+pub fn report(name: Str) {
+    if name == "" {
+        print("name a file of data/, such as --input file=sales")
+        return
+    }
+    let found = []
+    let skipped = 0
+    for line in text.lines(text.trim(fs.read("data/{name}.csv"))) {
+        let sale = sales.read(line) else {
+            skipped = skipped + 1
+            continue
+        }
+        found = push(found, sale)
+    }
+    fs.write("out/{name}.md", written(found))
+    let count = len(found)
+    print("wrote out/{name}.md from {count} lines, and skipped {skipped}")
+}
+
+pub fn written(found: List[sales.Sale]) -> Str {
+    let sum = sales.total(found)
+    if sum < 0 { return "" }
+    let rows = text.join([row(sale) for sale in found], "\n")
+    let all = sales.money(sum)
+    return """
+        | Product | Count | Each |
+        | --- | --- | --- |
+        {rows}
+
+        Together: {all}
+
+        """
+}
+
+fn row(sale: sales.Sale) -> Str {
+    let each = sales.money(sale.cents)
+    return "| {sale.product} | {sale.count} | {each} |"
+}

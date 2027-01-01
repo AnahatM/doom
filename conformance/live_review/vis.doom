@@ -1,0 +1,8 @@
+module vis
+pub fn nasty(x: Str, n: Str) -> Html {
+    return html("""
+        <div id="{n}" title="{x}">{x}</div><form id="f1" method="post" action="/clob"><input name="{n}" id="i1" value="{x}"><button>Send</button></form>
+        <form id="f2" method="get" action="/clob"><input name="n"><input name="{n}"><button name="{n}">Go</button></form><img name="{n}" alt="{x}" src="/none.png">
+        <a id="{n}" href="{x}">link</a><a id="same" href="/clob?x=2">same</a>
+        """)
+}

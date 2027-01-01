@@ -178,7 +178,7 @@ fn client() -> Client {
 fn get(client: &Client, address: SocketAddr, origin: &str, time: Duration) -> Res<Reply> {
     let origin = Origin::parse(origin).unwrap();
     let request = Request { origin: &origin, method: "GET", target: "/", headers: &[], body: None };
-    client.send_to(&[address], &request, Instant::now() + time).map(|(_, reply)| reply)
+    client.send_to(&[address], &request, Instant::now() + time, Ends::default()).map(|(_, reply)| reply)
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn a_server_cannot_hold_the_program() {
     for origin in ["http://127.0.0.1", "https://good.example"] {
         let started = Instant::now();
         assert_eq!(get(&client(), address, origin, Duration::from_millis(300)), Err(SLOW), "{origin}");
-        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(started.elapsed() < WHOLE);
     }
     // Sends one byte at a time, each well within any limit for a single read.
     let slow = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -231,5 +231,65 @@ fn a_server_cannot_hold_the_program() {
     });
     let started = Instant::now();
     assert_eq!(get(&client(), address, "http://127.0.0.1", Duration::from_millis(400)), Err(SLOW));
-    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(started.elapsed() < WHOLE);
+}
+
+/// Whoever waits for a slow server does not hold up the end of their own.
+#[test]
+fn a_request_ends_with_the_server_that_sent_it() {
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = silent.local_addr().unwrap();
+    let origin = Origin::parse("http://127.0.0.1:1").unwrap();
+    let request = Request { origin: &origin, method: "GET", target: "/", headers: &[], body: None };
+    let (ends, begun) = (Ends::default(), Instant::now());
+    let other = ends.clone();
+    let waiting = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(300));
+        other.store(true, std::sync::atomic::Ordering::Relaxed);
+    });
+    assert_eq!(client().send_to(&[address], &request, Instant::now() + WHOLE, ends).unwrap_err(), BROKEN);
+    assert!(begun.elapsed() < WHOLE, "{:?}", begun.elapsed());
+    waiting.join().unwrap();
+}
+
+/// Each of these is read by somebody as something else.
+#[test]
+fn numbers_of_a_response_are_digits_only() {
+    for line in
+        ["HTTP/1.1 +200 OK", "HTTP/1.1 0200 OK", "HTTP/1.1 20 OK", "HTTP/1.1 600 OK", "HTTP/1.1  200 OK"]
+    {
+        assert_eq!(status(line), Err(MALFORMED), "{line}");
+    }
+    let chunked = |body: &str| read(&format!("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n{body}"));
+    assert_eq!(chunked("5\r\nhello\r\n0\r\n\r\n").unwrap().body, "hello");
+    for bad in [
+        "+5\r\nhello\r\n0\r\n\r\n",
+        "\r\nhello",
+        "5\r\nhellox\r\n0\r\n\r\n",
+        "000000005\r\nhello\r\n0\r\n\r\n",
+    ] {
+        assert_eq!(chunked(bad), Err(MALFORMED), "{bad:?}");
+    }
+    assert_eq!(read("HTTP/1.1 200 OK\r\n: x\r\n\r\n"), Err(MALFORMED));
+}
+
+#[test]
+fn nobody_is_asked_after_the_time_is_over() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let to = [listener.local_addr().unwrap()];
+    assert!(connect(&to, Instant::now() + WHOLE).is_ok());
+    assert_eq!(connect(&to, Instant::now()).map(drop), Err(SLOW));
+}
+
+/// Whoever never reads what is sent to them holds nobody up.
+#[test]
+fn a_client_that_reads_nothing_is_given_up() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let stream = std::net::TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    let _silent = listener.accept().unwrap();
+    let begun = Instant::now();
+    let mut stream = Timed { stream, until: begun + Duration::from_millis(300), ends: None };
+    let block = vec![b'x'; 1 << 20];
+    let sent = (0..10_000).take_while(|_| stream.write_all(&block).is_ok()).count();
+    assert!(sent < 10_000 && begun.elapsed() < WHOLE, "{sent} in {:?}", begun.elapsed());
 }

@@ -1,0 +1,17 @@
+// The messages. Only this module reads and writes them; `main.doom` makes their table.
+module board
+needs db
+
+pub struct Message { name: Str, text: Str, at: Int }
+
+pub fn add(name: Str, text: Str) {
+    let id = id.new()
+    let at = time.now()
+    db.exec("INSERT INTO messages (id, name, text, at) VALUES ({id}, {name}, {text}, {at})")
+}
+
+pub fn latest(count: Int) -> List[Message]
+    requires count > 0
+{
+    return db.query[Message]("SELECT name, text, at FROM messages ORDER BY at DESC LIMIT {count}")
+}

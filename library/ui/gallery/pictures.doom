@@ -1,0 +1,33 @@
+// Labels that visitors send. A gallery that anybody can reach keeps only a few.
+module pictures
+import ui
+needs fs.read("pictures/"), fs.write("pictures/")
+
+const MOST = 12
+
+pub fn form(look: Str) -> ui.Form {
+    return ui.form(text.url("/{look}/pictures"), "Send the picture", [
+        ui.file_field("photo", "Your own label", "image/png,image/jpeg,image/webp") with { hint: "A PNG, JPEG or WebP for the tin." }
+    ])
+}
+
+// The form with what is wrong, or none if the picture was stored.
+pub fn store(form: ui.Form, files: Map[Upload]) -> Option[ui.Form] {
+    let photo = files["photo"] else { return some(ui.wrong(form, "photo", "Please choose a picture.")) }
+    let kind = upload.kind(photo)
+    if !list.contains(["png", "jpg", "webp"], kind) { return some(ui.wrong(form, "photo", "This is no PNG, JPEG or WebP.")) }
+    if len(all()) >= MOST { return some(ui.wrong(form, "photo", "The shelf is full. This gallery keeps {MOST} pictures.")) }
+    let id = id.new()
+    if upload.save(photo, "pictures/{id}.{kind}") { return none }
+    return some(ui.wrong(form, "photo", "The picture could not be stored."))
+}
+
+fn all() -> List[Str] { return fs.list("pictures/") }
+
+pub fn shelf() -> Html {
+    let shown = [html("<img src=\"/gallery/pictures/{name}\" alt=\"A label that somebody sent\" width=\"160\" height=\"160\" loading=\"lazy\">") for name in all()]
+    if len(shown) == 0 { return ui.empty("No labels yet", "The first picture that you send stands here.", []) }
+    return html("<div class=\"row\">{shown}</div>")
+}
+
+pub fn picture(name: Str) -> Answer { return file("pictures/{name}") }

@@ -195,6 +195,21 @@ fn a_program_needs_the_oldest_runtime_that_is_safe() {
             9
         );
     }
+    for new in ["time.day(0)", "list.sum([1])", "text.repeat(\"a\", 2)", "len(text.lines(\"a\"))"] {
+        assert_eq!(version(&format!("module t fn main() {{ print({new}) }}")), 10);
+    }
+    let upload = "module t needs http.serve(\"8080\") route POST \"/\" public upload => f fn main() {} \
+                  fn f(req: Request, files: Map[Upload]) -> Json { return json(len(files)) }";
+    assert_eq!(version(upload), 10);
+    assert_eq!(
+        version(
+            &upload
+                .replace(" upload =>", " =>")
+                .replace(", files: Map[Upload]", "")
+                .replace("len(files)", "1")
+        ),
+        4
+    );
     let ids = "module t needs db struct R { id: Id } fn main() ";
     assert_eq!(version(&format!(r#"{ids} {{ db.query[R]("select 'x' where 1 = 0") }}"#)), 5);
     // Older runtimes would let `javascript:` through.

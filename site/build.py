@@ -85,16 +85,45 @@ def samples():
         head, _, source = read(f"site/samples/{name}").partition("\n")
         title, _, says = head.removeprefix("//! ").partition(" | ")
         if not (answer := compiled(source.rstrip("\n") + "\n"))["ok"]: sys.exit(f"{name}: {answer['findings']}")
-        tabs += f'<button type="button" role="tab" id="sample-{i}" aria-controls="panel-{i}" aria-selected="{str(i == 0).lower()}"{"" if i == 0 else " tabindex=-1"}>{icon(("lock", "server", "key", "file", "judge")[i])}{html.escape(title)}</button>'
+        tabs += f'<button type="button" role="tab" id="sample-{i}" aria-controls="panel-{i}" aria-selected="{str(i == 0).lower()}"{"" if i == 0 else " tabindex=-1"}>{icon(("lock", "page", "server", "machine", "key", "file", "judge")[i])}{html.escape(title)}</button>'
         panels += f'<div role="tabpanel" id="panel-{i}" aria-labelledby="sample-{i}"{"" if i == 0 else " hidden"}><p>{html.escape(says)}</p><pre class="sheet pane" tabindex="0"><code class="doom">{html.escape(source.rstrip())}</code></pre></div>'
     return tabs, panels
 
+def windows():
+    """Three apps, each as it looks on a large and on a small screen. The one in front comes first."""
+    shown = (("ledger", "An invoice in Ledger, with its lines, the tax and the amount to pay"), ("helpdesk", "A ticket in Helpdesk, with a picture that a visitor sent and the answer"), ("watchtower", "Watchtower: six suspects, the attacks of each hour and what they tried"))
+    return "".join(f'<picture data-at="{i}"><source media="(max-width: 52rem)" srcset="apps/{name}-phone.webp" width="480" height="935"><img src="apps/{name}.webp" alt="{says}" width="1280" height="824" loading="lazy" decoding="async"></picture>' for i, (name, says) in enumerate(shown))
+
+def said(*words):
+    """What the compiler prints about the programs in site/explained. The page shows its own words."""
+    done = subprocess.run([command(), *words], cwd=os.path.join(HERE, "explained"), capture_output=True, encoding="utf-8")
+    # 4 says that something became wider, which is what the page shows.
+    if done.returncode not in (0, 4): sys.exit(f"doom {' '.join(words)}: {done.stdout}{done.stderr}")
+    return done.stdout.splitlines()
+
+def proof():
+    """A promise that does not hold, and the value that breaks it."""
+    source = read("site/explained/size.doom").partition("\nfn main")[0].partition("\n\n")[2].rstrip()
+    line, why = said("prove", "size.doom")[:2]
+    state, _, promise = line.split(":", 2)[2].split(None, 2)
+    e = html.escape
+    return (f'<pre tabindex="0"><code class="doom">{e(source)}</code></pre><ul class="finds"><li><b>{e(state)}</b><span><code>{e(promise)}</code></span></li></ul>'
+            f'<p class="because">{re.sub(r"(?<=with )(.+)$", lambda m: f"<code>{e(m[1])}</code>", why.strip())}</p>')
+
+def review():
+    """What a program may do that it could not do yesterday."""
+    rows = [re.match(r"(WIDER|LOOK) +\w+ +(.+?) +\(today\.doom:\d+\)$", line) for line in said("review", "yesterday.doom", "today.doom")]
+    return '<ul class="finds">' + "".join(f'<li class="{m[1].lower()}"><b>{m[1]}</b><span>{html.escape(m[2])}</span></li>' for m in rows if m) + "</ul>"
+
 def fast():
-    """The section about speed, once Doom is ahead of Python everywhere."""
+    """The section about speed, if Doom is clearly ahead of Python everywhere. docs/numbers.py asks for as much in the texts."""
+    # Only with times of this version.
+    measured = json.loads(read("docs/measured.json")).get("tasks", {}).get("version")
+    if f'version = "{measured}"' not in read("Cargo.toml"): return ""
     lines = read("docs/compare/results-speed.txt").splitlines()
     names = lines[1].split()[1:]
     rows = {l.split()[0]: dict(zip(names, map(float, l.split()[1:]))) for l in lines[2:7]}
-    if not all(t["Doom"] < t["Python"] for t in rows.values()): return ""
+    if not all(t["Doom"] < t["Python"] * 0.97 for t in rows.values()): return ""
     says = {"hello": "Start and print", "fib": "7 million calls", "collatz": "Arithmetic in loops", "page": "200 pages of HTML", "data": "20,000 SQL statements"}
     bars = "".join(f'<li><span>{says[t]}</span><i style="--part:{r["Doom"] / r["Python"]:.3f}"><u></u></i><b>{r["Python"] / r["Doom"]:.1f}× faster</b><span>{r["Doom"]:.0f} ms, Python {r["Python"]:.0f} ms</span></li>' for t, r in rows.items())
     return f'<section class="row fast" aria-labelledby="fast-title"><header class="rail"><h2 id="fast-title">Swift judgment</h2><p>Every label and every effect checked, and still faster than Python.</p><a href="docs/performance">All measurements</a></header><div class="stage"><ul class="race">{bars}</ul></div></section>'
@@ -140,6 +169,7 @@ def main():
     os.makedirs(OUT)
     shutil.copytree(os.path.join(HERE, "fonts"), os.path.join(OUT, "fonts"))
     shutil.copytree(os.path.join(ROOT, "docs", "assets"), os.path.join(OUT, "assets"), ignore=shutil.ignore_patterns("*.py", "__pycache__"))
+    shutil.copytree(os.path.join(HERE, "apps"), os.path.join(OUT, "apps"))
     shutil.copytree(os.path.join(ROOT, "docs", "pdf"), os.path.join(OUT, "pdf"))
     if a.wasm: shutil.copy(a.wasm, os.path.join(OUT, "doom.wasm"))
     for plain in ("_headers", *SCRIPTS): shutil.copy(os.path.join(HERE, plain), OUT)
@@ -166,7 +196,7 @@ def home(site, version, brand, footer, times):
     write("index.html", fill(page, site=site, lime=draw.LIME, repo=REPO, footer=footer, brand=brand, data=seo.home(site, REPO, version, about),
         attempts="".join(f'<button type="button" data-attempt="{i}" aria-pressed="{str(i == 0).lower()}">{html.escape(t[0])}</button>' for i, t in enumerate(tries)),
         painted=html.escape(tries[0][1]), first=html.escape(tries[0][1]), verdict=verdict(tries[0][2]), matrix=matrix(), waffle=waffle(), **{f"minutes{i}": times[n] for i, n in enumerate(ARTICLES)}, **{f"about{i}": html.escape(BY_NAME[n].line) + "." for i, n in enumerate(ARTICLES)},
-        sigil=sigil(), raw=RAW, stopped=stopped(), sampletabs=tabs, samples=panels, fast=fast(),
+        sigil=sigil(), raw=RAW, stopped=stopped(), sampletabs=tabs, samples=panels, fast=fast(), windows=windows(), proof=proof(), review=review(),
         guides="".join(f'<li><a href="docs/{n}"><b>{BY_NAME[n].short}</b><span>{BY_NAME[n].line}</span></a></li>' for n in FIRST)))
 
 def check():
@@ -179,7 +209,8 @@ def check():
     ids = {page: set(re.findall(r'\bid="([^"]+)"', text)) for page, text in pages.items()}
     for page, text in pages.items():
         if text and text.count("<h1") != 1: broken.append(f"{page} has {text.count('<h1')} titles and not one")
-        for target in re.findall(r'\b(?:href|src)="([^"]+)"', text):
+        # An address in a program that a page shows is no link of the page.
+        for target in re.findall(r'\b(?:href|src)="([^"]+)"', "".join(re.findall(r"<\w[^<>]*>", text))):
             if re.match(r"[a-z]+:", target): continue
             path, _, part = html.unescape(target).partition("#")
             if path.endswith(".html"): broken.append(f"{page}: {target} would be redirected. Leave out .html")

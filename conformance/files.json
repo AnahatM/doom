@@ -2889,6 +2889,142 @@
     "exit": 0,
     "stdout": "true\ntrue\nfalse\nfalse\ntrue\nfalse\nfalse\n"
    }
+  },
+  {
+   "group": "served",
+   "name": "a-download-does-not-get-its-name-from-the-address",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"exports/\")\nroute GET \"/export/{name}\" public => export\nroute GET \"/exports/{name}\" public => named\nfn main() {}\nfn export(req: Request) -> Answer { return file(\"exports/all.csv\") }\nfn named(req: Request) -> Answer {\n    let name = req.path[\"name\"] ?? \"\"\n    return file(\"exports/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "exports/all.csv": "4d5a"
+   },
+   "visits": [
+    {
+     "send": "GET /export/setup.bat HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment; filename=\"all.csv\"",
+      "Content-Type: text/csv; charset=utf-8"
+     ]
+    },
+    {
+     "send": "HEAD /export/setup.bat HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment; filename=\"all.csv\""
+     ]
+    },
+    {
+     "send": "GET /export/setup.exe?name=all.csv HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment; filename=\"all.csv\""
+     ]
+    },
+    {
+     "send": "GET /export/setup.bat?/all.csv HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment; filename=\"all.csv\""
+     ]
+    },
+    {
+     "send": "GET /export/all.csv HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment"
+     ]
+    },
+    {
+     "send": "GET /exports/all.csv HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment"
+     ],
+     "absent": [
+      "filename"
+     ]
+    },
+    {
+     "send": "GET /exports/ALL%2Ecsv. HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 404
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "the-name-of-a-download-says-one-thing",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"exports/\")\nroute GET \"/export/{name}\" public => export\nroute GET \"/exports/{name}\" public => named\nfn main() {}\nfn export(req: Request) -> Answer { return file(\"exports/a b%2e;c.txt\") }\nfn named(req: Request) -> Answer {\n    let name = req.path[\"name\"] ?? \"\"\n    return file(\"exports/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "exports/a b%2e;c.txt": "4d5a"
+   },
+   "visits": [
+    {
+     "send": "GET /export/run.cmd HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment; filename=\"a_b_2e_c.txt\"",
+      "Content-Type: text/plain; charset=utf-8"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "a-name-in-another-script",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"exports/\")\nroute GET \"/export/{name}\" public => export\nroute GET \"/exports/{name}\" public => named\nfn main() {}\nfn export(req: Request) -> Answer { return file(\"exports/a.csv\") }\nfn named(req: Request) -> Answer {\n    let name = req.path[\"name\"] ?? \"\"\n    return file(\"exports/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "exports/a.csv": "4d5a",
+    "exports/\u202efdp.exe.pdf": "4d5a"
+   },
+   "visits": [
+    {
+     "send": "GET /exports/%E2%80%AEfdp.exe.pdf HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Disposition: attachment; filename=\"_fdp.exe.pdf\""
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
+  },
+  {
+   "group": "served",
+   "name": "a-picture-is-shown-and-has-no-name",
+   "source": "module t\nneeds http.serve(\"$PORT\"), fs.read(\"exports/\")\nroute GET \"/export/{name}\" public => export\nroute GET \"/exports/{name}\" public => named\nfn main() {}\nfn export(req: Request) -> Answer { return file(\"exports/a.png\") }\nfn named(req: Request) -> Answer {\n    let name = req.path[\"name\"] ?? \"\"\n    return file(\"exports/{name}\")\n}\n",
+   "inputs": {},
+   "secrets": {},
+   "binary": {
+    "exports/a.png": "4d5a"
+   },
+   "visits": [
+    {
+     "send": "GET /export/setup.bat HTTP/1.1\r\nHost: localhost:$PORT\r\n\r\n",
+     "status": 200,
+     "headers": [
+      "Content-Type: image/png"
+     ],
+     "absent": [
+      "Content-Disposition"
+     ]
+    }
+   ],
+   "expect": {
+    "stdout": ""
+   }
   }
  ]
 }

@@ -1,0 +1,43 @@
+module main_test
+import main
+import notes
+
+fn request(name: Str, value: Str) -> Request {
+    let fields = put(map(), name, value)
+    return Request { method: "POST", path: fields, query: map(), form: fields, headers: map(), body: "" }
+}
+
+fn test_people_see_their_own_notes() -> Bool {
+    main.add(request("text", "Buy tea"), "ann")
+    return len(notes.all("ann")) == 1 && len(notes.all("bob")) == 0
+}
+
+// Bob knows the address of Ann's note, and still cannot remove it.
+fn test_nobody_removes_the_notes_of_others() -> Bool {
+    let id = notes.add("ann", "Buy tea")
+    main.remove(request("id", str(id)), "bob")
+    return len(notes.all("ann")) == 1
+}
+
+fn test_the_owner_removes_a_note() -> Bool {
+    let id = notes.add("ann", "Buy tea")
+    main.remove(request("id", str(id)), "ann")
+    return len(notes.all("ann")) == 0
+}
+
+fn test_a_note_is_only_text() -> Bool {
+    main.add(request("text", input("<script>steal()</script>")), "ann")
+    return !text.contains(str(main.home(request("", ""), "ann")), "<script>")
+}
+
+fn test_a_mail_with_notes_goes_out() -> Bool {
+    let id = notes.add("ann@example.com", "Buy tea")
+    return main.send(request("", ""), "ann@example.com") == redirect("/?done=sent")
+}
+
+fn test_leaving_takes_only_the_own_notes() -> Bool {
+    let first = notes.add("ann", "Buy tea")
+    let second = notes.add("bob", "Buy jam")
+    main.leave(request("", ""), "ann")
+    return len(notes.all("ann")) == 0 && len(notes.all("bob")) == 1
+}

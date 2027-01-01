@@ -7,8 +7,10 @@
 use crate::dependencies::{digest, Dependencies};
 use crate::doomfile::Doomfile;
 use crate::finding::Finding;
+use crate::shown::Shown;
 use crate::{is_source, read_up_to};
-use doom_code::{sha256_hex, Builtin};
+use doom_code::lines::valid_file;
+use doom_code::{sha256_hex, Builtin, Program};
 use doom_syntax::Module;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::ffi::OsString;
@@ -28,6 +30,22 @@ pub(crate) struct File {
 pub(crate) struct Package {
     pub modules: Vec<Module>,
     pub files: Vec<File>,
+}
+
+impl Package {
+    /// How messages of a running program call the file of each of its modules. An artifact says nothing about
+    /// the folders of this computer, so a path that leads out of here is left out.
+    pub fn shown_files(&self, program: &Program) -> Vec<String> {
+        let shown = |name: &str| {
+            let file = self.modules.iter().zip(&self.files).find(|(m, _)| m.name == name).map(|(_, f)| f);
+            let path = file.map(|f| f.path.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+            let path = path.trim_start_matches("./");
+            let last = path.rsplit('/').next().unwrap_or_default();
+            let usable = [path, last].into_iter().find(|name| valid_file(name));
+            usable.map_or_else(|| format!("{name}.doom"), String::from)
+        };
+        program.modules.iter().map(|m| shown(&m.name)).collect()
+    }
 }
 
 /// Source files that somebody handed over, by name. Each module has a name of its own, so the folders do not
@@ -59,6 +77,14 @@ impl Sources<'_> {
         let left = room.checked_sub(text.len());
         *room = left.ok_or_else(|| Finding::new(path, 1, "B001", "the source is too large"))?;
         Ok(text)
+    }
+
+    /// The text of a file that somebody is writing, if this is one.
+    pub fn open(&self, path: &Path) -> Option<String> {
+        match self {
+            Sources::Open(open) => open(path),
+            _ => None,
+        }
     }
 
     fn regular(&self, path: &Path) -> bool {
@@ -152,22 +178,30 @@ pub(crate) fn load(entry: &Path, rules: Option<&Doomfile>, from: Sources) -> Res
                     }
                 }
             };
+            let holder = owner;
             let Some((at, owner)) = found else {
                 missing.push((path.clone(), import.line, import.name.clone()));
                 continue;
             };
+            if import.public && owner != holder {
+                let msg = format!(
+                    "'pub import' passes on modules of the same folder, and '{name}' is a dependency; whoever needs it \
+                     imports it"
+                );
+                wrong("B001", msg);
+            }
             match places.get(name) {
                 Some((known, _)) if *known == at => {}
                 Some((known, _)) => {
                     let msg = format!(
                         "two modules are called '{name}': {} and {}; each needs a name of its own",
-                        known.display(),
-                        at.display()
+                        known.shown(),
+                        at.shown()
                     );
                     wrong("B005", msg);
                 }
                 None if owner.is_some() && !from.regular(&at) => {
-                    wrong("B001", format!("'{}' of the dependency is not a regular file", at.display()));
+                    wrong("B001", format!("'{}' of the dependency is not a regular file", at.shown()));
                 }
                 None => {
                     places.insert(import.name.clone(), (at.clone(), owner));
@@ -210,7 +244,7 @@ fn list(entry: &Path) -> Result<HashMap<OsString, bool>, Vec<Finding>> {
             .map(|e| e.and_then(|e| Ok((e.file_name(), e.file_type()?.is_file()))))
             .collect()
     };
-    read().map_err(|e| vec![Finding::error(format!("cannot list {}: {e}", dir.display()))])
+    read().map_err(|e| vec![Finding::error(format!("cannot list {}: {e}", dir.shown()))])
 }
 
 /// Every source file beside the entry file, by name.
@@ -224,7 +258,7 @@ pub(crate) fn sources(entry: &Path) -> Result<Vec<PathBuf>, Vec<Finding>> {
 /// The text of a source file, if there is `room` for it.
 pub(crate) fn text(path: &Path, room: &mut usize) -> Result<String, Finding> {
     let bytes = read_up_to(path, *room)
-        .map_err(|e| Finding::error(format!("cannot read {}: {e}", path.display())))?
+        .map_err(|e| Finding::error(format!("cannot read {}: {e}", path.shown())))?
         .ok_or_else(|| Finding::new(path, 1, "B001", "the source is too large"))?;
     *room -= bytes.len();
     String::from_utf8(bytes).map_err(|e| {

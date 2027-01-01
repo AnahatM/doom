@@ -1,3 +1,4 @@
 # The tests compare text byte by byte, so line endings stay as they are on every system.
 * text=auto eol=lf
 *.der binary
+*.ico binary

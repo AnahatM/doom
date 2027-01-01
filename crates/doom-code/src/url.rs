@@ -1,6 +1,7 @@
 //! Filling values into a URL so that they cannot change where it leads.
 
 use std::borrow::Cow;
+use std::fmt::Write;
 use std::ops::Range;
 
 /// A piece of a URL: text the author wrote, or a value.
@@ -10,26 +11,35 @@ pub enum UrlPart<T, V> {
     Value(V),
 }
 
-impl UrlPart<String, String> {
-    pub fn as_strs(&self) -> UrlPart<&str, &str> {
+impl<'a, V> UrlPart<&'a str, V> {
+    /// The same with this text as the value, if it is one.
+    pub fn with(&self, value: &'a str) -> UrlPart<&'a str, &'a str> {
         match self {
             UrlPart::Literal(t) => UrlPart::Literal(t),
-            UrlPart::Value(v) => UrlPart::Value(v),
+            UrlPart::Value(_) => UrlPart::Value(value),
         }
     }
 }
 
-/// Writes every byte except letters, digits and `-._~` as `%XX`.
-pub fn percent_encoded(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
+fn plain(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~')
+}
+
+/// Writes every byte except letters, digits and `-._~` as `%XX`. Most values, such as an id, have none of those.
+pub fn percent_encoded(value: &str) -> Cow<'_, str> {
+    if value.bytes().all(plain) {
+        return Cow::Borrowed(value);
+    }
+    let mut out = String::with_capacity(value.len() * 3);
     for b in value.bytes() {
-        if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+        if plain(b) {
             out.push(char::from(b));
         } else {
-            out.push_str(&format!("%{b:02X}"));
+            // Writing to a String cannot fail.
+            let _ = write!(out, "%{b:02X}");
         }
     }
-    out
+    Cow::Owned(out)
 }
 
 /// Undoes percent-encoding; with `form`, `+` is a space. `None` if a `%` does not begin two hex digits
@@ -54,12 +64,15 @@ pub fn percent_decoded(text: &str, form: bool) -> Option<String> {
 /// one piece of a URL and is percent-encoded. `None` if the finished URL is not acceptable: it has a
 /// scheme other than http, https and mailto, or a piece became part of the host or a `.` or `..`.
 pub fn fill<'a>(parts: &[UrlPart<&'a str, &'a str>]) -> Option<Vec<Cow<'a, str>>> {
-    let mut url = String::new();
+    let size = |p: &UrlPart<&str, &str>| match p {
+        UrlPart::Literal(t) | UrlPart::Value(t) => t.len(),
+    };
+    let mut url = String::with_capacity(parts.iter().map(size).sum());
     let mut pieces = Vec::new();
     let mut out = Vec::with_capacity(parts.len());
     for (i, part) in parts.iter().enumerate() {
         let text = match *part {
-            UrlPart::Value(v) if i > 0 => Cow::Owned(percent_encoded(v)),
+            UrlPart::Value(v) if i > 0 => percent_encoded(v),
             UrlPart::Value(v) | UrlPart::Literal(v) => Cow::Borrowed(v),
         };
         if i > 0 && matches!(part, UrlPart::Value(_)) {
@@ -110,8 +123,10 @@ fn acceptable(url: &str, pieces: &[Range<usize>]) -> bool {
     while from < last {
         let to = end(from, &ENDS).min(last);
         if pieces.iter().any(|p| from <= p.start && p.end <= to) {
-            let segment = url.get(from..to).unwrap_or_default().to_ascii_lowercase().replace("%2e", ".");
-            if segment == "." || segment == ".." {
+            let segment = url.get(from..to).unwrap_or_default();
+            // `%2e%2e` is the longest way to write one of the two.
+            if segment.len() <= 6 && matches!(&*segment.to_ascii_lowercase().replace("%2e", "."), "." | "..")
+            {
                 return false;
             }
         }
@@ -195,10 +210,16 @@ mod tests {
             &[L("/a/"), V(".."), L("/b")],
             &[L("/a/."), V("."), L("?x")],
             &[L("/a/%2e"), V(".")],
+            &[L("/a/%2E%2"), V("e")],
             &[L("/a/"), V("."), V(".")],
             &[L("tel:"), V("1")],
         ] {
             assert_eq!(url(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn a_url_begins_with_no_space() {
+        assert!(!acceptable(" /a", &[]) && !acceptable("/a\n", &[]) && acceptable("/a", &[]));
     }
 }

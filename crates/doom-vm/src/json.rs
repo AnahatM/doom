@@ -19,10 +19,30 @@ pub(crate) fn build(v: &Value, shape: &Shape) -> Res<String> {
     Ok(buf.finish())
 }
 
+/// Whether the name of a person stands at one place in the text of `v`, whoever is signed in. The items of a list and
+/// the entries of a map can stand in another order, so all of them have to be the name.
+pub(crate) fn says(v: &Value, shape: &Shape) -> bool {
+    fn at(v: &Value, ty: &Type, shape: &Shape) -> bool {
+        match (ty, &v.data) {
+            (_, _) if !v.deep().who() => false,
+            (Type::List(ty), Data::List(l)) => l.items().iter().all(|v| at(v, ty, shape)),
+            (Type::Map(ty), Data::Map(m)) => m.iter().all(|(_, v)| at(v, ty, shape)),
+            (Type::Option(ty), Data::List(l)) => l.items().iter().any(|v| at(v, ty, shape)),
+            (Type::Struct(s), Data::List(l)) => {
+                let fields = shape.structs.get(*s).into_iter().flatten();
+                fields.zip(l.items()).any(|((_, ty), v)| at(v, ty, shape))
+            }
+            _ => v.label.who(),
+        }
+    }
+    at(v, &shape.root, shape)
+}
+
 fn write(buf: &mut TextBuf, v: &Value, ty: &Type, shape: &Shape) -> Res<()> {
     match (ty, &v.data) {
         (Type::Int, Data::Int(_)) | (Type::Bool, Data::Bool(_)) => buf.value(v, false),
         (Type::Str, Data::Str(s)) => string(buf, s.as_str()),
+        (Type::Json, Data::Json(s)) => buf.text(s),
         (Type::Id, Data::Str(s)) if id::valid(s.as_str()) => string(buf, s.as_str()),
         (Type::List(ty), Data::List(l)) => {
             buf.push("[")?;

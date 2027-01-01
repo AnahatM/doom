@@ -1,0 +1,29 @@
+//! Live page | One word on the route, and the page follows what happens. You write no script, and nobody else gets one in.
+module board
+needs db, http.serve("8080")
+
+route GET "/" public live "10s" => home
+route POST "/notes" public live => add
+
+struct Note { id: Id, text: Str }
+
+fn home(req: Request) -> Html {
+    let notes = db.query[Note]("SELECT id, text FROM notes ORDER BY rowid DESC LIMIT 50")
+    let rows = [html("<li id=\"note-{n.id}\">{n.text}</li>") for n in notes]
+    return html("""
+        <form method="post" action="/notes">
+        <input name="text" aria-label="Note"><button>Pin it</button></form>
+        <ul>{rows}</ul>
+        """)
+}
+
+fn add(req: Request) -> Answer {
+    let id = id.new()
+    let text = req.form["text"] ?? ""
+    db.exec("INSERT INTO notes (id, text) VALUES ({id}, {text})")
+    return redirect("/")
+}
+
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, text TEXT NOT NULL)")
+}

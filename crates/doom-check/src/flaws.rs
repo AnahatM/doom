@@ -5,7 +5,7 @@ use crate::scope::Scope;
 use crate::Report;
 use doom_code::flaws::{holds_key, names_secret};
 use doom_code::Builtin;
-use doom_syntax::{BinOp, Expr, ExprKind, Stmt, StmtKind};
+use doom_syntax::{BinOp, Expr, ExprKind, Stmt, StmtKind, StrLit};
 use std::collections::BTreeMap;
 
 const KEY: &str =
@@ -30,6 +30,18 @@ pub(crate) fn check(scope: &Scope, report: &mut Report) {
         }
     }
     let mut flaws = Flaws { scope, report, module: 0, read: BTreeMap::new(), answers: Vec::new() };
+    for (at, c) in scope.modules.iter().enumerate().flat_map(|(at, m)| m.consts.iter().map(move |c| (at, c)))
+    {
+        flaws.report.module = at;
+        match &c.value.kind {
+            ExprKind::List(items) => items.iter().for_each(|item| flaws.meets(&c.name, item)),
+            _ => flaws.meets(&c.name, &c.value),
+        }
+    }
+    for (module, s) in &scope.structs {
+        (flaws.module, flaws.report.module) = (*module, *module);
+        s.keeps.iter().for_each(|c| flaws.expr(&c.cond));
+    }
     for (module, f) in &scope.functions {
         (flaws.module, flaws.report.module) = (*module, *module);
         flaws.read.clear();
@@ -52,7 +64,9 @@ pub(crate) fn check(scope: &Scope, report: &mut Report) {
 /// Whether the value is, or can fall back to, text that is written in the source.
 fn written(e: &Expr) -> bool {
     match &e.kind {
-        ExprKind::Match(_, _, some, none) => written(some) || written(none),
+        ExprKind::Match(_, _, a, b) | ExprKind::If(_, a, b) => written(a) || written(b),
+        ExprKind::Choose(_, arms) => arms.iter().any(|arm| written(&arm.body)),
+        ExprKind::Each(each) => written(&each.value),
         ExprKind::Some(e) => written(e),
         _ => constant(e).is_some_and(|text| !text.is_empty()),
     }
@@ -66,7 +80,7 @@ fn keeps(b: Builtin) -> bool {
 /// The text of a literal, also if it is put together from several.
 fn constant(e: &Expr) -> Option<String> {
     match &e.kind {
-        ExprKind::Str(t) => t.plain().map(String::from),
+        ExprKind::Str(t) => joined(t),
         ExprKind::Binary(BinOp::Add, a, b) => Some(constant(a)? + &constant(b)?),
         ExprKind::Call(f, args) => match (Builtin::from_source(f)?, args.first()?) {
             (Builtin::TextJoin, Expr { kind: ExprKind::List(items), .. }) => {
@@ -77,6 +91,19 @@ fn constant(e: &Expr) -> Option<String> {
         },
         _ => None,
     }
+}
+
+/// The text of a literal in which only constants stand.
+fn joined(t: &StrLit) -> Option<String> {
+    if t.holes.iter().any(|hole| hole.written.is_none()) {
+        return None;
+    }
+    let mut out = t.lits.first()?.clone();
+    for (hole, lit) in t.holes.iter().zip(t.lits.iter().skip(1)) {
+        out += &constant(hole)?;
+        out += lit;
+    }
+    Some(out)
 }
 
 /// What the author calls the value.
@@ -116,7 +143,7 @@ impl<'a> Flaws<'a, '_> {
     fn block(&mut self, function: &str, stmts: &'a [Stmt]) {
         for s in stmts {
             match &s.kind {
-                StmtKind::Let(name, e) => {
+                StmtKind::Let(name, e) | StmtKind::LetElse(name, e, _) => {
                     if matches!(&e.kind, ExprKind::Call(f, _) if f == Builtin::PasswordVerify.name() || f == Builtin::SecretEquals.name())
                     {
                         self.answers.push((name, s.line));
@@ -134,33 +161,10 @@ impl<'a> Flaws<'a, '_> {
                         self.expr(e);
                     }
                 }
-                StmtKind::Expr(e) => self.expr(e),
-                StmtKind::If(cond, then, other) => {
-                    self.expr(cond);
-                    self.block(function, then);
-                    self.block(function, other);
-                }
-                StmtKind::Match(value, (_, some), none) => {
-                    self.expr(value);
-                    self.block(function, some);
-                    self.block(function, none);
-                }
-                StmtKind::While(cond, body) => {
-                    self.expr(cond);
-                    self.block(function, body);
-                }
-                StmtKind::For(f) => {
-                    self.expr(&f.over);
-                    self.block(function, &f.body);
-                }
+                _ => s.expr().into_iter().for_each(|e| self.expr(e)),
             }
-        }
-    }
-
-    fn fields(&mut self, fields: &'a [(String, Expr)]) {
-        for (name, value) in fields {
-            self.meets(name, value);
-            self.expr(value);
+            s.claims().for_each(|c| self.expr(c));
+            s.blocks().for_each(|b| self.block(function, b));
         }
     }
 
@@ -173,21 +177,20 @@ impl<'a> Flaws<'a, '_> {
             if let [a, b] = args {
                 self.compared(a, b);
             }
-        } else if Builtin::from_source(name) == Some(Builtin::PasswordHash) {
-            if let [value] = args {
+        } else if matches!(Builtin::from_source(name), Some(Builtin::PasswordHash | Builtin::AccountCreate)) {
+            if let [value] | [_, value] = args {
                 if written(value) {
                     let msg = "this password is written in the source, and everyone who has the program can read it; \
                                read it with secret(\"NAME\")";
                     self.report.error(value.line, "B033", msg);
                 }
             }
-        } else if let Ok(i) = self.scope.function(self.module, name) {
+        } else if let Some(i) = self.scope.known_function(self.module, name) {
             let params = self.scope.functions.get(i).map_or(&[][..], |(_, f)| f.params.as_slice());
             for (param, value) in params.iter().zip(args) {
                 self.meets(&param.name, value);
             }
         }
-        args.iter().for_each(|a| self.expr(a));
     }
 
     fn expr(&mut self, e: &'a Expr) {
@@ -196,42 +199,18 @@ impl<'a> Flaws<'a, '_> {
             self.report.error(e.line, "B033", KEY);
         }
         match &e.kind {
-            ExprKind::Int(_) | ExprKind::Bool(_) | ExprKind::None => {}
-            ExprKind::Str(t) => {
-                for name in &t.holes {
-                    *self.read.entry(name).or_default() += 1;
-                }
-            }
             ExprKind::Var(name) => *self.read.entry(name).or_default() += 1,
-            ExprKind::List(items)
-            | ExprKind::Query(_, items)
-            | ExprKind::Parse(_, items)
-            | ExprKind::Read(_, items) => {
-                items.iter().for_each(|i| self.expr(i));
-            }
-            ExprKind::Unary(_, a) | ExprKind::Some(a) | ExprKind::Field(a, _) => self.expr(a),
-            ExprKind::Binary(op, a, b) => {
-                if matches!(op, BinOp::Eq | BinOp::Ne) {
-                    self.compared(a, b);
-                }
-                self.expr(a);
-                self.expr(b);
-            }
-            ExprKind::Index(a, b) => {
-                self.expr(a);
-                self.expr(b);
-            }
+            ExprKind::Binary(BinOp::Eq | BinOp::Ne, a, b) => self.compared(a, b),
             ExprKind::Call(name, args) => self.call(name, args),
-            ExprKind::Struct(_, fields) => self.fields(fields),
-            ExprKind::With(a, fields) => {
-                self.expr(a);
-                self.fields(fields);
+            ExprKind::Struct(_, fields) | ExprKind::With(_, fields) => {
+                fields.iter().for_each(|(name, value)| self.meets(name, value));
             }
-            ExprKind::Match(value, _, some, none) => {
-                self.expr(value);
-                self.expr(some);
-                self.expr(none);
+            ExprKind::Variant(at, n, values) => {
+                let variant = self.scope.enums.get(*at).and_then(|(_, e)| e.variants.get(*n));
+                values.iter().for_each(|value| self.meets(variant.map_or("", |v| &v.name), value));
             }
+            _ => {}
         }
+        e.children(&mut |child| self.expr(child));
     }
 }

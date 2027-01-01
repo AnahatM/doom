@@ -1,5 +1,5 @@
 use super::*;
-use doom_code::seal_artifact;
+use doom_code::{seal_artifact, VERSION_LIVE};
 use serde_json::json;
 
 fn main_with(code: Value) -> Value {
@@ -113,14 +113,15 @@ fn malformed_bodies() {
     assert_eq!(edited(|b| b["version"] = json!(2)), "ok");
     // Version 3 has another shape.
     assert_eq!(edited(|b| b["version"] = json!(3)), "J001");
-    // So have versions 4 to 9.
+    // So have versions 4 to 10.
     assert_eq!(edited(|b| b["version"] = json!(4)), "J001");
     assert_eq!(edited(|b| b["version"] = json!(5)), "J001");
     assert_eq!(edited(|b| b["version"] = json!(6)), "J001");
     assert_eq!(edited(|b| b["version"] = json!(7)), "J001");
     assert_eq!(edited(|b| b["version"] = json!(8)), "J001");
     assert_eq!(edited(|b| b["version"] = json!(9)), "J001");
-    assert_eq!(edited(|b| b["version"] = json!(10)), "J007");
+    assert_eq!(edited(|b| b["version"] = json!(10)), "J001");
+    assert_eq!(edited(|b| b["version"] = json!(11)), "J007");
     assert_eq!(edited(|b| b["version"] = json!(0)), "J007");
     assert_eq!(edited(|b| b["version"] = json!("1")), "J007");
     for (key, bad) in [
@@ -248,7 +249,7 @@ fn library_built_ins_need_version_4() {
         "modules": { "app": { "manifest": {}, "functions": { "main": main } } },
     });
     assert_eq!(verdict_on(body.clone()).err(), None);
-    for (version, code) in [(3, "J001"), (10, "J007"), (0, "J007")] {
+    for (version, code) in [(3, "J001"), (11, "J007"), (0, "J007")] {
         body["version"] = json!(version);
         assert_eq!(verdict_on(body.clone()).err(), Some(code), "{version}");
     }
@@ -279,6 +280,33 @@ fn library_built_ins_need_version_4() {
     }
     body["modules"]["app"]["manifest"] = json!({ "fs.read": ["data/"] });
     assert_eq!(verdict_on(body.clone()).err(), None);
+    for name in ["fs.exists", "fs.list", "upload.kind", "time.text", "list.sum"] {
+        body["modules"]["app"]["functions"]["main"]["code"][1][1] = json!(name);
+        // What needs no permission leaves the one above without a use.
+        let newest = if name.starts_with("fs.") { None } else { Some("J009") };
+        for (version, code) in [(9, Some("J004")), (10, newest)] {
+            body["version"] = json!(version);
+            assert_eq!(verdict_on(body.clone()).err(), code, "{name} {version}");
+        }
+    }
+    for name in ["html.choice", "text.url"] {
+        body["modules"]["app"]["manifest"] = json!({});
+        body["modules"]["app"]["functions"]["main"]["code"] =
+            json!([["CONST", 1, 0], ["CONST", 1, 0], ["CALLB", name, 2], ["RET", 0, 0]]);
+        for (version, code) in [(9, Some("J004")), (10, None)] {
+            body["version"] = json!(version);
+            assert_eq!(verdict_on(body.clone()).err(), code, "{name} {version}");
+        }
+    }
+    for (name, cap) in [("fs.append", "fs.write"), ("upload.save", "fs.write"), ("fs.lines", "fs.read")] {
+        body["modules"]["app"]["functions"]["main"]["code"] =
+            json!([["CONST", 1, 0], ["CONST", 1, 0], ["CALLB", name, 2], ["RET", 0, 0]]);
+        for given in ["fs.read", "fs.write"] {
+            body["modules"]["app"]["manifest"] = json!({ given: ["data/"] });
+            let code = if given == cap { None } else { Some("J006") };
+            assert_eq!(verdict_on(body.clone()).err(), code, "{name} {given}");
+        }
+    }
     body["version"] = json!(4);
     body["modules"] = json!({});
     assert_eq!(verdict_on(body).err(), Some("J001"));
@@ -578,6 +606,56 @@ fn server(edit: impl FnOnce(&mut Value)) -> &'static str {
 }
 
 #[test]
+fn live_routes_are_checked() {
+    type Edit = fn(&mut Value);
+    let get: Edit = |b| b["routes"][0]["live"] = json!(true);
+    let done = |more: Edit| {
+        server(|b| {
+            b["version"] = json!(VERSION_LIVE);
+            get(b);
+            more(b);
+        })
+    };
+    assert_eq!(done(|_| {}), "ok");
+    assert_eq!(done(|b| b["routes"][1]["live"] = json!(true)), "ok");
+    assert_eq!(done(|b| b["routes"][0]["live"] = json!("10s")), "ok");
+    assert_eq!(done(|b| b["routes"][0]["live"] = json!("1d")), "ok");
+    // Each says one thing in one form, and only a page can be live.
+    for bad in ["", "10", "9s", "60s", "24h", "2d", "010s", "10S", " 10s", "10s ", "true", "1.5m", "-10s"] {
+        assert_eq!(
+            server(|b| {
+                b["version"] = json!(VERSION_LIVE);
+                b["routes"][0]["live"] = json!(bad);
+            }),
+            "J001",
+            "{bad:?}"
+        );
+    }
+    let refused: [Edit; 9] = [
+        |b| b["routes"][0]["live"] = json!(false),
+        |b| b["routes"][0]["live"] = json!(null),
+        |b| b["routes"][0]["live"] = json!(10),
+        |b| b["routes"][0]["live"] = json!(["10s"]),
+        |b| b["routes"][0]["live"] = json!({ "every": "10s" }),
+        |b| b["routes"][1]["live"] = json!("10s"),
+        |b| {
+            b["routes"][1]["live"] = json!(true);
+            b["routes"][1]["method"] = json!("DELETE");
+        },
+        // A form without a page.
+        |b| {
+            b["routes"][0].as_object_mut().unwrap().remove("live");
+            b["routes"][1]["live"] = json!(true);
+        },
+        // Runtimes before this version do not know what it asks for.
+        |b| b["version"] = json!(9),
+    ];
+    for (i, edit) in refused.into_iter().enumerate() {
+        assert_eq!(done(edit), "J001", "{i}");
+    }
+}
+
+#[test]
 fn routes_are_checked() {
     assert_eq!(server(|_| {}), "ok");
     assert_eq!(server(|b| b["routes"][0]["shared"] = json!(true)), "ok");
@@ -633,6 +711,283 @@ fn routes_are_checked() {
 fn routes_need_version_4() {
     for version in [1, 2, 3] {
         assert_eq!(server(|b| b["version"] = json!(version)), "J001", "{version}");
+    }
+}
+
+/// The second route takes files, and its handler has a parameter for them.
+#[test]
+fn routes_with_files() {
+    let upload = |edit: fn(&mut Value)| {
+        server(|b| {
+            b["version"] = json!(10);
+            b["routes"][1]["upload"] = json!(true);
+            b["modules"]["lib"]["functions"]["open"]["params"] = json!(2);
+            b["modules"]["lib"]["functions"]["open"]["nlocals"] = json!(2);
+            edit(b);
+        })
+    };
+    assert_eq!(upload(|_| {}), "ok");
+    assert_eq!(upload(|b| b["routes"][1]["method"] = json!("PUT")), "ok");
+    let guarded = |b: &mut Value| {
+        b["routes"][0]["method"] = json!("PUT");
+        b["routes"][0]["upload"] = json!(true);
+        b["modules"]["app"]["functions"]["show"]["params"] = json!(3);
+        b["modules"]["app"]["functions"]["show"]["nlocals"] = json!(3);
+    };
+    assert_eq!(upload(guarded), "ok");
+    type Edit = fn(&mut Value);
+    let refused: [(&str, Edit); 10] = [
+        // An older runtime would not know that the route takes files.
+        ("J001", |b| b["version"] = json!(9)),
+        ("J001", |b| b["routes"][1]["upload"] = json!(false)),
+        ("J001", |b| b["routes"][1]["upload"] = json!("true")),
+        ("J001", |b| b["routes"][1]["upload"] = json!(null)),
+        ("J001", |b| b["routes"][0]["upload"] = json!(true)),
+        ("J001", |b| b["routes"][1]["method"] = json!("PATCH")),
+        ("J001", |b| b["routes"][1]["method"] = json!("DELETE")),
+        // The handler takes the files, and only in such a route.
+        ("J004", |b| drop(b["routes"][1].as_object_mut().unwrap().remove("upload"))),
+        ("J004", |b| b["modules"]["lib"]["functions"]["open"]["params"] = json!(1)),
+        ("J004", |b| b["modules"]["lib"]["functions"]["open"]["params"] = json!(0)),
+    ];
+    for (i, (code, edit)) in refused.into_iter().enumerate() {
+        assert_eq!(upload(edit), code, "edit {i}");
+    }
+}
+
+/// The same server with two jobs, changed by `edit`.
+fn with_jobs(edit: impl FnOnce(&mut Value)) -> &'static str {
+    server(|b| {
+        b["version"] = json!(10);
+        let work =
+            json!({ "params": 0, "nlocals": 0, "public": true, "code": [["CONST", 0, 0], ["RET", 0, 0]] });
+        b["modules"]["lib"]["functions"]["work"] = work.clone();
+        b["modules"]["lib"]["functions"]["own"] = work;
+        b["modules"]["lib"]["functions"]["own"]["public"] = json!(false);
+        b["jobs"] = json!([
+            { "every": "10m", "handler": "lib.work" }, { "daily": "03:00", "handler": "app.main" }
+        ]);
+        edit(b);
+    })
+}
+
+/// The second route takes JSON, and there are two tools.
+fn connected(edit: impl FnOnce(&mut Value)) -> &'static str {
+    server(|b| {
+        b["version"] = json!(10);
+        b["routes"][1]["json"] = json!(["1", "name:Str,lines:List[2]", "n:Int"]);
+        b["modules"]["lib"]["functions"]["open"]["params"] = json!(2);
+        b["modules"]["lib"]["functions"]["open"]["nlocals"] = json!(2);
+        b["tools"] = json!({ "server": "app", "path": "/mcp", "list": [
+            { "name": "find", "about": "Finds.", "handler": "app.show", "guard": "app.who", "reads": true,
+              "takes": ["1", "word:Str"], "notes": ["", "", "What to find."] },
+            { "name": "open", "about": "Opens.", "handler": "lib.open", "public": true,
+              "takes": ["1", "a:Int,b:2", "c:Option[Id]"], "notes": ["", "", "", "", "Part", "A part.", ""] },
+        ] });
+        edit(b);
+    })
+}
+
+#[test]
+fn jobs_are_checked() {
+    assert_eq!(with_jobs(|_| {}), "ok");
+    assert_eq!(with_jobs(|b| b["jobs"][1] = json!({ "every": "10s", "handler": "lib.work" })), "ok");
+    let hundred = |n: usize| json!({ "every": format!("{}s", 61 + 2 * n), "handler": "lib.work" });
+    assert_eq!(with_jobs(|b| b["jobs"] = (0..100).map(hundred).collect()), "ok");
+    // An older runtime would never run them, and nobody would hear of it.
+    for version in 4..=9 {
+        assert_eq!(with_jobs(|b| b["version"] = json!(version)), "J001", "{version}");
+    }
+    type Edit = fn(&mut Value);
+    let refused: [(&str, Edit); 24] = [
+        ("J001", |b| b["jobs"] = json!([])),
+        ("J001", |b| b["jobs"] = json!({})),
+        ("J001", |b| b["jobs"] = json!(null)),
+        ("J001", |b| b["jobs"][0] = json!("x")),
+        ("J001", |b| b["jobs"][0]["note"] = json!("x")),
+        ("J001", |b| b["jobs"][0]["every"] = json!(600)),
+        ("J001", |b| b["jobs"][0]["every"] = json!(null)),
+        // When it runs is said in one way, and in one form.
+        ("J001", |b| b["jobs"][0]["daily"] = json!("03:00")),
+        ("J001", |b| drop(b["jobs"][0].as_object_mut().unwrap().remove("every"))),
+        ("J001", |b| drop(b["jobs"][0].as_object_mut().unwrap().remove("handler"))),
+        ("J001", |b| b["jobs"][0]["every"] = json!("600s")),
+        ("J001", |b| b["jobs"][0]["every"] = json!("9s")),
+        ("J001", |b| b["jobs"][0]["every"] = json!("0s")),
+        ("J001", |b| b["jobs"][0]["every"] = json!("10")),
+        ("J001", |b| b["jobs"][0]["every"] = json!("366d")),
+        ("J001", |b| b["jobs"][1]["daily"] = json!("3:00")),
+        ("J001", |b| b["jobs"][1]["daily"] = json!("24:00")),
+        ("J001", |b| b["jobs"][1] = b["jobs"][0].clone()),
+        ("J001", |b| {
+            // Odd numbers of seconds are no whole minutes.
+            let job = |n: usize| json!({ "every": format!("{}s", 61 + 2 * n), "handler": "lib.work" });
+            b["jobs"] = (0..101).map(job).collect();
+        }),
+        ("J001", |b| drop(b.as_object_mut().unwrap().remove("routes"))),
+        ("J004", |b| b["jobs"][0]["handler"] = json!("lib.nothing")),
+        ("J004", |b| b["jobs"][0]["handler"] = json!("lib.own")),
+        ("J004", |b| b["jobs"][0]["handler"] = json!("lib.open")),
+        ("J004", |b| b["jobs"][0]["handler"] = json!("work")),
+    ];
+    for (n, (code, edit)) in refused.into_iter().enumerate() {
+        assert_eq!(with_jobs(edit), code, "{n}");
+    }
+}
+
+#[test]
+fn routes_with_json() {
+    assert_eq!(connected(|_| {}), "ok");
+    assert_eq!(connected(|b| b["routes"][1]["json"] = json!(["List[Map[Int]]"])), "ok");
+    assert_eq!(connected(|b| b["routes"][1]["method"] = json!("PATCH")), "ok");
+    assert_eq!(connected(|b| b["routes"][1]["keeps"] = json!("app.who")), "ok");
+    assert_eq!(connected(|b| b["routes"][1]["aside"] = json!(true)), "ok");
+    type Edit = fn(&mut Value);
+    let refused: [(&str, Edit); 26] = [
+        // An older runtime would give the handler a body that nobody looked at.
+        ("J001", |b| b["version"] = json!(9)),
+        // A page sends no JSON.
+        ("J001", |b| {
+            b["routes"][0]["live"] = json!(true);
+            b["routes"][1]["live"] = json!(true);
+        }),
+        ("J001", |b| b["routes"][1]["json"] = json!(true)),
+        ("J001", |b| b["routes"][1]["json"] = json!([])),
+        ("J001", |b| b["routes"][1]["json"] = json!(null)),
+        ("J001", |b| b["routes"][1]["json"] = json!("1")),
+        ("J001", |b| b["routes"][1]["json"] = json!(["Html"])),
+        ("J001", |b| b["routes"][1]["json"] = json!(["Str"])),
+        ("J001", |b| b["routes"][1]["json"] = json!(["Option[1]", "a:Int"])),
+        ("J001", |b| b["routes"][1]["json"] = json!(["1", "a:Int,a:Str"])),
+        ("J001", |b| b["routes"][1]["json"] = json!(["1", "a:3"])),
+        ("J001", |b| b["routes"][1]["json"] = json!(["1", "a:Json"])),
+        ("J001", |b| b["routes"][1]["json"] = json!(["List[Json]"])),
+        ("J001", |b| b["routes"][1]["method"] = json!("DELETE")),
+        ("J001", |b| b["routes"][0]["json"] = json!(["Map[Int]"])),
+        ("J001", |b| b["routes"][1]["upload"] = json!(true)),
+        // Only a POST runs aside, and it says so in one way.
+        ("J001", |b| b["routes"][0]["aside"] = json!(true)),
+        ("J001", |b| b["routes"][1]["aside"] = json!(false)),
+        ("J001", |b| b["routes"][1]["aside"] = json!("true")),
+        ("J001", |b| {
+            b["routes"][1]["aside"] = json!(true);
+            b["routes"][1]["method"] = json!("PUT");
+        }),
+        // Whether promises are kept is one function of the program, and only about JSON.
+        ("J001", |b| b["routes"][0]["keeps"] = json!("app.who")),
+        ("J001", |b| b["routes"][1]["keeps"] = json!(true)),
+        ("J004", |b| b["routes"][1]["keeps"] = json!("lib.open")),
+        ("J004", |b| b["routes"][1]["keeps"] = json!("lib.hidden")),
+        // The handler takes the value, and only in such a route.
+        ("J004", |b| drop(b["routes"][1].as_object_mut().unwrap().remove("json"))),
+        ("J004", |b| b["routes"][1]["handler"] = json!("app.who")),
+    ];
+    for (i, (code, edit)) in refused.into_iter().enumerate() {
+        assert_eq!(connected(edit), code, "edit {i}");
+    }
+}
+
+#[test]
+fn tools_are_checked() {
+    assert_eq!(connected(|b| b["tools"]["list"][0]["shared"] = json!(true)), "ok");
+    assert_eq!(connected(|b| b["tools"]["list"][0]["keeps"] = json!("app.who")), "ok");
+    assert_eq!(connected(|b| b["tools"]["list"][1]["aside"] = json!(true)), "ok");
+    // Tools alone make a server too.
+    assert_eq!(connected(|b| drop(b.as_object_mut().unwrap().remove("routes"))), "ok");
+    type Edit = fn(&mut Value);
+    let refused: [(&str, Edit); 47] = [
+        ("J001", |b| b["version"] = json!(9)),
+        ("J001", |b| b["tools"] = json!([])),
+        ("J001", |b| b["tools"]["more"] = json!(1)),
+        ("J001", |b| b["tools"]["server"] = json!("a b")),
+        ("J001", |b| drop(b["tools"].as_object_mut().unwrap().remove("server"))),
+        ("J001", |b| b["tools"]["list"] = json!([])),
+        ("J001", |b| b["tools"]["list"] = json!({})),
+        ("J001", |b| {
+            let one = b["tools"]["list"][0].clone();
+            let many = (0..101).map(|n| {
+                let mut one = one.clone();
+                one["name"] = json!(format!("t{n}"));
+                one
+            });
+            b["tools"]["list"] = many.collect();
+        }),
+        // Nothing else may answer at this path, and it has no values.
+        ("J001", |b| b["tools"]["path"] = json!("/a/b")),
+        ("J001", |b| b["tools"]["path"] = json!("/{x}")),
+        ("J001", |b| b["tools"]["path"] = json!("mcp")),
+        ("J001", |b| drop(b["tools"].as_object_mut().unwrap().remove("path"))),
+        // Whether a tool is open must be said, and in one way. A log-in is none of them.
+        ("J001", |b| drop(b["tools"]["list"][0].as_object_mut().unwrap().remove("guard"))),
+        ("J001", |b| b["tools"]["list"][0]["public"] = json!(true)),
+        ("J001", |b| b["tools"]["list"][1]["public"] = json!(false)),
+        ("J001", |b| b["tools"]["list"][1]["shared"] = json!(true)),
+        ("J001", |b| b["tools"]["list"][0]["login"] = json!(true)),
+        ("J001", |b| b["tools"]["list"][0]["guard"] = json!(true)),
+        ("J001", |b| b["tools"]["list"][0]["reads"] = json!(false)),
+        ("J001", |b| b["tools"]["list"][0]["reads"] = json!("true")),
+        ("J001", |b| b["tools"]["list"][0]["note"] = json!("x")),
+        ("J001", |b| b["tools"]["list"][0]["aside"] = json!(true)),
+        ("J001", |b| b["tools"]["list"][1]["aside"] = json!(false)),
+        // Nobody sees these letters, and a model reads them.
+        ("J001", |b| b["tools"]["list"][0]["about"] = json!("Finds.\u{200b}")),
+        ("J001", |b| b["tools"]["list"][0]["notes"][2] = json!("\u{e0068}\u{e0069}")),
+        ("J001", |b| b["tools"]["list"][1]["notes"][5] = json!("a\u{ad}b")),
+        ("J001", |b| b["tools"]["list"][1]["name"] = json!("find")),
+        ("J001", |b| b["tools"]["list"][0]["name"] = json!("a b")),
+        ("J001", |b| b["tools"]["list"][0]["name"] = json!("x".repeat(65))),
+        ("J001", |b| b["tools"]["list"][0]["about"] = json!("")),
+        ("J001", |b| b["tools"]["list"][0]["about"] = json!("x".repeat(2_001))),
+        ("J001", |b| b["tools"]["list"][0]["about"] = json!("\u{1b}[2J")),
+        // The arguments are a struct, and everything in it has its description.
+        ("J001", |b| b["tools"]["list"][0]["takes"] = json!(["Map[Str]"])),
+        ("J001", |b| b["tools"]["list"][0]["takes"] = json!(["1", "word:Json"])),
+        ("J001", |b| b["tools"]["list"][0]["notes"] = json!([])),
+        ("J001", |b| b["tools"]["list"][0]["notes"] = json!(["", "", "", ""])),
+        ("J001", |b| b["tools"]["list"][1]["notes"][4] = json!("a/b")),
+        // Functions that are not there, not public, or do not take what they are given.
+        ("J004", |b| b["tools"]["list"][0]["handler"] = json!("app.nothing")),
+        ("J004", |b| b["tools"]["list"][1]["handler"] = json!("lib.hidden")),
+        ("J004", |b| b["tools"]["list"][0]["guard"] = json!("app.show")),
+        ("J001", |b| b["tools"]["list"][0]["keeps"] = json!(["app.who"])),
+        ("J004", |b| b["tools"]["list"][0]["keeps"] = json!("app.show")),
+        ("J004", |b| b["tools"]["list"][1]["keeps"] = json!("app.who")),
+        ("J004", |b| {
+            b["tools"]["list"][0]["takes"] = json!(["1", "word:Str,more:Str"]);
+            b["tools"]["list"][0]["notes"] = json!(["", "", "", ""]);
+        }),
+        ("J006", |b| {
+            b["modules"]["app"]["manifest"] = json!({});
+            drop(b.as_object_mut().unwrap().remove("routes"));
+        }),
+        ("J009", |b| b["tools"]["list"][0]["about"] = json!(["AKIA", "ABCDEFGHIJKLMNOP"].concat())),
+        ("J009", |b| b["modules"]["app"]["manifest"]["net.header"] = json!(["https://a.example X-Y: a"])),
+    ];
+    for (i, (code, edit)) in refused.into_iter().enumerate() {
+        assert_eq!(connected(edit), code, "edit {i}");
+    }
+}
+
+#[test]
+fn fixed_headers_need_version_10() {
+    let with = |version: u64, param: &str| {
+        connected(|b| {
+            b["version"] = json!(version);
+            drop(b.as_object_mut().unwrap().remove("tools"));
+            drop(b["routes"][1].as_object_mut().unwrap().remove("json"));
+            b["modules"]["lib"]["functions"]["open"]["params"] = json!(1);
+            b["modules"]["app"]["manifest"]["net.header"] = json!([param]);
+        })
+    };
+    // Nothing uses it, which is the next check.
+    assert_eq!(with(10, "https://a.example X-Y: a"), "J009");
+    assert_eq!(with(9, "https://a.example X-Y: a"), "J004");
+    for bad in [
+        "https://a.example X-Y: a\r\nZ: b",
+        "https://a.example Host: b",
+        "https://a.example Authorization: b",
+    ] {
+        assert_eq!(with(10, bad), "J004", "{bad}");
     }
 }
 
@@ -755,4 +1110,128 @@ fn contracts_need_version_8() {
         body["modules"]["app"]["functions"]["main"]["code"][1] = json!(["CALLB", name, 2]);
         assert_eq!(verdict_on(body).err(), Some("J004"));
     }
+}
+
+/// `main_with` a working program and this table of lines.
+fn lined(lines: Value) -> &'static str {
+    edited(|b| b["verdict"]["lines"] = lines)
+}
+
+#[test]
+fn a_table_of_lines_fits_the_code_and_cannot_break_a_terminal() {
+    // `all`, `main` and `two`, in this order.
+    let right = json!([[4, 9], [2, 1], [1, 3, 1, 2]]);
+    let of = |file: &str| lined(json!({ "files": [file], "functions": right }));
+    for file in ["t.doom", "src/t.doom", "my shop/a-b_1.doom"] {
+        assert_eq!(of(file), "ok", "{file}");
+    }
+    let long = format!("{}.doom", "a".repeat(400));
+    for file in [
+        "",
+        "t",
+        "/t.doom",
+        "C:/t.doom",
+        "../t.doom",
+        "a//t.doom",
+        "a\\t.doom",
+        "a\nDOOMED[R001].doom",
+        "\u{1b}[2J.doom",
+        "\u{9b}31m.doom",
+        "\u{202e}.doom",
+        "\u{200b}.doom",
+        "\u{2028}.doom",
+        "a\0.doom",
+        &long,
+    ] {
+        assert_eq!(of(file), "J001", "{file:?}");
+    }
+    let functions = |all: Value| lined(json!({ "files": ["t.doom"], "functions": all }));
+    for bad in [
+        json!([]),
+        json!([[4, 9], [2, 1]]),
+        json!([[4, 9], [2, 1], [2, 3], [1, 1]]),
+        json!([[4, 9], [2, 1], [1, 3, 1, 0]]),
+        json!([[4, 9], [2, 1], [1, 3, 1, -3]]),
+        json!([[4, 9], [2, 1], [2, 4_294_967_296i64]]),
+        json!([[4, 9], [2, 1], "2, 1"]),
+        json!([[4, 9], [2, 1], []]),
+        json!([[4, 9], [2, 1], [1, 3, 0, 1, 1, 1]]),
+        json!({}),
+        json!(null),
+    ] {
+        assert_eq!(functions(bad.clone()), "J001", "{bad}");
+    }
+    // A table that says more or less than there is code still breaks nothing.
+    assert_eq!(functions(json!([[1, 9], [i64::MAX, 1], [9, 3, 9, 1]])), "ok");
+    // A part of another function, which can stand nowhere.
+    assert_eq!(functions(json!([[0], [2, 1], [0, 2, 5]])), "ok");
+    for bad in [
+        json!(null),
+        json!([]),
+        json!({ "files": ["t.doom"] }),
+        json!({ "files": [], "functions": right }),
+        json!({ "files": ["t.doom", "u.doom"], "functions": right }),
+        json!({ "files": [1], "functions": right }),
+        json!({ "files": ["t.doom"], "functions": right, "more": 1 }),
+    ] {
+        assert_eq!(lined(bad.clone()), "J001", "{bad}");
+    }
+    // A table is not needed, and nobody is asked to trust the rest of the verdict.
+    assert_eq!(edited(|b| b["verdict"] = json!("anything")), "ok");
+}
+
+/// A program with these migrations.
+fn migrating(edit: impl FnOnce(&mut Value)) -> &'static str {
+    let mut body = json!({
+        "magic": "DOOMED", "version": 10, "module": "t", "verdict": {}, "consts": [null],
+        "modules": { "t": { "manifest": { "db": [] }, "functions": { "main": {
+            "params": 0, "nlocals": 0, "public": false, "code": [["CONST", 0, 0], ["RET", 0, 0]],
+        } } } },
+        "migrations": [{ "name": "001 a", "statements": ["CREATE TABLE a (b TEXT)"] }],
+    });
+    edit(&mut body);
+    verdict_on(body).err().unwrap_or("ok")
+}
+
+#[test]
+fn migrations_are_plain_statements() {
+    assert_eq!(migrating(|_| {}), "ok");
+    assert_eq!(migrating(|b| b["version"] = json!(9)), "J001");
+    // Without them, nothing uses the permission.
+    assert_eq!(migrating(|b| drop(b.as_object_mut().unwrap().remove("migrations"))), "J009");
+    assert_eq!(migrating(|b| b["modules"]["t"]["manifest"] = json!({})), "J006");
+    let one = |m: Value| migrating(|b| b["migrations"] = m);
+    let named = |name: &str| one(json!([{ "name": name, "statements": ["SELECT 1"] }]));
+    for name in ["", " ", "a\nb", "\u{1b}[2J", "\u{202e}", "a\"b", &"a".repeat(101)] {
+        assert_eq!(named(name), "J001", "{name:?}");
+    }
+    let m = json!({ "name": "a", "statements": ["SELECT 1"] });
+    assert_eq!(one(json!([m, m])), "J001");
+    for bad in [
+        json!([]),
+        json!({}),
+        json!(null),
+        json!([1]),
+        json!([{ "name": "a" }]),
+        json!([{ "name": "a", "statements": [] }]),
+        json!([{ "name": "a", "statements": [1] }]),
+        json!([{ "name": 1, "statements": ["SELECT 1"] }]),
+        json!([{ "name": "a", "statements": ["SELECT 1"], "handler": "t.main" }]),
+        json!([{ "name": "a", "statements": ["a".repeat(1_000_001)] }]),
+    ] {
+        assert_eq!(one(bad.clone()), "J001", "{bad:.80}");
+    }
+    // What would leak from an artifact is looked for here as well.
+    let key = format!("INSERT INTO a VALUES ('{}')", ["AKIA", "IOSFODNN7EXAMPLE"].concat());
+    assert_eq!(one(json!([{ "name": "a", "statements": [key] }])), "J009");
+}
+
+#[path = "accounts_tests.rs"]
+mod accounts;
+
+#[test]
+fn a_file_that_is_too_large_is_not_read() {
+    let why = |bytes: usize| judge(&vec![b' '; bytes], Trust::default()).unwrap_err().msg;
+    assert_eq!(why(MAX_ARTIFACT + 1), "artifact is too large");
+    assert_eq!(why(1_000), "not a Doom artifact");
 }

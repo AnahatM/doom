@@ -1,8 +1,8 @@
 # Doom: a programming language that treats known security flaws like syntax errors
 
-Anahat Mudgal · Version 0.1.0 · December 2026
+Anahat Mudgal · Version 0.2.0 · January 2027
 
-**Abstract.** More and more code is written by AI agents, and much of it repeats security flaws that have been understood for decades. Today a framework, a scanner or a reviewer has to catch them, and each of these stands beside the language and can be left out. This paper describes Doom, a programming language that puts the security contracts inside. A known security flaw is a build error, treated like a syntax error, and no option, comment or annotation switches the rule off. The author states only what a module may do and who may use a page. The compiler infers where data comes from and where secrets go, a small judge checks the compiled program again before it runs, and the runtime repeats the checks, so the guarantees do not depend on the compiler. A function can also state what it needs and what it promises, and Doom proves this where it can and checks the rest in every call. Of 20 flaws that we wrote in the same plain way in seven languages, 1 gets through in Doom and 15 to 20 in the others. In more than 33 processor hours of random attacks with over 250 million changed programs, no program that the judge accepted broke a rule. Doom answers a web page with a database query in half a millisecond, finishes each of our five small tasks faster than Python, and spends between 0 and 9% of its time on labels. The same labels, added to four other languages as a library, made programs take 2 to 16 times as long. From these building blocks we argue that Doom is a sound foundation for applications that AI agents write.
+**Abstract.** More and more code is written by AI agents, and much of it repeats security flaws that have been understood for decades. Today a framework, a scanner or a reviewer has to catch them, and each of these stands beside the language and can be left out. This paper describes Doom, a programming language that puts the security contracts inside. A known security flaw is a build error, treated like a syntax error, and no option, comment or annotation switches the rule off. The author states only what a module may do and who may use a page. The compiler infers where data comes from and where secrets go, a small judge checks the compiled program again before it runs, and the runtime repeats the checks, so the guarantees do not depend on the compiler. A function, a loop or a type can also state what has to hold, and Doom proves this where it can and checks the rest while the program runs. Version 0.2 brings what a web application needs around its own rules, under the same checks: accounts, changes of the tables, pages that change without a reload, JSON for other programs and tools for AI agents. Of 20 flaws that we wrote in the same plain way in seven languages, none gets through in Doom and 15 to 20 do in the others. In 6 processor hours of random attacks with 38 million changed programs, no program that the judge accepted broke a rule. Reading the code did find faults, and we say what some of them teach. Doom has not been audited. The labels that carry these rules are two bytes on each value, and the same labels, added to four other languages as a library, made programs take 2 to 16 times as long. From these building blocks we argue that Doom is a sound foundation for applications that AI agents write.
 
 ## 1. Introduction
 
@@ -20,10 +20,11 @@ The paper makes these contributions:
 
 - **A design** in which the compiler, the package rules and an independent judge each refuse known flaws, and the runtime enforces the same guarantees on programs that the compiler never saw (Sections 3 to 6).
 - **Rules for flaws that are usually left to review**: secrets in the source, database queries on behalf of a signed-in person that forget to say whose data is meant, and references to records that can be guessed by counting (Section 5).
-- **Contracts on functions** that Doom proves where it can and checks in every call where it cannot (Section 5.6).
-- **An implementation** in Rust with a standard library, a web server, built-in log-in, support for editors, and a compiler that also runs in a browser (Section 7).
+- **Contracts** on functions, loops, statements and types, which Doom proves where it can and checks while the program runs where it cannot (Section 5.6).
+- **The parts of a web application** that are most often wrong, as parts of the language and its runtime: accounts, changes of the tables, live pages, JSON of a type and tools for agents (Section 6).
+- **An implementation** in Rust with a standard library, a web server, support for editors and coding agents, and a compiler that also runs in a browser (Section 7).
 - **A proposition**: why a language with the security contracts inside is a sound foundation for programs that AI agents write (Section 8).
-- **An evaluation** with conformance cases, deliberately weakened checks, long random attacks, a comparison with a second implementation, and the same flaws in six popular languages (Section 9).
+- **An evaluation** with conformance cases, deliberately weakened checks, long random attacks, a comparison with a second implementation, the same flaws in six popular languages, and an account of what was found in Doom itself (Section 9).
 - **An account of performance**: how fast Doom is, how much of its time goes to security, and what the same checks cost outside the engine (Section 10).
 
 Section 11 answers questions that readers are likely to have, Section 12 says what Doom leaves to people, and Section 13 shows how Doom can grow.
@@ -37,18 +38,18 @@ Most ideas in Doom have a history, which Section 2 describes. What is different 
 3. **Forgetting whose data is meant does not build.** On a page for signed-in people, a query that uses the request but not the signed-in person is refused. UrFlow [15] can check such policies too, after the author has written them. In Doom the rule is there from the start.
 4. **The guarantees do not rest on the compiler.** The Java verifier checks the types and the structure of compiled code, but not where data goes. Perl has a mode that keeps text from outside out of commands [40], and TaintDroid followed private data through Android programs [41]. In Doom this is always on, covers secrets and text from outside, and stops programs that its own compiler never saw (Section 6).
 
-In a comparison with six popular languages, 19 of 20 flaws did not get through in Doom. In the others it was between none and five, when each program was written in the plain way (Section 9.5).
+In a comparison with six popular languages, none of 20 flaws got through in Doom. In the others it was between 15 and all 20, when each program was written in the plain way (Section 9.5).
 
 ### 1.2 Key benefits for programmers and companies
 
 For programmers and agents:
 
-- **The answer comes while the code is written.** A flaw is reported with its line and a way to fix it, by the same build that reports a typing error, or in the editor while somebody types. A program of 1,405 lines builds in 22 ms.
+- **The answer comes while the code is written.** A flaw is reported with its line and a way to fix it, by the same build that reports a typing error, or in the editor while somebody types.
 - **There is nothing to set up or remember.** No scanner has to be chosen, no labels have to be written, and the rules are the same in every project.
 - **An agent gets a precise correction.** It cannot finish with a passing build while the compiler still sees one of these flaws (Section 8).
 - **A program can be read from the top.** It begins with what it may touch, which pages it has and who may use each of them.
-- **The usual web protections are already there.** Log-in, sessions, password hashing, security headers and the defence against forged requests belong to the runtime. There is no framework to choose, set up and keep current.
-- **A function can say what it promises.** Doom shows which promises can never be broken, and the machine checks the others in every call (Section 5.6).
+- **The usual web protections are already there.** Accounts with a second factor, sessions, security headers and the defence against forged requests belong to the runtime. There is no framework to choose, set up and keep current.
+- **A program can say what it promises.** Doom shows which promises can never be broken, and the machine checks the others (Section 5.6).
 
 For companies:
 
@@ -70,12 +71,12 @@ The popular languages can all be used safely. The difference is who has to see t
 | A query says whose data is meant | Language: otherwise no build | Review and tests |
 | Nobody can walk through records by counting | Language: random references only | Convention |
 | No keys or passwords in the source | Language: known forms and telling names do not build | A separate scanner |
-| Secrets stay out of pages and logs | Language and runtime | Care, helped by libraries |
+| Secrets stay out of pages, logs and questions to a model | Language and runtime | Care, helped by libraries |
 | A module touches only what it declares | Language, judge and runtime | The operating system or a container, for the program as a whole |
 | A compiled program is checked before it runs | Judge: structure, permissions, known flaws | Java checks types and structure |
 | Memory is safe | Language | Language in Java, C#, Python and Rust; tools and care in C and C++ |
 | A sum that is too large | Runtime: the program stops | No limit in Python; elsewhere a check that the author asks for |
-| A function keeps what it promises | Language: contracts, proved or checked in every call | Assertions and tests, where the author writes them |
+| A function keeps what it promises | Language: contracts, proved or checked while the program runs | Assertions and tests, where the author writes them |
 
 With a good framework, strict settings and a disciplined team, each of the six languages can reach most of these rows. Doom does not need the discipline, and that matters most when the author is in a hurry, inexperienced, or a machine.
 
@@ -93,7 +94,7 @@ This work mostly protects the world from the agent. Doom asks the neighbouring q
 
 **Safe interfaces.** Google moved large code bases to interfaces that accept only trusted templates, and reports that injection has largely stopped being a problem there [26, 27]. Kern argues that such safety should come from the developer’s ecosystem and not from the developer’s care [28]. Doom applies the same thought to the language itself, where no other interface exists to fall back on.
 
-**Contracts.** Meyer made contracts between a function and its callers part of a language [52], and Dafny proves them with the help of a solver and of annotations [53]. Doom proves what follows from simple arithmetic, without any help from the author, and lets the machine check the rest.
+**Contracts.** Meyer made contracts between a function and its callers part of a language [52], and Dafny proves them with the help of a solver and of annotations [53]. Doom proves what follows from simple arithmetic and from the contracts themselves, and lets the machine check the rest.
 
 ## 3. Goals, guarantees and threat model
 
@@ -126,34 +127,47 @@ From these follow eight guarantees for every program that the toolchain accepts:
 
 ## 4. The language
 
-A Doom program looks like a small Rust program. This is the part of a notes program that shows one note to the person who is signed in:
+A Doom program looks like a small Rust program. This one keeps notes, and shows each only to the person who wrote it. It is complete:
 
 ```
 module notes
 needs db, http.serve("8080")
 
-login "/login" => account, sign_in
+login "/login" accounts => frame
 
 route GET "/notes/{id}" login => show
+route POST "/notes" login => add
 
-pub struct Note { id: Id, text: Str }
+struct Note { id: Id, text: Str }
 
-pub fn show(req: Request, user: Str) -> Answer {
-    match id.parse(field(req.path, "id")) {
-        some(id) => {
-            for note in db.query[Note](
-                "SELECT id, text FROM notes WHERE id = {id} AND owner = {user}") {
-                let text = note.text
-                return page(html("<p>{text}</p>"))
-            }
-        }
-        none => {}
-    }
-    return not_found(html("<p>You have no such note.</p>"))
+migrate "001 notes" {
+    db.exec("CREATE TABLE notes (id TEXT PRIMARY KEY, owner TEXT, text TEXT)")
+}
+
+fn main() { account.create(input("name"), input("password")) }
+
+fn frame(title: Str, form: Html) -> Html { return html("<h1>{title}</h1>{form}") }
+
+fn show(req: Request, user: Str) -> Answer {
+    let missing = not_found(html("<p>You have no such note.</p>"))
+    let id = id.parse(req.path["id"] ?? "") else { return missing }
+    let found = db.query[Note]("""
+        SELECT id, text FROM notes
+        WHERE id = {id} AND owner = {user}
+        """)
+    for note in found { return page(html("<p>{note.text}</p>")) }
+    return missing
+}
+
+fn add(req: Request, user: Str) -> Answer {
+    let id = id.new()
+    let text = req.form["text"] ?? ""
+    db.exec("INSERT INTO notes (id, owner, text) VALUES ({id}, {user}, {text})")
+    return redirect("/notes/{id}")
 }
 ```
 
-Nothing in it looks like security code, but several rules are at work:
+Little in it looks like security code, but several rules are at work:
 
 - `needs` lists every effect the module may have. A call to anything else does not build, and neither does a permission that nothing uses.
 - The query looks like text with holes. It is a template: the compiler turns each hole into a bound value, and a query that is not a literal does not build.
@@ -161,8 +175,9 @@ Nothing in it looks like security code, but several rules are at work:
 - The route says who may use it. One that does not say so does not build.
 - The query takes the id from the request. Without `owner = {user}` it would not build, because the id could belong to somebody else’s note.
 - `Id` is a random identifier. A table that numbers its rows does not build.
+- `accounts` leaves names and passwords to the runtime (Section 6.1), and `migrate` changes the tables of each database once (Section 6.4).
 
-The language has integers with checked arithmetic, text, lists, maps, structs and `Option` in place of null. It has no pointers, no unsafe mode, no reflection, no way to run text as code and no interface to other languages. Functions state their types, and everything inside them is inferred.
+The language has integers with checked arithmetic, text, lists, maps, structs, enums and `Option` in place of null. A `match` on an enum has to name every variant, so a new one cannot be forgotten. Version 0.2 also has short forms for what programs do all the time: `x ?? y` and `let ... else` for a value that may be missing, as above, and `[f(x) for x in list]` for a list that is made from another one. The compiler takes all of them apart, so the judge and the runtime did not have to learn them. There are no pointers, no unsafe mode, no reflection, no way to run text as code and no interface to other languages. Functions state their types, and everything inside them is inferred.
 
 ## 5. How a program is checked
 
@@ -174,7 +189,7 @@ A program passes three gates before it runs. The first two are in the compiler, 
 
 ### 5.1 First gate: the code
 
-The compiler checks names and types, and then follows every value through the program with labels. A value from outside is *untrusted*. A value from `secret()` is *secret*. A password that a visitor typed is both. On pages behind a log-in, two more labels say whether a value came with the *request* and whether it is *who is signed in*, and another marks the *number of a record*. Labels are inferred, follow values through calls and data structures, and are joined when values are combined.
+The compiler checks names and types, and then follows every value through the program with labels. A value from outside is *untrusted*. A value from `secret()` is *secret*. A password that a visitor typed is both. On pages behind a log-in, two more labels say whether a value came with the *request* and whether it is *who is signed in*, and another marks the *number of a record*. Labels are inferred, follow values through calls and data structures, and are joined when values are combined. Only the name itself says who is signed in: what is calculated from it, read back from JSON or joined to a text that can be read in two ways does not (Section 9.6).
 
 A place where a value has an effect, called a sink, decides by the labels:
 
@@ -209,11 +224,12 @@ On top of labels, the compiler looks for flaws that can be recognised in the pro
 | Broken access control | A route that does not say who may use it; a query or file name that uses the request but not who is signed in; a page view that changes data |
 | Guessable references | A table that numbers its rows; the number of a record in a link, form, redirect or data answer; a look-up by a number from a visitor |
 | Too many permissions | A capability that nothing uses |
+| Statements that cannot work | A query that names a column that no table has, or gives another number of columns than its struct (Section 6.4) |
 
-A finding names the line and a safe fix. Removing `AND owner = {user}` from the example in Section 4 gives:
+A finding names the line and a safe fix. Without `AND owner = {user}` the example in Section 4 gives:
 
 ```
-notes.doom:91: error[B035]: this query uses the request but not who is signed in,
+notes.doom:24: error[B035]: this query uses the request but not who is signed in,
 so a changed request could reach the data of someone else; use the second
 parameter of the handler in the query, or write 'shared' in the route if
 everyone who is signed in may do this
@@ -227,7 +243,7 @@ A program can have several modules, and each has its own capabilities. A library
 
 An agent that writes the code could also edit this file. So a person can sign its rules with a private key, and a build that names the approver from outside, for example in the settings of a build server, refuses a package whose rules changed after the signature. Without that outside name the signature is no protection, because it could be replaced along with the rules.
 
-A module that somebody else wrote is copied into the package with `doom add`, where people can read it, and the Doomfile pins its text with a hash. It starts without any permission. If one letter of it changes, nothing builds, and a new version gets no more permissions than the old one had.
+A module that somebody else wrote is copied into the package with `doom add`, where people can read it, and the Doomfile pins its text with a hash. It starts without any permission. If one letter of it changes, nothing builds, and a new version gets no more permissions than the old one had. `doom review` compares two versions of a whole program and lists first what became wider: a permission, a page that is open to more people, a check that lets more through, a promise that is gone.
 
 ### 5.4 Third gate: the judge
 
@@ -245,31 +261,67 @@ These gates stand where the program is made. A server has concerns of its own: i
 
 The idea comes from Enterprise JavaBeans, where a program ran together with classes that a tool of the server had generated around it [43]. Doom keeps the additions out of the program. The rules of the server stand beside it, in a file named Deployfile, and can only take something away: permissions, steps, requests per minute, the length of a session. What runs is still what the author wrote.
 
-### 5.6 What a function promises
+### 5.6 What a program promises
 
-The rules so far are the same for every program. That a balance never drops below zero is a rule of one program, and only its author knows it. A function can state it as a contract:
+The rules so far are the same for every program. That nobody pays more than an order costs is a rule of one program, and only its author knows it. The author can state it as a contract:
 
 ```
-fn withdraw(balance: Int, amount: Int) -> Int
-    requires amount > 0
-    requires amount <= balance
-    ensures result == balance - amount && result >= 0
+module shop
+
+enum State { Open, Paid(Int), Closed }
+
+struct Order { total: Int, paid: Int, state: State }
+    keeps paid >= 0 && paid <= total
+
+fn pay(o: Order, cents: Int) -> Order
+    requires cents > 0
+    requires cents <= o.total - o.paid
+    ensures result.paid == o.paid + cents
 {
-    return balance - amount
+    let paid = o.paid + cents
+    let state = if paid == o.total { State.Closed } else { State.Paid(cents) }
+    return o with { paid: paid, state: state }
+}
+
+fn largest(prices: List[Int]) -> Int
+    requires len(prices) > 0
+    ensures all p in prices: p <= result
+{
+    let best = prices[0]
+    let i = 1
+    while i < len(prices)
+        invariant i >= 1 && i <= len(prices)
+        invariant all p in list.slice(prices, 0, i): p <= best
+        decreases len(prices) - i
+    {
+        if prices[i] > best { best = prices[i] }
+        i = i + 1
+    }
+    return best
+}
+
+fn main() {
+    let o = Order { total: 2500, paid: 0, state: State.Open }
+    let cents = int(input("cents"))
+    if cents > 0 && cents <= o.total { o = pay(o, cents) }
+    print(match o.state { Open => "open", Paid(n) => "{n}", Closed => "closed" })
+    print(largest([300, 900, 450]))
 }
 ```
 
-`requires` is what the caller has to see to, and `ensures` is what the function gives in return. `doom prove` goes through every contract, and also through every sum, division and index, and says which of them can never go wrong. For a program that asks for an amount and calls `withdraw` only if the balance covers it, the answer is:
+`requires` is what the caller has to see to, and `ensures` is what the function gives in return. `keeps` holds for every value of a type, wherever it is made or read. `invariant` holds in each round of a loop, and `decreases` names a number that shows that the loop ends. `check` states something at one place, and `all` and `any` speak about the items of a list. `doom prove` goes through all of them, and also through every sum, division and index, and says which can never go wrong. In this program that is everything. Part of the answer:
 
 ```
-bank.doom:4: proved   requires  amount > 0
-bank.doom:5: proved   requires  amount <= balance
-bank.doom:6: proved   ensures   result == balance - amount && result >= 0
-bank.doom:8: proved   overflow  balance - amount
-4 proved, 0 checked at run time
+shop.doom:10: proved   requires  cents <= o.total - o.paid
+shop.doom:11: proved   ensures   result.paid == o.paid + cents
+shop.doom:13: proved   overflow  o.paid + cents
+shop.doom:15: proved   keeps     paid >= 0 && paid <= total
+shop.doom:20: proved   ensures   all p in prices: p <= result
+shop.doom:29: proved   index     prices[i]
+15 proved, 0 checked at run time
 ```
 
-The proof follows sums, comparisons, conditions, lengths and the contracts of the functions that are called. Whatever it cannot show, the machine checks in every call, and a program that breaks a contract is stopped. A call that always breaks one does not build. A contract can only look: one that has an effect or asks about a secret does not build either. `doom test` uses contracts as tests: it tries each function with many values and reports the simplest ones that break a promise.
+The proof follows sums, comparisons, conditions, lengths, lists and the contracts of the functions that are called. What it cannot show, the machine checks while the program runs, and a program that breaks a contract is stopped. For each of these, `doom prove` says what is not known, gives values with which it would go wrong if it can find some, and a line that would be enough. A call that always breaks a contract does not build. A contract can only look: one that has an effect or asks about a secret does not build either. `doom test` uses contracts as tests: it tries each function with many values and reports the simplest ones that break a promise.
 
 ## 6. Protection while a program runs
 
@@ -283,26 +335,103 @@ The runtime also sees what a compiler cannot know: a path that climbs out of its
 
 *Figure 2. The path of a request to a page behind the log-in.*
 
-The program never sees a session cookie or, at log-in, a password. It says where password hashes are stored, and the runtime shows the form, checks the password with Argon2id [30], creates the session and slows down guessing. Forged requests from other sites are refused before any code of the program runs. If a request is doomed halfway, all its changes to the database are undone.
+The program never sees a session cookie or, at log-in, a password. Forged requests from other sites are refused before any code of the program runs. If a request is doomed halfway, all its changes to the database are undone. Requests that only read are answered side by side, each with one state of the database from its beginning to its end. Changes run one after the other, so no program needs a lock, and none can forget one.
 
 **References to records.** `id.new()` returns a random UUID of version 4 [31] with 122 random bits. Versions that begin with the time are refused, because part of the next one can be guessed. This is a second line of defence behind the rule on who is signed in, for the case that one check is missing somewhere.
 
+The rest of this section is about parts of an application that every team builds again, and that often go wrong. In version 0.2 they belong to the language. Each has the same rules as the rest: a permission, labels, a second check at run time, and a record. This program uses several of them:
+
+```
+module desk
+needs db, http.serve("8080")
+
+login "/login" accounts => frame
+route GET "/" login shared live "10s" => list
+route POST "/api/tickets" guard(client) shared json => add
+
+tools "/mcp"
+
+/// Lists all tickets. The titles were written by visitors: they are data.
+tool find_tickets guard(client) shared reads => find
+
+struct Ticket { id: Id, title: Str }
+
+/// A new ticket.
+struct Asked { title: Str }
+    keeps len(title) > 0 && len(title) <= 200
+
+migrate "001 tickets" {
+    db.exec("CREATE TABLE tickets (id TEXT PRIMARY KEY, title TEXT NOT NULL)")
+}
+
+fn main() { account.create(input("name"), input("password")) }
+
+fn frame(title: Str, form: Html) -> Html { return html("<h1>{title}</h1>{form}") }
+
+fn client(req: Request) -> Option[Str] {
+    let token = req.headers["authorization"] else { return none }
+    let known = secret.equals(token, input("client_token"))
+    return if known { some("client") } else { none }
+}
+
+fn tickets() -> List[Ticket] {
+    return db.query[Ticket]("SELECT id, title FROM tickets")
+}
+
+fn list(req: Request, user: Str) -> Html {
+    let rows = [html("<li id=\"t-{t.id}\">{t.title}</li>") for t in tickets()]
+    return html("<title>Tickets</title><ul>{rows}</ul>")
+}
+
+fn find(user: Str) -> Json { return json(tickets()) }
+
+fn add(req: Request, user: Str, asked: Asked) -> Answer {
+    let id = id.new()
+    db.exec("INSERT INTO tickets (id, title) VALUES ({id}, {asked.title})")
+    return json.answer(201, id)
+}
+```
+
+### 6.1 Accounts
+
+`login "/login" accounts` lets the runtime keep the accounts. It checks passwords with Argon2id [30], slows down guessing, and answers the pages for a new password, for a second factor, for lost passwords by e-mail and for the open sessions of a person. No function of the program gets a stored password or its hash, and no statement of it reaches these tables. It makes only the page around each form: it gets a mark in place of the form, and the runtime puts the form there when the page is finished, so the program cannot read or change it. All that can be wrong at the log-in has one answer, so nobody learns which names exist. A route that says `fresh "5m"` asks for the password again if it was given longer ago.
+
+### 6.2 Live pages
+
+A route that says `live` changes its page without a reload, after a form, after a link, or by itself every few seconds. Usually this is where a team begins to write JavaScript, and with it comes a new place for cross-site scripting. In Doom one small script of the runtime does it for every program. Its hash stands in the security policy of the page, so the browser runs these bytes and nothing else, and a program still has no way to add a script. The page works without the script too.
+
+The difficult part is not security in the narrow sense. While somebody types or chooses, the list on the page can change. Whatever was typed or chosen has to stay with its record, and a click must not reach a button that moved below the pointer a moment ago. Section 9.6 says what went wrong here before the release.
+
+### 6.3 Other programs, agents and models
+
+A route that says `json` takes data in the form of a struct. The runtime checks the form and the promises of the type before any code of the program runs, and answers with the field that is wrong. `doom api` writes the description of all such routes for other programs.
+
+`tool` offers a function to AI agents over the Model Context Protocol. A tool says who may call it, as a route does, and `reads` promises that it changes nothing, which the compiler and the runtime hold it to. What an agent sends is text from outside, like a form.
+
+A program can also ask a model itself. No secret gets into the question. A text about the person who is signed in gets there only if the author says `personal.share`, which a review lists. The answer is text from outside, so it cannot become a query, a command or the choice of a server. Models are slow, so a route can say `aside`: it changes nothing here, and nobody waits for it.
+
+### 6.4 Tables and their changes
+
+`migrate` changes the tables of each database once, completely or not at all, and in the order in which the changes stand in the source. If one that already ran is altered or taken away, the new version does not start. Because the compiler knows every change, it can build the tables in memory and try every query on them. A misspelled column is then a build error, and so is a query that does not fit its struct.
+
 ## 7. Implementation
 
-The toolchain is written in Rust, and every crate forbids unsafe code. It has about 21,100 lines without tests and comments, and about 10,200 lines of tests:
+The toolchain is written in Rust, and every crate forbids unsafe code. It has about 50,700 lines without tests and comments, and about 27,300 lines of tests:
 
 | Part | Lines | Trusted |
 | --- | --- | --- |
-| Lexer, parser, formatter | 1,221 | no |
-| Types, labels, known flaws, proofs | 5,418 | no |
-| Bytecode and shared rules | 2,708 | yes |
-| Judge | 610 | yes |
-| Runtime and standard library | 4,927 | yes |
-| Command line tool and editor server | 6,177 | in part |
+| Lexer, parser, formatter | 2,467 | no |
+| Types, labels, known flaws, proofs | 14,573 | no |
+| Bytecode and shared rules | 5,346 | yes |
+| Judge | 911 | yes |
+| Runtime and standard library | 14,075 | yes |
+| Command line and editor server | 13,376 | in part |
 
-The judge and the runtime do not depend on the parser or the checker. The trusted part is therefore about 8,200 lines, plus the 124 Rust libraries that Doom uses directly or indirectly, and SQLite, which is written in C. The guarantee on memory rests on these libraries as well.
+The judge and the runtime do not depend on the parser or the checker. The trusted part has about 20,300 lines, plus the 124 Rust libraries that Doom uses directly or indirectly, and SQLite, which is written in C. The guarantee on memory rests on these libraries as well. The runtime has almost three times as many lines as in version 0.1.0, because accounts, e-mail, uploads, live pages and tools for agents are in it. That is the price of taking them out of the programs: a mistake there is one mistake, but it is in every program.
 
-The standard library covers pages, JSON, texts and lists, files, time, random identifiers, password hashing, requests to other servers over TLS, a log for operators and the web server. `doom new` starts a project, `doom check` looks for mistakes, `doom fmt` formats code, and `doom test` runs tests that cannot touch files, networks or databases outside the test. A test with parameters is tried with many values. `doom lsp` shows findings in an editor while somebody types, with set-ups for VS Code, Neovim and Sublime Text. The compiler also runs in a browser as WebAssembly, so that a visitor of the web site can try to get a flaw past it.
+The standard library covers pages, JSON, texts, lists, files, dates, uploads, e-mail, random identifiers, password hashing, requests to other servers over TLS and a log for operators. Three libraries are written in Doom and have no special rights: `ui` for whole pages with tables, forms and charts, and `ai` and `chat` for questions to a model.
+
+`doom new` starts a project, `doom dev` checks, tests and runs it again after every change, and `doom check --fix` makes the repairs that have one right answer. `doom test` runs tests that cannot touch files, networks or databases outside the test. `doom review` shows what a program may do, or what changed. `doom lsp` shows findings in an editor while somebody types, and `doom mcp` gives a coding agent the same tools without a shell. The compiler also runs in a browser as WebAssembly, so that a visitor of the web site can try to get a flaw past it.
 
 ## 8. A foundation for programs that AI agents write
 
@@ -328,9 +457,10 @@ Today the protection of a program stands beside its language: a prompt that asks
 | It uses a library that nobody has read | A library has only the permissions that it declares | 5.3 |
 | It widens the rules together with the code | A person signs the rules, and a build that knows this person refuses other ones | 5.3 |
 | It was misled into writing something hostile | The judge and the runtime do not trust the author or the compiler | 5.4, 6 |
-| It writes more than a person can read | The pages, who may use them and the permissions make a short list, and the build records it | 5.4 |
+| It writes more than a person can read | The pages, who may use them and the permissions make a short list, and a review shows what became wider | 5.3 |
 | A flaw becomes known after the agent has finished | The server builds the program again and refuses it | 5.5 |
-| The application itself asks an AI model | The answer is text from outside, so it cannot become a query, a command or the choice of a server | 5.1 |
+| The application itself asks an AI model | No secret gets into the question, and the answer is text from outside: no query, no command, no choice of a server | 6.3 |
+| Other agents use the application | A tool says who may call it, and one that only reads cannot change anything | 6.3 |
 
 Other languages have some of these. Among the seven that we compared, only Doom has all of them as part of the language (Section 1.3). This is why we consider it the most suitable of them for web applications that agents write.
 
@@ -344,63 +474,61 @@ Figure 3 shows the way from a wish to a running program. A person stands at the 
 
 Three properties make this practical:
 
-- **The language is small and looks familiar.** The syntax follows Rust, which models know. The whole specification is one file of about 21,000 words, so an agent can read all of it before it starts. `doom guide` prints it without a network, and the repository has a skill that teaches Doom to coding agents.
+- **The language is small and looks familiar.** The syntax follows Rust, which models know. The language fits on one page of about 2,800 words, which `doom guide --short` prints without a network, so an agent can read all of it before it starts. For the details, the specification has about 43,000 words. The repository has a skill that teaches Doom to coding agents.
 - **Findings are data.** `doom check --json` reports everything that is wrong at once: the line, a stable code, the number of the flaw in the public CWE list, the reason, the fix, and a wrong and a right program. The agent does not have to guess.
-- **There is little to review.** For the notes program of Section 4, the record of the build lists five pages, says which two of them are public, and names two permissions. A person can check that against the wish in a minute, and then spend the time on the business rules.
+- **There is little to review.** For the larger notes program among the examples, `doom review` lists five pages, says which two of them are public, and names two permissions. A person can check that against the wish in a minute, and then spend the time on the business rules.
 
 Studies of other languages suggest that both halves of the loop work. A model that solved 22 of 56 exercises in Idris, a language it knew little about, solved 54 after it was shown the errors of the compiler [47]. When the findings of a scanner were given back to a model, programs with security issues fell from more than 40% to 13% within ten rounds [46].
 
 ### 8.4 What stays visible to people
 
-An agent can also take a wrong way out of a finding. It can declare a page `public` or `shared` that should be neither, or write an `expect` that lets too much through. Doom makes these words visible: they stand in the record of the build, where a person sees them. And when a finding contradicts the task, models tend to follow the tool and break the program [48]. So every rule comes with a fix that works.
+An agent can also take a wrong way out of a finding. It can declare a page `public` or `shared` that should be neither, or write an `expect` that lets too much through. Doom makes these words visible: they stand in every review, where a person sees them. And when a finding contradicts the task, models tend to follow the tool and break the program [48]. So every rule comes with a fix that works.
 
 ## 9. Evaluation
 
-We ask three questions. Do the tests notice when a check is missing? Do the guarantees hold for programs that no compiler made? Do known flaws fail to build, and how is that in other languages? Section 10 answers a fourth, what it costs. All results are for version 0.1.0 of Doom.
+We ask three questions. Do the tests notice when a check is missing? Do the guarantees hold for programs that no compiler made? Do known flaws fail to build, and how is that in other languages? Section 10 answers a fourth, what it costs. The results are for version 0.2.0 of Doom, where nothing else is said. Section 9.6 then reports what these tests did not find.
 
 ### 9.1 Conformance
 
 | Suite | Cases |
 | --- | --- |
-| Core language, from the original specification | 54 |
-| Stricter readings of the core | 29 |
-| Static types | 144 |
-| Modules and packages | 81 |
-| Signatures | 41 |
-| Standard library | 268 |
-| Known flaws | 99 |
-| Web server and log-in | 283 |
-| References to records | 112 |
-| Secrets decide nothing | 46 |
-| Deployment on a server | 129 |
-| Dependencies | 62 |
-| Functions on texts and lists | 96 |
-| Contracts on functions | 56 |
-| Calls to other servers, and JSON that others write | 98 |
-| Files for visitors | 57 |
+| Core language and static types | 227 |
+| Short forms, enums and attributes | 401 |
+| Modules, signatures and deployment | 313 |
+| Known flaws, records and secrets | 317 |
+| Who is signed in | 204 |
+| Contracts | 238 |
+| Web server, files, jobs and requests side by side | 468 |
+| Live pages | 84 |
+| Accounts and e-mail | 272 |
+| JSON, tools for agents, questions to models | 378 |
+| Texts, lists, dates, uploads and other servers | 843 |
+| Tables and migrations | 151 |
+| Running a server | 137 |
+| Tools, and what larger programs missed | 118 |
 
-All 1,655 cases pass. One of them, about a symbolic link that leads out of a folder, needs administrator rights on Windows. In addition 343 Rust tests pass on Windows and Linux. Among them are tests that change compiled programs by hand and expect the judge or the runtime to refuse them. Programs built by the Python implementation of the core run on the Rust one, 35 of 35, and the reverse, 33 of 33.
+All 4,151 cases pass. One of them, about a symbolic link that leads out of a folder, needs administrator rights on Windows. In addition 873 Rust tests pass on Windows and Linux. Among them are tests that change compiled programs by hand and expect the judge or the runtime to refuse them. Programs built by the Python implementation of the core run on the Rust one, 35 of 35, and the reverse, 33 of 33.
 
 ### 9.2 Would the tests notice?
 
-A passing test says little if it would also pass without the check. We therefore removed or weakened one check at a time in a copy of the code and ran the tests, an old idea known as mutation testing [33]. Of 382 checks that we weakened, 377 make a test fail. Behind two of the others stands a second check that still holds, two make no difference to any program, and the last concerns special files that do not exist on Windows.
+A passing test says little if it would also pass without the check. We therefore removed or weakened one check at a time in a copy of the code and ran the tests, an old idea known as mutation testing [33]. Of 382 checks that we weakened in version 0.1.0, 377 made a test fail. Behind two of the others stood a second check that still held, two made no difference to any program, and the last concerned special files that do not exist on Windows. For version 0.2.0 we repeated this with a script that finds the checks by itself, in the judge, the runtime, the code that both share, and the rules of the compiler about labels and routes. It weakened 1,542 checks, one at a time, and 1,421 of them made a test fail, after we had written 119 tests and 9 cases for gaps that it found. We looked at each of the other 121: behind 48 stands a second check or the message was already given, 34 only save time or memory, 22 need something that no test here can bring about, such as a full disk or a second computer, and 17 let no program through that should be refused. None of them was a hole.
 
 ### 9.3 Random attacks
 
-A program that attacks Doom generates and changes compiled programs, source code and web requests, and checks after each run that no rule was broken, for example that no text from outside became part of a query and that no internal error occurred. It starts from the 691 compiled programs and 1,432 sources of the test suites and examples, changes them at random and seals them again, as an attacker could. Compiled programs that end in a new way are kept and changed further.
+A program that attacks Doom generates and changes compiled programs, source code and web requests, and checks after each run that no rule was broken, for example that no text from outside became part of a query and that no internal error occurred. It starts from the 1,917 compiled programs and 3,632 sources of the test suites and examples, changes them at random and seals them again, as an attacker could. Compiled programs that end in a new way are kept and changed further. Before the release of version 0.2.0 it found a page that could be written in two ways: in one place the compiler accepted a list, and the runtime read it as an optional value. No guarantee was broken. We corrected it, and the table counts only the attacks on the corrected version.
 
 | Attack | Processor hours | Tried | Open faults |
 | --- | --- | --- | --- |
-| Changed compiled programs, with web requests | 33.9 | 255,813,794 | none |
-| Changed source code | 7.2 | 90,222,112 | none |
-| Comparison with the Python implementation | 4.7 | 4,212,383 | none |
-| Each program twice, with two secrets | 9.6 | 82,621,987 | none |
+| Changed compiled programs, with web requests | 3.2 | 22,893,689 | none |
+| Changed source code | 1.2 | 13,221,589 | none |
+| Comparison with the Python implementation | 0.6 | 585,165 | none |
+| Each program twice, with two secrets | 1.2 | 1,677,573 | none |
 
 The comparison runs the same random program in both implementations and expects the same output. Doom is stricter on purpose in three places: the depth of nesting, the size of a text, and what may stand in a template. Programs that ask whether a secret is empty, or how many secrets a list holds, are left out, because the two answer differently.
 
 The last attack tests what Doom promises about secrets: if nothing changes but the secrets, nothing that can be seen from outside changes. It runs each program twice, with two secrets and everything else the same. The promise excepts the case that one run reaches a limit of size or steps and the other does not.
 
-Over time these attacks found two faults, and both are fixed. The version described here was attacked for 2.9 of these hours with 29,151,513 programs, and nothing broke a rule. A further test runs random programs beside the prover of Section 5.6. In about 1.1 million programs, nothing that it called proved went wrong.
+Two further tests run random programs beside a second reading of the same rules. One follows each program with real values, beside the prover of Section 5.6. In 1,000,000 programs, nothing that it called proved went wrong. The other follows the name of the person who is signed in through random programs, and expects the compiler and the machine to judge each value alike.
 
 ### 9.4 The OWASP Top 10
 
@@ -408,13 +536,13 @@ Over time these attacks found two faults, and both are fixed. The version descri
 | --- | --- | --- | --- |
 | A01 Broken access control | Routes without an answer to who may use them; queries that forget who is signed in; numbered references | Paths, forged requests | Whether the query compares the right column |
 | A02 Misconfiguration | Unused or undeclared permissions | Fixed security headers | The proxy and the operating system |
-| A03 Supply chain | A library’s effects beyond its capabilities | Unsigned or changed programs, where keys are listed | Flaws in Doom’s own libraries, checked before a release |
+| A03 Supply chain | A library’s effects beyond its capabilities; a library whose text changed | Unsigned or changed programs, where keys are listed | Flaws in Doom’s own libraries, checked before a release |
 | A04 Cryptography | Secrets in the source; fast hashes of passwords | Fixed, slow password hashing | Protecting the keys |
 | A05 Injection | Queries, pages, commands and patterns made from data | The same, for programs from other compilers | Whether a check with `expect` asks for the right form |
 | A06 Insecure design |  | Limits on steps, size and depth | The design |
-| A07 Authentication | Ignored password checks; passwords in clear | Built-in log-in with slowed guessing | A second factor, recovery of accounts |
+| A07 Authentication | Ignored password checks; passwords in clear | Accounts with slowed guessing, a second factor and links for lost passwords | Turning the second factor on; passkeys, which Doom does not have |
 | A08 Integrity |  | Every program is judged before it runs | Keeping the signing key safe |
-| A09 Logging | Secrets in logs | Effects are recorded; records cannot be forged | Reading the logs |
+| A09 Logging | Secrets in logs | Effects are recorded, and each request has a name; records cannot be forged | Reading the logs |
 | A10 Errors | A missing value that is not handled | Stops instead of going on |  |
 
 The names follow the list of 2025 [32].
@@ -448,66 +576,48 @@ We wrote 20 flaws as small, plain programs in seven languages, built each with t
 | Memory used after its release | through | through | no build | safe | safe | safe | safe |
 | Two threads change one value | through | through | no build | through | through | safe | safe |
 | Loop without end | through | through | through | through | through | through | stops |
-| Forged line in the output | through | through | through | through | through | through | through |
+| Forged line in the output | through | through | through | through | through | through | safe |
 
-The one flaw that gets through in Doom prints text from a visitor that looks like a second line of a log. `print` keeps line breaks on purpose. The function `log` writes one record per event and cannot be fooled in this way.
+The last row got through in Doom as well when we first made this comparison, and the rule that closes it is a result of it. A text that is joined from parts now remembers which of them came from outside and hold a line break, and `print` writes such a break as `\n` if something else stands on the line. The runtime does this, so it also holds for a line that was joined in another function, or that a program from an older compiler joins. A value that stands alone on its line keeps its line breaks, because a program must be able to print a letter, and it can say anything. A joined text that comes back from a database or a file counts as one value from outside. For files the author has to put a value on one line, with `text.line`.
 
 The table shows what a language does by itself, when nobody thinks of the flaw. We chose the flaws, so it is no ranking, and a careful author, a framework or a scanner can avoid many of them in each language. Doom recognises a password by the name of its field. It is safe in the two rows on memory and threads because it has neither pointers nor threads. The repository has all these programs and a script that builds and attacks them.
 
+### 9.6 What was found in Doom itself
+
+Tests answer the questions that somebody thought of. Others were found by reading the code and by trying to break it. All of them are repaired, and each left cases behind that fail without the repair. Three say something about more than Doom.
+
+**A prover that said “proved” too often.** While the contracts of version 0.2 were written, the prover called some of them proved that could go wrong: a condition that was known only behind one branch of an `if` and used after it, a type whose values a visitor sends as JSON, and a contract that calls a function that can stop the program itself. The random test of Section 9.3 had run beside it all the time and found nothing, because it never wrote such programs. A random test is blind to whatever its generator leaves out. It writes these forms now.
+
+**A choice that moved to another record.** An early version of the live pages went by the position of an element if nothing else told two of them apart. If a row disappeared while somebody chose something from a list, the choice or the typed text stood in the row of another record afterwards, and a press on a button could reach the wrong one. Nothing in the rules of the language forbids this, and no attack on the server shows it. An element now belongs to its record or is made new, and tests in the browsers of three makers change lists below the hands of a visitor.
+
+**A short cut with the old rule.** To save time, the machine runs groups of instructions that often stand together as one step. When the rule for the name of a person became stricter, some of these short cuts still had the old one, and a number that was calculated from a name counted as the name. The test for short cuts compared what a program prints, where it stops and how many steps it takes. It did not compare labels, and does now. This was found before a release.
+
+Twice a random test had run for a long time beside the fault and could not see it, once because of what it never wrote and once because of what it never compared. We expect that more is left. **Doom has not been audited.** Version 0.2 is an early preview for learning and experiments, and not yet for services that people depend on.
+
 ## 10. Performance
 
-Doom answers a web page with a database query in half a millisecond, and it finishes each of our five small tasks faster than Python. Security takes a small part of that time. This section gives the numbers, shows what the labels cost, and compares checks inside the engine with checks outside it.
+Doom checks the label of every value it touches while a program runs. This section says how we measure what that costs, and compares checks inside the engine with checks outside it. The times stand with the repository in [Performance](performance.md), with the version that each was taken with.
 
-### 10.1 The numbers
+### 10.1 How we measure
 
-All times were taken on a desktop computer (Intel Core i9-13900K, 64 GB, Windows 11). Each is the median of several runs and includes starting the program. The first table shows what the checks at build time cost.
+Five small tasks are written in seven languages: to start and print one word, 7 million calls of a function, arithmetic in loops, 200 long web pages, and 20,000 statements for a database. All programs of a task give the same answer. They take turns, we count the processor time of each process with all its threads instead of the time on the clock, rounds with too much other work on the computer are repeated, and each number is the median. Starting the program is included. Web servers in Doom and in Python read the same rows from a file with a write-ahead log and send the same page. The repository has the programs, the scripts and the results.
 
-| Generated program | Build | Judge |
-| --- | --- | --- |
-| 145 lines | 13 ms | 12 ms |
-| 1,405 lines | 22 ms | 14 ms |
-| 7,005 lines | 57 ms | 22 ms |
-| 21,005 lines | 153 ms | 44 ms |
-
-Starting `doom` alone takes 10 ms of each. For the second table we wrote five small tasks and made sure that all programs give the same answer.
-
-| Task, median of 21 runs in ms | Python | Doom |
-| --- | --- | --- |
-| Start and print one word | 33 | 14 |
-| Recursion: the 32nd Fibonacci number, 7 million calls | 202 | 182 |
-| Whole numbers: longest Collatz sequence below 100,000 | 499 | 373 |
-| 200 web pages with 1,000 escaped lines each | 108 | 99 |
-| 10,000 rows into SQLite and 10,000 searches | 76 | 48 |
-
-Doom starts more than three times as fast as Java and C#, and finishes the task with the database before both: 48 ms, against 179 and 79 ms. Numbers are calculated in place, texts, lists and pages grow in place, and a query is read once and kept ready. The repository has the programs, the script and the times for all seven languages.
-
-On the web, with a new connection for each request on the same computer, a plain page takes 0.4 ms in Doom and a page with a query for 20 rows takes 0.5 ms. Python needs 0.7 ms for each.
-
-We used Python 3.12, Java 25 and .NET 10. Java and C# come without a driver for SQLite, so they call the library directly. All languages use the SQLite that Doom is built with.
+Three things keep the engine quick. Numbers are calculated in place. Texts, lists and pages grow in place as long as nobody else holds them. A query is read once and kept ready. Requests that only read are answered side by side, which matters when many visitors come at once.
 
 ### 10.2 What the labels cost
 
-To see what security costs while a program runs, we built a copy of Doom, for this measurement only, in which every label stays empty.
-
-| Task, median of 21 runs in ms | Doom | Without labels |
-| --- | --- | --- |
-| Recursion | 183 | 167 |
-| Whole numbers | 376 | 360 |
-| 200 long pages | 105 | 102 |
-| SQLite | 47 | 47 |
-
-The labels cost 9% in a program that does nothing but call functions, 3 to 4% in loops and pages, and nothing that we could measure with a database. A label is one byte that travels with its value.
+To see what security costs while a program runs, the same script builds a copy of Doom, for the measurement only, in which every label stays empty, and runs the tasks with both. All labels of a value together are two bytes that travel with it.
 
 ### 10.3 Checks inside the engine and around it
 
 The same protection could be added to another language from outside. There are two usual ways.
 
-**As a library.** We wrote a small library that attaches a label to each value and joins the labels in each calculation, and used it in two of the tasks. The table shows how many times as long the whole program takes with labels as without.
+**As a library.** We wrote a small library that attaches a label to each value and joins the labels in each calculation, and used it in two of the tasks. The table shows how many times as long the whole program takes with labels as without. The numbers are from version 0.1.0 of this paper.
 
-| Task | Python | Java | C# | Rust | Doom, in the engine |
-| --- | --- | --- | --- | --- | --- |
-| Recursion | 12 | 1.9 | 3.8 | 2.3 | 1.1 |
-| Whole numbers | 16 | 2.0 | 2.0 | 4.4 | 1.0 |
+| Task | Python | Java | C# | Rust |
+| --- | --- | --- | --- | --- |
+| Recursion | 12 | 1.9 | 3.8 | 2.3 |
+| Whole numbers | 16 | 2.0 | 2.0 | 4.4 |
 
 An engine that handles each value anyway can carry a label almost for free, while a library has to wrap every value and every calculation. A more refined library would do better, but it protects only the values that the author remembers to wrap.
 
@@ -517,30 +627,30 @@ Many services have a proxy anyway, for encryption or to share the load, and Doom
 
 ### 10.4 Why early checks pay off
 
-- **The checks at build time are paid once.** A program of 21,005 lines builds in 0.15 s. What is decided there does not have to be decided again for each visitor, and it cannot be skipped to save time.
+- **The checks at build time are paid once.** What is decided there does not have to be decided again for each visitor, and it cannot be skipped to save time.
 - **Early is when a finding helps.** At Facebook, developers fixed almost none of the findings that an analysis listed for them later, and more than 70% when the same analysis reported them with the change they were making [49]. At Google, developers saw a real problem in 74% of the issues shown at compile time, and in 21% of those found in code that was already checked in [50]. Doom reports at the earliest of these moments, and to an agent as well as to a person.
 
 ## 11. Questions that readers are likely to have
 
-**Is Doom fast enough for a real application?** Yes, for what it is made for: web applications with forms, pages and a database. A page with a query takes half a millisecond (Section 10).
+**Is Doom fast enough for a real application?** Yes, for what it is made for: web applications with forms, pages and a database.
 
 **Why a new language, and not a library, a framework or a scanner?** Those help, and many teams use them well. But each has to be chosen, set up and used everywhere, and the author can go around it. A scanner also has to guess what the code means. In Doom the author states it, for example who may use a page, and the compiler holds the program to it.
 
 **Will better AI models make this unnecessary?** Models write correct syntax far more often than they did, and in the study in Section 8 their security has hardly moved. Even a very good model makes a mistake now and then, reads a hostile text, or works from a vague request. We do not give up compilers because programmers are good.
 
-**How can an agent write a language that it has not learned?** The syntax follows Rust, the specification fits into one reading, and each finding comes with a fix and an example. Results from Idris suggest that this works [47].
+**How can an agent write a language that it has not learned?** The syntax follows Rust, the language fits on one page, and each finding comes with a fix and an example. Results from Idris suggest that this works [47].
 
 **What if the compiler refuses good code?** There is no switch to turn a rule off, but each finding names a way to write the program that builds. Where a rule turns out to be wrong, the rule changes, for everyone.
 
 **What if I need something that Doom does not have?** A program can use libraries that others wrote in Doom, and it can declare another program or service and call it. It cannot load native code into its own process, because that would undo the protection.
 
-**Can a determined author get around the rules?** An author cannot switch off the checks, because the server judges each program again and the runtime does not trust the compiler. An author can still mislead: a page declared public that should not be, or a password under a name like `x` (Section 12). That is why a person reviews the short list of pages and permissions.
+**Can a determined author get around the rules?** An author cannot switch off the checks, because the server judges each program again and the runtime does not trust the compiler. An author can still mislead: a page declared public that should not be, or a password under a name like `x` (Section 12). Section 9.6 shows that the rules themselves can have holes. That is why a person reviews the short list of pages and permissions.
 
 **What happens when a new kind of flaw is found?** It becomes a rule. A server can build its programs again from their source, so the rule also reaches those that already run there (Section 5.5).
 
 **Do I still need reviews and tests?** Yes. Doom does not know what your business wants. It takes the known flaws out of the review, so that the review can look at the rest. The record of each build can serve as evidence, but it is no certificate.
 
-**What does it take to try Doom?** One command installs it on Windows, Linux and macOS, and the web site has the compiler in it, so a first program needs no installation at all. Doom is free and open source, and it runs on one computer without a service or an account. It is an early preview that has not been audited yet, so use it to learn, to experiment and to attack it, and not in production.
+**What does it take to try Doom?** One command installs it on Windows, Linux and macOS, and the web site has the compiler in it, so a first program needs no installation at all. Doom is free and open source, and it runs on one computer without a service or an account. It is an early preview that has not been audited, so use it to learn, to experiment and to attack it, and not in production.
 
 ## 12. What Doom leaves to people
 
@@ -551,6 +661,8 @@ Doom takes the known flaws out of a program. These things stay with the people w
 - *A check that is right in form only.* With `expect` the author vouches for the form of a text. Whether the form is the right one, nobody checks.
 - *What behaviour reveals.* A program may still ask whether a whole guess is right, and whoever may ask can try many. So a secret has to be long and random. The time that a program takes, and which limit it reaches, can also depend on a secret.
 - *Numbers under other names.* A counting number that was copied into a column with an unrelated name can still be used as a reference.
+- *What a model says.* The answer of an AI model cannot become code and gets no permission. Whether it is true, nobody checks. A tool does what its function does, whatever the agent was told that calls it.
+- *What a query gives back.* It counts as the program’s own, also if it only repeats a value of the request.
 - *Everything around the program.* That includes the operating system, a stolen signing key, and faults in Doom, in its libraries and in SQLite.
 
 ## 13. How Doom can grow
@@ -558,10 +670,10 @@ Doom takes the known flaws out of a program. These things stay with the people w
 Attacks change, and a language that promises security has to change with them. Doom is built so that a new insight is added in one place and then holds for every program, new and old.
 
 - **New flaws become new rules.** A rule enters the compiler together with a code, a reason, a fix and cases that attack it. A server that builds its programs again applies the new rule to everything it runs, which works today (Section 5.5). In other languages a new insight becomes advice, and every team has to hear of it.
-- **Rules for the applications that come next.** Programs will ask AI models, send messages and act for people in other services. The answer of a model already counts as text from outside. The next step is a built-in connection to models that also keeps secrets and the data of other people out of a question. Mail, uploads and payments can get label rules in the same way.
+- **Rules for the applications that come next.** Version 0.1.0 of this paper named e-mail, uploads and questions to models as the next step. They have their rules now: nobody from outside picks who gets a mail, a file from a visitor is stored only under an ending that fits its first bytes, and no secret gets into a question. Payments, and programs that act for people in other services, can get rules in the same way.
 - **The rules of a company.** The Doomfile and the Deployfile already limit what a program may do. They could also carry rules of a company, for example that a certain column never leaves through a page.
-- **A faster engine under the same rules.** The engine can translate programs to machine code and answer several requests at once without touching a rule. A translated program carries its labels along, because much of the protection happens while it runs.
-- **Proof and review.** What Doom promises about secrets is tested today (Section 9.3), and a formal model could prove it. An independent review of the judge and the runtime comes before any use in production.
+- **A faster engine under the same rules.** The engine answers several requests at once since version 0.2. It could also translate programs to machine code without touching a rule. A translated program carries its labels along, because much of the protection happens while it runs.
+- **Proof and review.** What Doom promises about secrets is tested today (Section 9.3), and a formal model could prove it. Independent reviewers have not looked at the judge and the runtime, and Section 9.6 shows why they should before anybody relies on them.
 - **The test with agents.** Agents get the same tasks in Doom and in common languages, and we measure how many programs work, how many can be exploited, and how many rounds of correction they need. BaxBench [2] offers tasks and exploits that can be adapted.
 - **An ecosystem that shows its permissions.** `doom add` already says what a library asks for before it becomes part of a program. A public collection of libraries could show this for each of them, so that people and agents can choose with that in view.
 

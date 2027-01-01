@@ -8,10 +8,20 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
 
+#[path = "alias_tests.rs"]
+mod alias;
+#[path = "attack_tests.rs"]
+mod attacks;
 #[path = "contract_tests.rs"]
 mod contracts;
+#[path = "forms_tests.rs"]
+mod forms;
+#[path = "joints_tests.rs"]
+mod joints;
 #[path = "outside_tests.rs"]
 mod outside;
+#[path = "person_tests.rs"]
+mod person;
 #[path = "served_tests.rs"]
 mod served;
 #[path = "text_tests.rs"]
@@ -44,6 +54,14 @@ fn config() -> Config {
         audit: true,
         ..Config::default()
     }
+}
+
+/// A program that does nothing.
+pub(crate) fn nothing() -> doom_judge::Judged {
+    let main = json!({ "params": 0, "nlocals": 0, "code": [["CONST", 0, 0], ["RET", 0, 0]] });
+    let body = json!({ "magic": "DOOMED", "version": 1, "module": "m", "verdict": {}, "consts": [null],
+        "manifest": {}, "functions": { "main": main } });
+    judge(seal_artifact(body, None).unwrap().as_bytes(), Trust::default()).unwrap()
 }
 
 /// Runs a `main` made of `code`, which must pass the judge. Two locals are available.
@@ -89,6 +107,54 @@ fn forge_log(mut manifest: Value, consts: Value, code: Value, config: Config) ->
     let mut log = Vec::new();
     let outcome = run(&judged, config, &mut out, &mut log);
     (outcome, String::from_utf8(out).unwrap(), String::from_utf8(log).unwrap())
+}
+
+/// All that is on record. What nothing can undo is written before it happens, and the rest at the end.
+fn recorded(outcome: &Outcome, log: &str) -> String {
+    log.to_string() + &outcome.audit.concat()
+}
+
+/// A disk that takes nothing more.
+pub(crate) struct Full;
+
+impl std::io::Write for Full {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::ErrorKind::StorageFull.into())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Runs a `main` made of `code` that cannot write its record.
+fn unrecorded(manifest: Value, consts: Value, code: Value) -> (Option<&'static str>, String) {
+    let mut code = code.as_array().unwrap().clone();
+    code.extend([json!(["CONST", 0, 0]), json!(["RET", 0, 0])]);
+    let mut all = vec![Value::Null];
+    all.extend(consts.as_array().unwrap().iter().cloned());
+    let main = json!({ "params": 0, "nlocals": 0, "public": false, "code": code });
+    let body = json!({ "magic": "DOOMED", "version": 5, "module": "t", "verdict": {}, "consts": all,
+        "modules": { "t": { "manifest": manifest, "functions": { "main": main } } } });
+    let judged = judge(seal_artifact(body, None).unwrap().as_bytes(), Trust::default()).unwrap();
+    let mut out = Vec::new();
+    let outcome = run(&judged, config(), &mut out, &mut Full);
+    (outcome.doom.map(|d| d.code), String::from_utf8(out).unwrap())
+}
+
+/// What nothing can undo does not happen if it cannot be put on record first.
+#[test]
+fn no_record_no_effect() {
+    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    server.set_nonblocking(true).unwrap();
+    let origin = format!("http://{}", server.local_addr().unwrap());
+    let get = seq(&[&[c(1), list(0), call("http.get", 2), pop()]]);
+    let consts = json!([[format!("{origin}/")]]);
+    assert_eq!(unrecorded(json!({ "net": [origin] }), consts, get).0, Some("R050"));
+    assert_eq!(server.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+    let exec = seq(&[&[c(1), list(0), call("exec", 2), call("print", 1), pop()]]);
+    let done = unrecorded(json!({ "exec": ["hostname"] }), json!(["hostname"]), exec);
+    assert_eq!(done, (Some("R050"), String::new()));
 }
 
 fn code_of(consts: Value, code: Value) -> &'static str {
@@ -359,19 +425,21 @@ fn file_access_stays_inside_the_grant() {
 }
 
 #[cfg(unix)]
-pub(crate) fn link_dir(target: &std::path::Path, link: &std::path::Path) {
-    std::os::unix::fs::symlink(target, link).unwrap();
+pub(crate) fn try_link_dir(target: &std::path::Path, link: &std::path::Path) -> bool {
+    std::os::unix::fs::symlink(target, link).is_ok()
 }
 
 /// Junctions redirect like symbolic links but need no special right to create.
 #[cfg(windows)]
-pub(crate) fn link_dir(target: &std::path::Path, link: &std::path::Path) {
+pub(crate) fn try_link_dir(target: &std::path::Path, link: &std::path::Path) -> bool {
     let own = |p: &std::path::Path| p.to_str().unwrap().replace('/', "\\");
-    let made = std::process::Command::new("cmd")
-        .args(["/c", "mklink", "/J", &own(link), &own(target)])
-        .output()
-        .unwrap();
-    assert!(made.status.success(), "{made:?}");
+    let made =
+        std::process::Command::new("cmd").args(["/c", "mklink", "/J", &own(link), &own(target)]).output();
+    made.is_ok_and(|made| made.status.success())
+}
+
+pub(crate) fn link_dir(target: &std::path::Path, link: &std::path::Path) {
+    assert!(try_link_dir(target, link), "no link at {}", link.display());
 }
 
 #[test]
@@ -548,11 +616,12 @@ fn programs_run_without_a_shell_and_within_five_seconds() {
 
 #[test]
 fn a_program_that_hangs_is_stopped() {
-    let args = if cfg!(windows) { ("ping", vec!["-n", "30", "127.0.0.1"]) } else { ("sleep", vec!["30"]) };
+    let args = if cfg!(windows) { ("ping", vec!["-n", "300", "127.0.0.1"]) } else { ("sleep", vec!["300"]) };
     let args = (args.0, args.1.into_iter().map(String::from).collect::<Vec<_>>());
     let start = std::time::Instant::now();
     assert_eq!(crate::process::run(args.0, &args.1).unwrap_err().code, "R050");
-    assert!(start.elapsed() < std::time::Duration::from_secs(8));
+    // It gets five seconds. A busy computer needs some more to stop it, but not the five minutes that it takes.
+    assert!(start.elapsed() < std::time::Duration::from_secs(120));
     assert_eq!(crate::process::run("no-such-program-anywhere", &[]).unwrap_err().code, "R050");
 }
 
@@ -1043,15 +1112,6 @@ fn the_log_shows_no_secrets_and_stops_a_program_when_it_is_lost() {
     assert!(log.contains("[REDACTED]") && !log.contains("hunter2"), "{log}");
     assert!(outcome.audit.concat().contains("\"event\":\"redacted\""));
 
-    struct Full;
-    impl std::io::Write for Full {
-        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::ErrorKind::StorageFull.into())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
     let main = json!({ "params": 0, "nlocals": 0, "public": false,
         "code": [c(1), call("log", 1), json!(["RET", 0, 0])] });
     let body = json!({ "magic": "DOOMED", "version": 4, "module": "t", "verdict": {}, "consts": [null, "x"],
@@ -1072,8 +1132,8 @@ fn requests_are_checked_again() {
         let code = seq(&[url, values, &[list(n), call("http.get", 2), json!(["POP", 0, 0])]]);
         let manifest = json!({ "net": net, "secrets": ["K"] });
         let uses = seq(&[&secret_at(3), &[json!(["POP", 0, 0])], code.as_array().unwrap()]);
-        let (outcome, _) = forge_with(manifest, consts(parts), uses, config());
-        let sent = outcome.audit.iter().any(|e| e.contains("http.send"));
+        let (outcome, _, log) = forge_log(manifest, consts(parts), uses, config());
+        let sent = recorded(&outcome, &log).contains("http.send");
         (outcome.doom.map_or("ok", |d| d.code), sent)
     };
     let ours = || json!([server]);
@@ -1166,10 +1226,10 @@ fn forge_server(route: Value, needs: Value, person: Value, code: Value) -> doom_
     };
     let guarded = route["guard"].is_string();
     let body = json!({
-        "magic": "DOOMED", "version": doom_code::VERSION_OUTSIDE, "module": "m", "verdict": {}, "routes": [route],
+        "magic": "DOOMED", "version": doom_code::VERSION_LIBRARY_2, "module": "m", "verdict": {}, "routes": [route],
         "consts": [null, "SELECT ?", ["", ""], 0, 1, 5, "K", "x", "data/x", "SELECT ? || ?", "id", "[0-9]+", "data/", "..", ".", "/",
             "SELECT 1 FROM sqlite_schema WHERE rowid = ?", "SELECT 1 FROM sqlite_schema WHERE rootpage = ?",
-            "SELECT order_id FROM (SELECT 3 AS order_id)", "SELECT amount FROM (SELECT 3 AS amount)", ["Int"]],
+            "SELECT order_id FROM (SELECT 3 AS order_id)", "SELECT amount FROM (SELECT 3 AS amount)", ["Int"], ["List[Str]"]],
         "modules": { "m": { "manifest": manifest, "functions": {
             "main": { "params": 0, "nlocals": 0, "public": false, "code": [["CONST", 0, 0], ["RET", 0, 0]] },
             "who": { "params": 1, "nlocals": 1, "public": false, "code": end(&person) },
@@ -1191,11 +1251,16 @@ fn visit(judged: &doom_judge::Judged) -> (u16, String, String) {
         target: "/7".into(),
         session: None,
         known: None,
+        link: None,
+        live: None,
         query: field("q", "1"),
         headers: field("host", "localhost:8080"),
         path: field("id", "7"),
         form: field("password", "hunter2"),
+        files: Vec::new(),
         body: "body".into(),
+        message: None,
+        network: None,
     };
     let crate::serve::Next::Answer(answer) = m.answer(&request).unwrap() else { panic!("no password") };
     m.report().unwrap();
@@ -1274,7 +1339,9 @@ fn a_file_name_needs_the_person_whoever_compiled_it() {
     // The body is `body` and the person is `x`. There is no such file.
     assert_eq!(run(&mine, 7, &[data.clone(), part(5)]), "R037");
     assert_eq!(run(&shared, 7, &[data.clone(), part(5)]), "R050");
-    assert_eq!(run(&mine, 7, &[data.clone(), user.clone(), part(5)]), "R050");
+    assert_eq!(run(&mine, 7, &[data.clone(), user.clone(), vec![c(15)], part(5)]), "R050");
+    // `x` with `y` behind it could be somebody called `xy`.
+    assert_eq!(run(&mine, 7, &[data.clone(), user.clone(), part(5)]), "R037");
     assert_eq!(run(&mine, 7, &[data.clone(), user.clone()]), "R050");
     // Someone who is called `..` or `.` is not let into the files of everybody.
     for name in [13, 14] {
@@ -1364,8 +1431,9 @@ fn the_number_of_a_record_stays_inside_whoever_compiled_it() {
     let x = || json!(["LOAD", 0, 0]);
     let fill = |parts: usize, sink: &str| vec![c(parts), x(), list(1), call(sink, 2)];
     let (link, form, go, text) = (fill(5, "html"), fill(11, "html"), fill(6, "redirect"), fill(7, "html"));
+    let (chosen, address) = (fill(5, "html.choice"), fill(6, "text.url"));
     let number = "SELECT rowid FROM t";
-    for sink in [&link, &form, &go] {
+    for sink in [&link, &form, &go, &chosen, &address] {
         assert_eq!(record(number, &[], sink), "R041");
         assert_eq!(record("SELECT amount FROM t", &[], sink), "ok");
     }

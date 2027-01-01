@@ -1,0 +1,39 @@
+module wait
+needs db, http.serve("18086"), net("http://127.0.0.1:18087")
+struct Row { id: Id }
+route GET "/people/{city}" public => people
+route GET "/all" public => all
+route GET "/wait" public => wait
+fn people(req: Request) -> Html {
+    let city = match req.path["city"] { some(c) => c, none => "" }
+    let items = html("")
+    for row in db.query[Row]("SELECT id FROM people WHERE city = {city} LIMIT 20") {
+        let id = row.id
+        items = html("{items}<li>{id}</li>")
+    }
+    return html("<ul>{items}</ul>")
+}
+fn all(req: Request) -> Html {
+    let items = html("")
+    for row in db.query[Row]("SELECT id FROM people ORDER BY city, id") {
+        let id = row.id
+        items = html("{items}<li>{id}</li>")
+    }
+    return html("<ul>{items}</ul>")
+}
+fn wait(req: Request) -> Html {
+    let r = http.get("http://127.0.0.1:18087/")
+    let status = r.status
+    return html("<p>{status}</p>")
+}
+fn main() {
+    db.exec("CREATE TABLE people (id TEXT PRIMARY KEY, city TEXT)")
+    let n = 0
+    while n < 1000 {
+        let id = id.new()
+        let k = n % 50
+        let city = "city{k}"
+        db.exec("INSERT INTO people VALUES ({id}, {city})")
+        n = n + 1
+    }
+}

@@ -1,0 +1,101 @@
+module a
+import vis
+needs db, http.serve("9850")
+login "/login" => account, sign_in
+route GET "/list" public live "10s" => list
+route POST "/list" public live => pick
+route POST "/new" public => new
+route GET "/clob" public live => clob
+route POST "/clob" public live => clob_post
+route GET "/echo" public live => echo
+route POST "/plainpost" public => plainpost
+route GET "/mine" login live "10s" => mine
+route POST "/mine" login live => mine_post
+route GET "/dead" public => dead
+route GET "/slow" public live => slow
+route POST "/doom" public live => dooms
+struct Item { id: Id, name: Str }
+struct A { hash: Str }
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, name TEXT, at INTEGER)")
+    db.exec("CREATE TABLE IF NOT EXISTS acc (name TEXT PRIMARY KEY, hash TEXT)")
+    db.exec("CREATE TABLE IF NOT EXISTS log (text TEXT)")
+    for n in ["ann", "bob"] {
+        let h = password.hash(input("password"))
+        db.exec("INSERT INTO acc VALUES ({n}, {h})")
+    }
+    add("first")
+    add("second")
+    add("third")
+}
+fn add(name: Str) {
+    let id = id.new()
+    let at = time.now()
+    db.exec("INSERT INTO items VALUES ({id}, {name}, {at})")
+}
+fn account(name: Str) -> Option[Str] {
+    for a in db.query[A]("SELECT hash FROM acc WHERE name = {name}") { return some(a.hash) }
+    return none
+}
+fn sign_in(form: Html) -> Html { return html("<!DOCTYPE html><html lang=\"en\"><head><title>in</title></head><body><h1>LOGIN</h1>{form}</body></html>") }
+fn f(m: Map[Str], k: Str) -> Str { return m[k] ?? "" }
+fn frame(b: Html) -> Html { return html("<!DOCTYPE html><html lang=\"en\"><head><title>t</title></head><body><main tabindex=\"-1\">{b}</main><p id=\"live-failed\" hidden>failed</p></body></html>") }
+fn items() -> List[Item] { return db.query[Item]("SELECT id, name FROM items ORDER BY at DESC, rowid DESC") }
+fn list(req: Request) -> Html { return listed("") }
+fn listed(said: Str) -> Html {
+    let now = time.now()
+    let rows = [html("<li>{i.name} <small>{now}</small><form method=\"post\" action=\"/list\"><input type=\"hidden\" name=\"id\" value=\"{i.name}\"><input name=\"note\"><button>Ship</button></form></li>") for i in items()]
+    let radios = [html("<label><input type=\"radio\" name=\"which\" value=\"{i.name}\">{i.name}</label>") for i in items()]
+    return frame(html("<p id=\"said\">{said}</p><ul>{rows}</ul><form id=\"r\" method=\"post\" action=\"/list\">{radios}<button>Delete</button> {now}</form>"))
+}
+fn pick(req: Request) -> Html {
+    let id = f(req.form, "id")
+    let w = f(req.form, "which")
+    let n = f(req.form, "note")
+    return listed("did id={id} which={w} note={n}")
+}
+fn new(req: Request) -> Answer {
+    add(f(req.form, "name"))
+    return redirect("/list")
+}
+fn clob(req: Request) -> Html { return frame(vis.nasty(f(req.query, "x"), f(req.query, "n"))) }
+fn clob_post(req: Request) -> Html { return frame(vis.nasty("posted", f(req.form, "n"))) }
+fn echo(req: Request) -> Html {
+    let x = f(req.query, "x")
+    return frame(html("<p id=\"e\">{x}</p><a id=\"l\" href=\"{x}\">go</a><form method=\"get\" action=\"/echo\"><input name=\"x\"><button>Go</button></form>"))
+}
+fn plainpost(req: Request) -> Answer {
+    let t = f(req.form, "t")
+    db.exec("INSERT INTO log VALUES ({t})")
+    return redirect("/dead")
+}
+struct L { text: Str }
+fn dead(req: Request) -> Html {
+    let l = [html("<li>{x.text}</li>") for x in db.query[L]("SELECT text FROM log")]
+    return frame(html("<ul id=\"log\">{l}</ul>"))
+}
+fn mine(req: Request, user: Str) -> Html {
+    let now = time.now()
+    return frame(html("<h1>of {user}</h1><p id=\"now\">{now}</p><form method=\"post\" action=\"/mine\"><textarea name=\"t\"></textarea><button id=\"send\">Send</button></form><form id=\"out\" method=\"post\" action=\"/logout\"><button>Out</button></form><a id=\"q\" href=\"/mine?a=1\">q</a><a id=\"q2\" href=\"/mine?a=2\">q</a>"))
+}
+fn mine_post(req: Request, user: Str) -> Answer {
+    let said = f(req.form, "t")
+    let t = "{user}: {said}"
+    db.exec("INSERT INTO log VALUES ({t})")
+    return redirect("/mine")
+}
+fn slow(req: Request) -> Html {
+    let n = int(expect(f(req.query, "n"), "[0-9]+"))
+    let i = 0
+    while i < n { i = i + 1 }
+    let x = f(req.query, "x")
+    return frame(html("<p id=\"e\">{x}</p>"))
+}
+fn dooms(req: Request) -> Html {
+    let l = [1]
+    let i = len(f(req.form, "t")) + 5
+    let t = f(req.form, "t")
+    db.exec("INSERT INTO log VALUES ({t})")
+    print(l[i])
+    return frame(html("<p>never</p>"))
+}

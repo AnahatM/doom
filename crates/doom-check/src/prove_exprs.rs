@@ -1,7 +1,10 @@
 //! How [`super::Prover`] reads expressions.
 
-use super::{restore, Kind, Prover, State, Sym, HIGH, LOW, MAX_DEPTH, ROOT, T};
+use super::lists::Made;
+use super::why::Label;
+use super::{restore, Kind, Prover, State, Sym, HIGH, LOW, MAX_DEPTH, NUMBERS, T};
 use crate::linear::{Cond, Sum};
+use doom_code::limits;
 use doom_syntax::{BinOp, Expr, ExprKind, StrLit, UnOp};
 use std::rc::Rc;
 
@@ -31,15 +34,22 @@ impl<'a> Prover<'a> {
         st: &mut State<'a>,
         f: impl FnOnce(&mut Self, &mut State<'a>) -> R,
     ) -> R {
-        let before = st.facts.len();
+        let known = st.size();
         st.assume(cond.clone());
         let taught = st.facts.len();
         let r = f(self, st);
         let new = st.facts.split_off(taught);
-        st.facts.truncate(before);
+        st.facts.truncate(known.facts);
         for fact in new {
             st.assume(Cond::any([cond.not(), fact.cond]));
         }
+        for (when, _) in st.everys.iter_mut().skip(known.everys) {
+            *when = Cond::all([cond.clone(), when.clone()]);
+        }
+        // Said again where it is needed without the condition.
+        st.placed.truncate(known.placed);
+        st.promised.truncate(known.promised);
+        st.met.truncate(known.met);
         r
     }
 
@@ -54,9 +64,9 @@ impl<'a> Prover<'a> {
         let v = match &e.kind {
             ExprKind::Int(n) => Sym::Int(Rc::new(Sum::constant((*n).into()))),
             ExprKind::Bool(b) => Sym::Bool(Cond::Is(*b)),
-            ExprKind::Str(t) => self.text(t),
+            ExprKind::Str(t) => self.text(t, st),
             ExprKind::Var(name) => st.env.get(name.as_str()).cloned().unwrap_or(Sym::Any),
-            ExprKind::List(items) => self.list(items, st),
+            ExprKind::List(items) => self.list(e, items, st),
             ExprKind::Unary(UnOp::Not, a) => Sym::Bool(self.truth(a, st).not()),
             ExprKind::Unary(UnOp::Neg, a) => self.negative(e, a, st),
             ExprKind::Binary(op, a, b) => self.binary(e, *op, a, b, st),
@@ -64,54 +74,118 @@ impl<'a> Prover<'a> {
             ExprKind::Call(name, args) => self.call(e, name, args, st),
             ExprKind::Query(ty, args) => {
                 self.all(args, st);
+                self.received(ty, st);
+                self.names.now(|| Label::of(e));
                 let ty = T::List(Rc::new(self.ty(self.module, ty)));
                 self.fresh(&ty)
             }
             ExprKind::Parse(ty, args) => {
                 self.all(args, st);
+                self.can_stop(None);
+                self.received(ty, st);
+                self.names.now(|| Label::of(e));
                 let ty = self.ty(self.module, ty);
                 self.fresh(&ty)
             }
             ExprKind::Read(ty, args) => {
                 self.all(args, st);
+                self.received(ty, st);
+                self.names.now(|| Label::of(e));
                 let ty = T::Option(Rc::new(self.ty(self.module, ty)));
                 self.fresh(&ty)
             }
-            ExprKind::None => self.optional(Cond::Is(false), Sym::Any),
+            ExprKind::Schema(_, args) => {
+                self.all(args, st);
+                Sym::Any
+            }
+            ExprKind::None => {
+                let inner = self.fresh(&self.inside(e));
+                self.optional(Cond::Is(false), inner)
+            }
             ExprKind::Some(a) => {
                 let inner = self.expr(a, st);
                 self.optional(Cond::Is(true), inner)
             }
             ExprKind::Field(base, name) => {
                 let base = self.expr(base, st);
-                self.field(&base, name)
+                self.field(&base, name, st)
             }
             ExprKind::Struct(_, fields) => self.structure(e, None, fields, st),
             ExprKind::With(base, fields) => self.structure(e, Some(base), fields, st),
-            ExprKind::Match(value, name, some, none) => self.either(value, name, some, none, st),
+            ExprKind::Match(value, name, some, none) => self.opened(value, name, some, none, st),
+            ExprKind::If(cond, a, b) => self.chosen(cond, a, b, st),
+            ExprKind::Choose(value, arms) => self.choose(value, arms, st),
+            ExprKind::Each(each) => self.each(each, st),
+            ExprKind::AllAny(each) => Sym::Bool(self.all_any(each, st)),
+            ExprKind::Variant(of, _, values) => {
+                self.all(values, st);
+                self.fresh(&T::Enum(*of))
+            }
+            ExprKind::VariantName(_, value) => {
+                self.expr(value, st);
+                self.names.now(|| Label::of(e));
+                self.fresh(&T::Str)
+            }
+            ExprKind::VariantParse(of, text) => {
+                self.expr(text, st);
+                self.names.now(|| Label::of(e));
+                self.fresh(&T::Option(Rc::new(T::Enum(*of))))
+            }
         };
         self.depth -= 1;
         v
     }
 
-    pub(super) fn text(&mut self, t: &StrLit) -> Sym {
+    pub(super) fn text(&mut self, t: &'a StrLit, st: &mut State<'a>) -> Sym {
+        let values = self.all(&t.holes, st);
+        if let Some(at) = t.plain().and_then(|s| self.texts.get(s)) {
+            return Sym::Object(*at);
+        }
         let at = self.object(T::Str);
-        if let (Some(s), Some(o)) = (t.plain(), self.objects.get_mut(at)) {
-            o.len = Some(Rc::new(Sum::constant(s.chars().count() as i128)));
-            o.text = Some(s.into());
+        self.texts.extend(t.plain().map(|s| (s.to_string(), at)));
+        let written: usize = t.lits.iter().map(|s| s.chars().count()).sum();
+        let mut len = Some(Sum::constant(written as i128));
+        for value in &values {
+            let one = self.shown_len(value);
+            len = len.and_then(|len| len.plus(&one));
+        }
+        if let Some(o) = self.objects.get_mut(at) {
+            o.len = len.map(Rc::new);
+            o.text = t.plain().map(String::from);
+        }
+        let len = self.len(&Sym::Object(at));
+        if !t.holes.is_empty() {
+            st.know(Cond::at_most(&len, &Sum::constant(limits::TEXT as i128)));
         }
         Sym::Object(at)
     }
 
-    pub(super) fn list(&mut self, items: &'a [Expr], st: &mut State<'a>) -> Sym {
+    /// How long the text form of a value is.
+    pub(super) fn shown_len(&mut self, v: &Sym) -> Rc<Sum> {
+        match self.kind(v) {
+            T::Str => self.len(v),
+            // From `0` to the smallest number, and `true` or `false`.
+            T::Int => Rc::new(Sum::var(self.var(1, 20))),
+            T::Bool => Rc::new(Sum::var(self.var(4, 5))),
+            _ => Rc::new(Sum::var(self.var(0, limits::TEXT as i128))),
+        }
+    }
+
+    /// The type inside an empty list, an empty map or `none`.
+    pub(super) fn inside(&self, e: &Expr) -> T {
+        self.facts.inside.get(&(self.module, e.id)).cloned().unwrap_or(T::Other)
+    }
+
+    pub(super) fn list(&mut self, e: &Expr, items: &'a [Expr], st: &mut State<'a>) -> Sym {
         let values = self.all(items, st);
         let mut kinds = values.iter().map(|v| self.kind(v));
-        let first = kinds.next().unwrap_or(T::Other);
+        let first = kinds.next().unwrap_or_else(|| self.inside(e));
         let ty = if kinds.all(|k| k == first) { first } else { T::Other };
         let count = |n: usize| Rc::new(Sum::constant(n as i128));
         let at = self.object(T::List(Rc::new(ty)));
         if let Some(o) = self.objects.get_mut(at) {
             o.len = Some(count(values.len()));
+            o.made = Made::Written(values.len());
             o.items = values.into_iter().enumerate().take(64).map(|(i, v)| (count(i), v)).collect();
         }
         Sym::Object(at)
@@ -132,6 +206,7 @@ impl<'a> Prover<'a> {
             o.fields = values.into_iter().collect();
             o.base = if let Some(Sym::Object(b)) = base { Some(b) } else { None };
         }
+        self.keeps(e, at, st);
         // Without its base nothing is known about the other fields, not even that they stay the same.
         if matches!(base, Some(Sym::Any)) {
             return Sym::Any;
@@ -139,7 +214,7 @@ impl<'a> Prover<'a> {
         Sym::Object(at)
     }
 
-    pub(super) fn either(
+    pub(super) fn opened(
         &mut self,
         value: &'a Expr,
         name: &'a str,
@@ -156,23 +231,14 @@ impl<'a> Prover<'a> {
             v
         });
         let b = self.under(&holds.not(), st, |p, st| p.expr(none, st));
-        match (a, b) {
-            (Sym::Int(a), Sym::Int(b)) if a == b => Sym::Int(a),
-            (Sym::Int(a), Sym::Int(b)) => {
-                let v = self.whole();
-                st.know(Cond::equal(&v, &a).map(|c| Cond::any([holds.not(), c])));
-                st.know(Cond::equal(&v, &b).map(|c| Cond::any([holds, c])));
-                Sym::Int(v)
-            }
-            (Sym::Bool(a), Sym::Bool(b)) => {
-                Sym::Bool(Cond::all([Cond::any([holds.not(), a]), Cond::any([holds, b])]))
-            }
-            (Sym::Object(a), Sym::Object(b)) if a == b => Sym::Object(a),
-            (a, b) => {
-                let (s, t) = (self.kind(&a), self.kind(&b));
-                self.fresh(if s == t { &s } else { &T::Other })
-            }
-        }
+        self.either(&holds, a, b, st)
+    }
+
+    pub(super) fn chosen(&mut self, cond: &'a Expr, a: &'a Expr, b: &'a Expr, st: &mut State<'a>) -> Sym {
+        let holds = self.truth(cond, st);
+        let a = self.under(&holds, st, |p, st| p.expr(a, st));
+        let b = self.under(&holds.not(), st, |p, st| p.expr(b, st));
+        self.either(&holds, a, b, st)
     }
 
     /// A result that the machine has to be able to hold.
@@ -227,6 +293,9 @@ impl<'a> Prover<'a> {
             BinOp::Add if !self.facts.sums.contains(&(self.module, e.id)) => {
                 let (a, b) = (self.expr(a, st), self.expr(b, st));
                 let len = self.len(&a).plus(&self.len(&b)).map(Rc::new);
+                st.know(
+                    len.as_ref().and_then(|len| Cond::at_most(len, &Sum::constant(limits::TEXT as i128))),
+                );
                 self.sized(T::Str, len)
             }
             BinOp::Add | BinOp::Sub => {
@@ -249,81 +318,12 @@ impl<'a> Prover<'a> {
         }
     }
 
-    /// Two unknown numbers. Only their size and sign say something about the result.
-    pub(super) fn product(&mut self, e: &Expr, a: &Rc<Sum>, b: &Rc<Sum>, st: &mut State<'a>) -> Sym {
-        let small = |n: &Sum| {
-            let low = Cond::at_most(&Sum::constant(-ROOT), n)?;
-            Some(Cond::all([low, Cond::at_most(n, &Sum::constant(ROOT))?]))
-        };
-        let fits = [small(a), small(b)].into_iter().all(|c| c.is_some_and(|c| self.sure(st, &c)));
-        self.must(Kind::Overflow, e, fits.then_some(Cond::Is(true)), st);
-        let result = self.whole();
-        let zero = Sum::constant(0);
-        let mut positive = |n: &Sum| Cond::at_most(&zero, n).is_some_and(|c| self.sure(st, &c));
-        if a == b || (positive(a) && positive(b)) {
-            st.know(Cond::at_most(&zero, &result));
-        }
-        Sym::Int(result)
-    }
-
-    /// `/` rounds down, and `%` is what is left, with the sign of the divisor.
-    pub(super) fn divide(
-        &mut self,
-        e: &Expr,
-        div: bool,
-        a: &Rc<Sum>,
-        b: &Rc<Sum>,
-        st: &mut State<'a>,
-    ) -> Sym {
-        let zero = Sum::constant(0);
-        let mut goal = Cond::equal(b, &zero).map(|c| c.not());
-        if div {
-            // The smallest number has no positive counterpart.
-            let least = Cond::equal(a, &Sum::constant(LOW)).zip(Cond::equal(b, &Sum::constant(-1)));
-            goal = goal.zip(least).map(|(g, (x, y))| Cond::all([g, Cond::all([x, y]).not()]));
-        }
-        self.must(Kind::Division, e, goal, st);
-        let Some(c) = b.known().filter(|c| *c != 0) else {
-            let result = self.whole();
-            let sure = |p: &mut Self, st: &State, low: &Sum, n: &Sum| {
-                Cond::at_most(low, n).is_some_and(|c| p.sure(st, &c))
-            };
-            if sure(self, st, &Sum::constant(1), b) {
-                if !div {
-                    st.know(Cond::at_most(&zero, &result));
-                    st.know(Cond::below(&result, b));
-                } else if sure(self, st, &zero, a) {
-                    st.know(Cond::at_most(&zero, &result));
-                    st.know(Cond::at_most(&result, a));
-                }
-            }
-            return Sym::Int(result);
-        };
-        if c.abs() == 1 {
-            let n = if div { a.times(c) } else { Some(zero) };
-            return Sym::Int(n.map_or_else(|| self.whole(), Rc::new));
-        }
-        let quotient = match self.quotients.get(&(a.clone(), c)) {
-            Some(q) => *q,
-            None => {
-                let q = self.var(LOW, HIGH);
-                self.quotients.insert((a.clone(), c), q);
-                q
-            }
-        };
-        let quotient = Sum::var(quotient);
-        let Some(left) = quotient.times(-c).and_then(|q| a.plus(&q)) else { return Sym::Int(self.whole()) };
-        let (low, high) = if c > 0 { (0, c - 1) } else { (c + 1, 0) };
-        st.know(Cond::at_most(&Sum::constant(low), &left));
-        st.know(Cond::at_most(&left, &Sum::constant(high)));
-        Sym::Int(Rc::new(if div { quotient } else { left }))
-    }
-
     pub(super) fn index(&mut self, e: &Expr, a: &'a Expr, b: &'a Expr, st: &mut State<'a>) -> Sym {
         let of = self.expr(a, st);
         if !self.facts.lists.contains(&(self.module, e.id)) {
             self.expr(b, st);
             let ty = if let T::Map(t) = self.kind(&of) { T::Option(t) } else { T::Other };
+            self.names.now(|| Label::of(e));
             return self.fresh(&ty);
         }
         let at = self.number(b, st);
@@ -331,6 +331,11 @@ impl<'a> Prover<'a> {
         let low = Cond::at_most(&Sum::constant(0), &at);
         let goal = low.zip(Cond::below(&at, &len)).map(|(a, b)| Cond::all([a, b]));
         self.must(Kind::Index, e, goal, st);
-        self.item(&of, Some(&at), st)
+        self.names.now(|| Label::of(e));
+        // Something may be known for all numbers up to a limit, such as the order of the items.
+        if self.placing == 0 {
+            self.reached(NUMBERS, &at, &Sym::Int(at.clone()), st);
+        }
+        self.item(&of, &at, st)
     }
 }

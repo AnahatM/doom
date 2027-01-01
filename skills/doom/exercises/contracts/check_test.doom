@@ -1,0 +1,20 @@
+module check_test
+import main
+
+fn test_a_booking() -> Bool { return main.book(3, 2, 10) == 5 && main.free(5, 10) == 5 }
+
+fn test_any_visitor_is_answered(typed: Str) -> Bool {
+    let taken = main.ask(45, typed, 50)
+    return taken >= 45 && taken <= 50
+}
+
+fn test_what_is_possible_is_booked() -> Bool { return main.ask(45, "5", 50) == 50 && main.ask(45, "6", 50) == 45 }
+
+// The compiler refuses a call that is always wrong. `input("9")` is the text "9", which it does not know.
+fn r042_too_many() { main.book(int(input("9")), 2, 10) }
+
+fn r042_eleven_at_once() { main.book(0, int(input("11")), 100) }
+
+fn r042_none() { main.book(0, int(input("0")), 100) }
+
+fn r042_more_taken_than_there_are() { main.free(int(input("11")), 10) }

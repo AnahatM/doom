@@ -1,0 +1,32 @@
+# The rules of a server behind a proxy, with an address for its operator (docs/running.md).
+[server]
+key = "server.doomkey.pub"        # doom keygen server; the private key does not belong on the server
+
+[trust]
+keys = ["ann.doomkey.pub"]        # the public key of the developer
+
+[grants]                          # what any program may do here at most
+db = true
+"http.serve" = ["8080"]
+
+[limits]
+fuel = 1000000
+requests_per_minute = 300         # for each visitor
+
+[site]
+hosts = ["www.example.com"]
+https = true                      # the proxy speaks HTTPS and says so
+proxies = ["127.0.0.1"]           # only what comes from here may say who a visitor is
+
+[operations]
+private = "9100"                  # only this computer reaches it: /ready, /alive, /metrics
+control = "data/control"          # doom stop data/control
+stop_within = 20                  # seconds for what still runs
+slow = 1000                       # milliseconds
+log_format = "json"
+
+[files]
+root = "files"
+database = "data/app.db"
+sessions = "data/sessions"
+log = "data/effects.log"

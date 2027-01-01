@@ -8,17 +8,33 @@ use crate::doom::{doom, Doom, Res, FUEL};
 use crate::value::{Data, Heap, Label, Value};
 use doom_code::id::{self, names_record};
 use doom_code::limits;
-use doom_code::sql::{compared, numbers_records, shown, Shown};
+use doom_code::migration::{names_reserved, reserved};
+use doom_code::sql::{compared, numbers_records, shown, Shown, Sizes};
 use rusqlite::fallible_iterator::FallibleIterator;
-use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization, Wal};
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
 use rusqlite::{Batch, Connection, OpenFlags, Statement, StatementStatus};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+#[path = "db_accounts.rs"]
+mod accounts;
+#[path = "db_price.rs"]
+mod price;
+use price::TOO_MANY_NAMES;
+#[path = "db_record.rs"]
+mod record;
+#[path = "db_rehearsal.rs"]
+mod rehearsal;
+pub(crate) use accounts::{Kept, Link};
+pub use record::{backup, migrated, status};
+pub(crate) use rehearsal::refused;
 
 const REJECTED: Doom = doom("R050", "database rejected the statement");
 /// Engine steps that cost one unit of fuel.
@@ -33,7 +49,37 @@ pub(crate) struct Db {
     ours: Arc<AtomicBool>,
     /// What is known about statements that ran before and are kept ready.
     known: RefCell<HashMap<String, Known>>,
+    /// How much a name in a statement stands for, as long as the tables are what they were.
+    sizes: RefCell<Option<Rc<Sizes>>>,
+    /// For a connection beside the one that makes the changes, the version of the tables that it saw last.
+    seen: Option<Cell<i64>>,
+    /// Pages of changes that still stand beside the database, for those who read an older state.
+    beside: Arc<AtomicI32>,
+    /// How many of them are too many.
+    most: Cell<i32>,
+    /// How long a statement waits for another program.
+    patience: Duration,
+    /// Whether this connection has asked for a write-ahead log.
+    logs: Cell<bool>,
+    /// Since when changes of `main` wait to be kept together.
+    gathered: Cell<Option<Instant>>,
 }
+
+/// So long `main` gathers changes at most. Meanwhile no other program can change anything.
+const GATHERS: Duration = Duration::from_millis(100);
+/// Then others have so long to come in. They ask only every so often, and would hardly ever hit a shorter gap.
+const GAP: Duration = Duration::from_millis(10);
+
+/// After so many pages of changes they are moved into the database, as far as nobody reads what they replace.
+const MOVED: i32 = 1_000;
+/// After so many, the next change waits a moment for whoever reads, or else there might never be an end.
+const TOO_MANY: i32 = 10_000;
+const MOMENT: Duration = Duration::from_millis(200);
+/// How long a statement waits for another program that uses the database.
+const PATIENCE: Duration = Duration::from_secs(5);
+/// The same where nobody waits for an answer: before a server serves, in a program that is none, and for a copy.
+/// Only where there is no write-ahead log do these keep each other waiting.
+const LONGER: Duration = Duration::from_secs(120);
 
 /// Statements that are kept ready, and the longest that is worth it.
 const MOST_KNOWN: usize = 64;
@@ -43,7 +89,7 @@ const LONGEST_KNOWN: usize = 4_096;
 /// its text alone. All of this ends as soon as anything could have changed the tables.
 #[derive(Clone)]
 struct Known {
-    /// What preparing it cost. Each run pays it, as if the statement had been read again.
+    /// The steps of the engine for preparing it. Each run pays them, as if the statement had been read again.
     price: u64,
     /// For a query, which columns could hold whole numbers and which of them refer to records.
     columns: Option<(Vec<bool>, Vec<Record>)>,
@@ -139,7 +185,41 @@ fn untyped(heap: &Heap, cell: ValueRef, record: Record) -> Res<Value> {
     }
 }
 
+/// The table that something is done to, or the name that something new gets.
+fn touched<'a>(action: &AuthAction<'a>) -> Option<&'a str> {
+    match *action {
+        AuthAction::Read { table_name, .. }
+        | AuthAction::Insert { table_name }
+        | AuthAction::Update { table_name, .. }
+        | AuthAction::Delete { table_name }
+        | AuthAction::CreateTable { table_name }
+        | AuthAction::CreateTempTable { table_name }
+        | AuthAction::CreateVtable { table_name, .. }
+        | AuthAction::DropTable { table_name }
+        | AuthAction::DropTempTable { table_name }
+        | AuthAction::DropVtable { table_name, .. }
+        | AuthAction::AlterTable { table_name, .. }
+        | AuthAction::CreateIndex { table_name, .. }
+        | AuthAction::CreateTempIndex { table_name, .. }
+        | AuthAction::DropIndex { table_name, .. }
+        | AuthAction::DropTempIndex { table_name, .. }
+        | AuthAction::CreateTrigger { table_name, .. }
+        | AuthAction::CreateTempTrigger { table_name, .. }
+        | AuthAction::DropTrigger { table_name, .. }
+        | AuthAction::DropTempTrigger { table_name, .. }
+        | AuthAction::Analyze { table_name } => Some(table_name),
+        AuthAction::CreateView { view_name }
+        | AuthAction::CreateTempView { view_name }
+        | AuthAction::DropView { view_name }
+        | AuthAction::DropTempView { view_name } => Some(view_name),
+        _ => None,
+    }
+}
+
 fn allow(cx: AuthContext, ours: &AtomicBool) -> Authorization {
+    if touched(&cx.action).is_some_and(names_reserved) && !ours.load(Ordering::Relaxed) {
+        return Authorization::Deny;
+    }
     match cx.action {
         AuthAction::Transaction { .. } | AuthAction::Pragma { .. } if ours.load(Ordering::Relaxed) => {
             Authorization::Allow
@@ -159,11 +239,23 @@ fn allow(cx: AuthContext, ours: &AtomicBool) -> Authorization {
 impl Db {
     /// Opens the database at `path`, or a private one in memory.
     pub fn open(path: Option<&Path>) -> Res<Db> {
-        Self::connect(path).map_err(|_| doom("R050", "database could not be opened"))
+        Self::connect(path, false).map_err(|_| doom("R050", "database could not be opened"))
     }
 
-    fn connect(path: Option<&Path>) -> rusqlite::Result<Db> {
+    /// Opens the database for a machine that only reads, beside the one that makes the changes. The engine
+    /// itself refuses every change on this connection.
+    pub fn reader(path: &Path) -> Res<Db> {
+        Self::connect(Some(path), true).map_err(|_| doom("R050", "database could not be opened"))
+    }
+
+    fn connect(path: Option<&Path>, reader: bool) -> rusqlite::Result<Db> {
         let mut conn = match path {
+            Some(p) if reader => {
+                let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+                let conn = Connection::open_with_flags(p, flags)?;
+                conn.pragma_update(None, "query_only", true)?;
+                conn
+            }
             // No URI flag: the operator's path is a path, whatever it looks like.
             Some(p) => {
                 let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
@@ -177,6 +269,7 @@ impl Db {
                 conn
             }
         };
+        conn.busy_timeout(if reader { PATIENCE } else { LONGER })?;
         conn.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0)?;
         conn.set_limit(Limit::SQLITE_LIMIT_LENGTH, (limits::TEXT * 4) as i32)?;
         let ours = Arc::new(AtomicBool::new(false));
@@ -193,7 +286,63 @@ impl Db {
             None => true,
         };
         conn.progress_handler(STEPS_PER_FUEL, Some(burn))?;
-        Ok(Db { conn, fuel, ours, known: RefCell::default() })
+        // No version of the tables is negative.
+        let seen = reader.then(|| Cell::new(-1));
+        Ok(Db { fuel, ours, seen, ..Db::plain(conn) })
+    }
+
+    /// Writes changes beside the database from now on, and says whether that is possible. Else whoever reads, such as
+    /// a copy, stops every change until it has ended.
+    fn log(&self) -> bool {
+        self.logs.set(true);
+        self.ours.store(true, Ordering::Relaxed);
+        self.fuel.store(u64::MAX, Ordering::Relaxed);
+        let mode = self.conn.pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));
+        self.ours.store(false, Ordering::Relaxed);
+        mode.is_ok_and(|mode: String| mode == "wal")
+    }
+
+    /// The same before the first change. A program that only reads leaves the file as it is.
+    fn before_a_change(&self) {
+        if !self.logs.get() && self.conn.is_autocommit() {
+            // Without a log, the change waits for whoever reads.
+            self.log();
+        }
+    }
+
+    /// Lets other connections read while this one makes changes. Returns whether the database can do that: a
+    /// private one cannot, and neither can one on some network drives.
+    pub fn beside_readers(&mut self) -> Res<bool> {
+        let beside = self.log();
+        // From here on, somebody waits for each answer.
+        self.patience = PATIENCE;
+        self.conn.busy_timeout(PATIENCE).map_err(|_| doom("R050", "database could not be opened"))?;
+        if !beside {
+            return Ok(false);
+        }
+        let beside = self.beside.clone();
+        let tidy = move |wal: &mut Wal, pages: i32| {
+            beside.store(pages, Ordering::Relaxed);
+            if pages >= MOVED {
+                // The changes are kept already. If moving them fails, the next change tries again.
+                let _ = wal.checkpoint();
+            }
+            Ok(())
+        };
+        self.conn.wal_hook(Some(tidy)).map_err(|_| doom("R050", "database could not be opened"))?;
+        Ok(true)
+    }
+
+    /// Whether the database can be read now. This opens it again, so a file that is gone or broken is noticed.
+    pub fn answers(path: &Path) -> bool {
+        let ask = || -> Res<()> {
+            let db = Self::reader(path)?;
+            let slow = |_| doom("R050", "database could not be read");
+            db.conn.busy_timeout(MOMENT).map_err(slow)?;
+            db.begin()?;
+            db.commit()
+        };
+        ask().is_ok()
     }
 
     /// Opens the database at `path` so that nothing in it can change.
@@ -201,7 +350,23 @@ impl Db {
         let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         let conn = Connection::open_with_flags(path, flags);
         let conn = conn.map_err(|_| doom("R050", "database could not be opened"))?;
-        Ok(Db { conn, fuel: Arc::default(), ours: Arc::default(), known: RefCell::default() })
+        Ok(Db::plain(conn))
+    }
+
+    fn plain(conn: Connection) -> Db {
+        Db {
+            conn,
+            fuel: Arc::default(),
+            ours: Arc::default(),
+            known: RefCell::default(),
+            sizes: RefCell::default(),
+            seen: None,
+            beside: Arc::default(),
+            most: Cell::new(TOO_MANY),
+            patience: LONGER,
+            logs: Cell::new(false),
+            gathered: Cell::default(),
+        }
     }
 
     /// The statements that made the tables, views and indexes.
@@ -213,24 +378,6 @@ impl Db {
         found.map_err(|_| doom("R050", "database could not be read"))
     }
 
-    /// Carries out a statement without values.
-    pub fn make(&self, sql: &str) -> Result<(), String> {
-        self.forget();
-        self.fuel.store(limits::FUEL, Ordering::Relaxed);
-        let done = self.conn.prepare(sql).and_then(|mut s| s.raw_execute());
-        done.map(drop).map_err(|e| e.to_string())
-    }
-
-    /// Why a statement could not be carried out with the tables that are there. It is only prepared.
-    pub fn fits(&self, sql: &str, fields: Option<usize>) -> Result<(), String> {
-        self.fuel.store(limits::FUEL, Ordering::Relaxed);
-        let found = self.conn.prepare(sql).map_err(|e| e.to_string())?.column_count();
-        match fields.filter(|n| *n != found) {
-            Some(n) => Err(format!("the statement gives {found} columns for {n} fields")),
-            None => Ok(()),
-        }
-    }
-
     fn transaction(&self, sql: &str) -> Res<()> {
         self.ours.store(true, Ordering::Relaxed);
         self.fuel.store(u64::MAX, Ordering::Relaxed);
@@ -239,13 +386,86 @@ impl Db {
         done.map_err(|_| doom("R050", "the database could not keep the changes"))
     }
 
-    /// Makes all changes from here on one step. Nothing is locked before the first statement.
+    /// Makes all changes from here on one step. Nothing is locked before the first statement. A connection
+    /// that only reads sees the same state from here to the end.
     pub fn begin(&self) -> Res<()> {
-        if self.conn.is_autocommit() {
-            self.transaction("BEGIN")
-        } else {
-            Ok(())
+        if !self.conn.is_autocommit() {
+            return Ok(());
         }
+        self.transaction("BEGIN")?;
+        self.seen.as_ref().map_or(Ok(()), |seen| self.settle(seen))
+    }
+
+    /// Before a change of `main`: gathers it with those before and after it, until [`Db::keep`]. To write each one to the
+    /// disk for good takes some milliseconds, whatever it is. Nobody can tell the difference, because they are kept
+    /// before anything else happens: if the computer stops, the last ones are missing, as if it had stopped earlier.
+    pub fn gather(&self, sql: &str) -> Res<()> {
+        // What changes tables stands alone. And a rule that the engine looks at only in the end has to be looked at after
+        // each statement, or else the program would hear of it too late.
+        if !works_with_rows(sql) || self.conn.is_readonly("main").unwrap_or(true) {
+            return self.keep();
+        }
+        if !self.conn.is_autocommit() {
+            return Ok(());
+        }
+        self.before_a_change();
+        if self.looks_later()? {
+            return Ok(());
+        }
+        self.transaction("BEGIN IMMEDIATE")?;
+        self.gathered.set(Some(Instant::now()));
+        Ok(())
+    }
+
+    /// Whether a table has references that are looked at only at the end of a transaction.
+    fn looks_later(&self) -> Res<bool> {
+        const LATER: &str = "SELECT count(*) FROM sqlite_schema WHERE sql LIKE '%deferr%'";
+        self.fuel.store(u64::MAX, Ordering::Relaxed);
+        let found =
+            self.conn.prepare_cached(LATER).and_then(|mut s| s.query_row([], |row| row.get::<_, i64>(0)));
+        found.map(|n| n > 0).map_err(|_| REJECTED)
+    }
+
+    /// Whether others have waited long enough.
+    pub fn gathered_enough(&self) -> bool {
+        self.gathered.get().is_some_and(|since| since.elapsed() > GATHERS)
+    }
+
+    /// Keeps for good what was gathered.
+    pub fn keep(&self) -> Res<()> {
+        let long = self.gathered_enough();
+        if self.gathered.take().is_none() {
+            return Ok(());
+        }
+        if let Err(why) = self.commit() {
+            self.undo()?;
+            return Err(why);
+        }
+        if long {
+            std::thread::sleep(GAP);
+        }
+        Ok(())
+    }
+
+    /// Fixes the state that is seen, and makes sure that the tables are known as they are in it. The engine
+    /// looks for a change of the tables only when a statement runs, and by then their names were checked.
+    fn settle(&self, seen: &Cell<i64>) -> Res<()> {
+        self.ours.store(true, Ordering::Relaxed);
+        self.fuel.store(u64::MAX, Ordering::Relaxed);
+        let look = || -> rusqlite::Result<i64> {
+            // This one reads the tables again if they are not the ones that the engine remembers.
+            self.conn
+                .prepare_cached("SELECT count(*) FROM sqlite_schema WHERE 0")?
+                .query_row([], |_| Ok(()))?;
+            self.conn.prepare_cached("PRAGMA schema_version")?.query_row([], |row| row.get(0))
+        };
+        let version = look();
+        self.ours.store(false, Ordering::Relaxed);
+        let version = version.map_err(|_| doom("R050", "database could not be read"))?;
+        if seen.replace(version) != version {
+            self.forget();
+        }
+        Ok(())
     }
 
     /// Keeps the changes since [`Db::begin`].
@@ -253,7 +473,32 @@ impl Db {
         if self.conn.is_autocommit() {
             Ok(())
         } else {
-            self.transaction("COMMIT")
+            self.transaction("COMMIT")?;
+            self.tidy();
+            Ok(())
+        }
+    }
+
+    /// Begins with the changes beside the database again from the start, if there are too many of them.
+    fn tidy(&self) {
+        let pages = self.beside.load(Ordering::Relaxed);
+        if pages < self.most.get() {
+            return;
+        }
+        let begin_again = || -> rusqlite::Result<bool> {
+            self.conn.busy_timeout(MOMENT)?;
+            self.ours.store(true, Ordering::Relaxed);
+            let waited = self.conn.query_row("PRAGMA wal_checkpoint(RESTART)", [], |row| row.get(0));
+            self.ours.store(false, Ordering::Relaxed);
+            self.conn.busy_timeout(self.patience)?;
+            waited
+        };
+        if begin_again().unwrap_or(true) {
+            // Somebody still reads. The next try is not for every change.
+            self.most.set(pages.saturating_add(TOO_MANY));
+        } else {
+            self.most.set(TOO_MANY);
+            self.beside.store(0, Ordering::Relaxed);
         }
     }
 
@@ -282,6 +527,7 @@ impl Db {
     /// Forgets every statement that was kept ready.
     fn forget(&self) {
         self.known.borrow_mut().clear();
+        self.sizes.replace(None);
         self.conn.flush_prepared_statement_cache();
     }
 
@@ -338,13 +584,18 @@ impl Db {
         if sql.contains('\0') {
             return Err(REJECTED);
         }
+        let (words, too_many) = self.words(sql)?;
+        let layout = self.pay_for(sql, words)?;
+        if too_many {
+            return Err(TOO_MANY_NAMES);
+        }
         let before = self.fuel.load(Ordering::Relaxed);
         let mut batch = Batch::new(&self.conn, sql);
         let mut stmt = batch.next().map_err(|_| REJECTED)?.ok_or(REJECTED)?;
         if !matches!(batch.next(), Ok(None)) {
             return Err(doom("R050", "a template must hold exactly one SQL statement"));
         }
-        let price = before.saturating_sub(self.fuel.load(Ordering::Relaxed));
+        let price = layout + before.saturating_sub(self.fuel.load(Ordering::Relaxed));
         self.bind(&mut stmt, sql, params)?;
         Ok((stmt, price))
     }
@@ -358,7 +609,7 @@ impl Db {
                 Data::Str(t) | Data::Html(t) | Data::Json(t) => ValueRef::Text(t.as_str().as_bytes()),
                 Data::Int(n) => ValueRef::Integer(*n),
                 Data::Bool(b) => ValueRef::Integer((*b).into()),
-                Data::None | Data::List(_) | Data::Map(_) | Data::File(_) => {
+                Data::None | Data::List(_) | Data::Map(_) | Data::File(_) | Data::Upload(_) => {
                     return Err(doom("R004", "SQL parameters must be strings, integers or booleans"))
                 }
             };
@@ -389,10 +640,13 @@ impl Db {
     }
 
     /// Whether the column alone is the key of its table and holds whole numbers. Without a table, any
-    /// table with such a column counts.
+    /// table with such a column counts. The list of tables that the engine offers reads every view too, so this
+    /// one is another.
     fn numbered(&self, table: Option<&str>, column: &str) -> Res<bool> {
         const KEYS: &str =
-            "SELECT count(*) FROM pragma_table_list AS t, pragma_table_info(t.name, t.schema) AS c \
+            "SELECT count(*) FROM (SELECT name, 'main' AS schema FROM sqlite_schema WHERE type = 'table' UNION ALL \
+                                   SELECT name, 'temp' FROM sqlite_temp_schema WHERE type = 'table') AS t, \
+                            pragma_table_info(t.name, t.schema) AS c \
                             WHERE t.name = ifnull(?1, t.name) AND c.name = ?2 COLLATE NOCASE AND c.pk > 0 \
                             AND upper(c.type) LIKE '%INT%' \
                             AND (SELECT count(*) FROM pragma_table_info(t.name, t.schema) WHERE pk > 0) = 1";
@@ -515,6 +769,11 @@ impl Db {
         if !self.known.borrow().contains_key(sql) && numbers_records(sql).is_some() {
             return Err(NUMBERED);
         }
+        // The engine does not ask before it gives a table a new name.
+        if !works_with_rows(sql) && reserved(sql) {
+            return Err(REJECTED);
+        }
+        self.before_a_change();
         self.metered(fuel, || {
             if let Some(result) = self.again(sql, params, false, |stmt, _| run(stmt)) {
                 return result;
@@ -536,7 +795,8 @@ impl Db {
 /// was known about them holds.
 fn works_with_rows(sql: &str) -> bool {
     let first = sql.trim_start().split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or_default();
-    ["select", "insert", "update", "delete"].iter().any(|w| first.eq_ignore_ascii_case(w))
+    // Behind WITH stands one of the others.
+    ["select", "insert", "update", "delete", "with"].iter().any(|w| first.eq_ignore_ascii_case(w))
 }
 
 /// Runs a query to its end and reads its rows.
@@ -557,3 +817,7 @@ fn rows(heap: &Heap, stmt: &mut Statement, row: Option<&[Column]>, records: &[Re
     }
     heap.list(out, Label::U)
 }
+
+#[cfg(test)]
+#[path = "db_tests.rs"]
+mod tests;

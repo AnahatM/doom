@@ -8,9 +8,13 @@
 mod body;
 mod flaws;
 mod json;
+mod login;
+mod migrations;
 mod signature;
 mod stack;
+mod tools;
 
+use doom_code::lines::Lines;
 use doom_code::{canonical, seal_hex, Program};
 pub use json::parse;
 use serde_json::Value;
@@ -77,12 +81,18 @@ pub fn judge(file: &[u8], trust: Trust) -> Res<Judged> {
     let Value::Object(mut body) = body else {
         return refuse("J001", "artifact has no body");
     };
-    let program = body::decode(&body)?;
+    let mut program = body::decode(&body)?;
     for f in &program.functions {
         stack::check(&program.shown(f), &f.code)?;
     }
     flaws::check(&body, &program)?;
-    Ok(Judged { program, verdict: body.remove("verdict").unwrap_or(Value::Null), signer })
+    let mut verdict = body.remove("verdict").unwrap_or(Value::Null);
+    if let Some(lines) = verdict.as_object_mut().and_then(|v| v.remove("lines")) {
+        let known = Lines::read(&lines, program.modules.len(), program.functions.len());
+        program.lines =
+            known.ok_or(Refusal { code: "J001", msg: "the table of lines is malformed".into() })?;
+    }
+    Ok(Judged { program, verdict, signer })
 }
 
 /// Checks the Ed25519 `signatures` of anything that is no artifact. One of the keys must have signed the text.
