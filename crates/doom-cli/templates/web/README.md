@@ -14,7 +14,7 @@ Without `--db` the messages are gone when it ends.
 | `src/main.doom` | the routes and the pages |
 | `src/board.doom` | the messages in the database |
 | `src/main_test.doom` | the tests |
-| `vendor/ui/` | the [library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md): `doom guide ui` |
+| `vendor/ui/` | the [library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md): `doom guide ui` |
 | `Doomfile` | what the program may do |
 
 `doom build` makes `NAME.doomed`, which `doom run NAME.doomed --db board.sqlite` runs. Coding agents begin with

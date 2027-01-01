@@ -19,13 +19,13 @@ security knowledge to follow it.
 One command installs Doom. On Windows, in PowerShell:
 
 ```
-irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex
 ```
 
 On macOS and Linux:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh
 ```
 
 You can also try Doom first without installing anything: [the web site](https://doom.anahatmudgal.com/) has the whole compiler in it. The commands in

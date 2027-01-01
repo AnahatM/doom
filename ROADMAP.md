@@ -1,7 +1,7 @@
 # Roadmap
 
 What Doom has is in the [changelog](CHANGELOG.md). This page has what could come, and what will not. It changes with what people report:
-[open an issue](https://github.com/AnahatM/doom/issues) if something you need is missing.
+[open an issue](https://github.com/doom-lang/doom/issues) if something you need is missing.
 
 ## Ideas
 

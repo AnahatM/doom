@@ -3,7 +3,7 @@ description: Doom refuses a harmless program, gives a wrong answer, or has a mes
 body:
   - type: markdown
     attributes:
-      value: "**A way around a guarantee is a security bug.** Please use the [private form](https://github.com/AnahatM/doom/security/advisories/new) for it."
+      value: "**A way around a guarantee is a security bug.** Please use the [private form](https://github.com/doom-lang/doom/security/advisories/new) for it."
   - type: textarea
     id: program
     attributes: { label: Program, description: As short as possible, render: rust }

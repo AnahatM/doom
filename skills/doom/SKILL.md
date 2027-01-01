@@ -13,8 +13,8 @@ change the program.** Nothing switches a rule off.
 ## Begin
 
 1. `doom --version`. If it is missing, ask the person before you install it: `curl -fsSL
-   https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh`, on Windows `irm
-   https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex`.
+   https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh`, on Windows `irm
+   https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex`.
 2. **Read `doom guide --short` completely before you write Doom for the first time.** It is the whole language on one page. Much of what you
    know from Rust, Python and TypeScript is not there: no methods, no floats, no `+=`, no `0..n`, only a variable or `user.name` in a `{hole}`.
 3. Read `AGENTS.md`, `README.md` and the `Doomfile` of the package. For a new one: `doom new NAME`, with `--web`, `--login`, `--api` or

@@ -17,7 +17,7 @@ sessions, all below `/login`. The program never sees a password, a code or a lin
 | `src/main.doom` | the routes and the pages |
 | `src/notes.doom` | the notes, each with its owner |
 | `src/main_test.doom` | the tests, also of what must not work |
-| `vendor/ui/` | the [library for pages](https://github.com/AnahatM/doom/blob/main/docs/ui.md): `doom guide ui` |
+| `vendor/ui/` | the [library for pages](https://github.com/doom-lang/doom/blob/main/docs/ui.md): `doom guide ui` |
 | `Doomfile` | what the program may do |
 
 ## On a server

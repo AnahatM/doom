@@ -14,7 +14,7 @@ version = "0.2.0"
 authors = ["Anahat Mudgal"]
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/AnahatM/doom"
+repository = "https://github.com/doom-lang/doom"
 rust-version = "1.94"
 publish = false
 

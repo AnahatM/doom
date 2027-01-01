@@ -9,7 +9,7 @@ type, offers a quick fix where there is one right answer, marks what the compile
 proved, explains and completes names, formats with `doom fmt`, and has commands for *Build* and *Run tests*.
 
 1. Put `doom` on your `PATH`, or set `doom.path` to its whole path.
-2. Install the extension: take `doom-vscode.vsix` from a [release](https://github.com/AnahatM/doom/releases), or pack it yourself.
+2. Install the extension: take `doom-vscode.vsix` from a [release](https://github.com/doom-lang/doom/releases), or pack it yourself.
 
 ```
 cp LICENSE editors/vscode/

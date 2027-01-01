@@ -96,7 +96,7 @@ def address(link):
     path = os.path.normpath(os.path.join(DOCS, page))
     if not os.path.exists(path): sys.exit(f"{link} leads nowhere")
     if page.endswith(".md") and os.path.dirname(path) == DOCS: return SITE + page[:-3] + ".html" + (f"#{part}" if part else "")
-    return "https://github.com/AnahatM/doom/blob/main/" + os.path.relpath(path, os.path.dirname(DOCS)).replace("\\", "/")
+    return "https://github.com/doom-lang/doom/blob/main/" + os.path.relpath(path, os.path.dirname(DOCS)).replace("\\", "/")
 
 # ---- Word
 

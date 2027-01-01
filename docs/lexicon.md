@@ -40,8 +40,8 @@
 For the README of a program that passed:
 
 ```
-[![Judged by Doom](https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/judged.svg)](https://github.com/AnahatM/doom)
-[![Sealed with Doom](https://raw.githubusercontent.com/AnahatM/doom/main/docs/assets/sealed.svg)](https://github.com/AnahatM/doom)
+[![Judged by Doom](https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/judged.svg)](https://github.com/doom-lang/doom)
+[![Sealed with Doom](https://raw.githubusercontent.com/doom-lang/doom/main/docs/assets/sealed.svg)](https://github.com/doom-lang/doom)
 ```
 
 The badge says that you built your program with Doom. It is not a certificate, and nobody checks it.

@@ -1,6 +1,6 @@
 # Installs Doom into ~\.doom\bin and adds it to the path of this user. Nothing needs an administrator.
 #
-#   irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex
 #
 # It takes the newest release and checks its SHA-256. If the release has no download for this kind of computer, it builds
 # the source of the same version with cargo. When something cannot be loaded or a checksum is wrong, it stops.
@@ -18,7 +18,7 @@ function Install-Doom {
     $ErrorActionPreference = "Stop"
     $ProgressPreference = "SilentlyContinue"
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $repo = "https://github.com/AnahatM/doom"
+    $repo = "https://github.com/doom-lang/doom"
     $root = if ($env:DOOM_HOME) { $env:DOOM_HOME } else { Join-Path $HOME ".doom" }
     $bin = Join-Path $root "bin"
     $work = Join-Path ([IO.Path]::GetTempPath()) ("doom-" + [Guid]::NewGuid().ToString("N"))
@@ -27,7 +27,7 @@ function Install-Doom {
         $version = $env:DOOM_VERSION
         if (-not $version) {
             try {
-                $latest = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/AnahatM/doom/releases/latest"
+                $latest = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/doom-lang/doom/releases/latest"
                 $version = $latest.tag_name -replace "^v", ""
             } catch { $version = "" }
         }

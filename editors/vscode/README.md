@@ -1,6 +1,6 @@
 # Doom for Visual Studio Code
 
-For [Doom](https://github.com/AnahatM/doom), a programming language in which known security flaws do not compile.
+For [Doom](https://github.com/doom-lang/doom), a programming language in which known security flaws do not compile.
 
 - **Colours** for `.doom`, `Doomfile` and `Deployfile`, with the values inside strings
 - **Errors while you type**, each with its fix and a link to the page that explains it, and a quick fix where there is one right answer
@@ -14,7 +14,7 @@ For [Doom](https://github.com/AnahatM/doom), a programming language in which kno
 ## Set it up
 
 The extension uses the `doom` command and does not contain it.
-[Build it](https://github.com/AnahatM/doom/blob/main/docs/getting-started.md), then put it on your `PATH` or set `doom.path`
+[Build it](https://github.com/doom-lang/doom/blob/main/docs/getting-started.md), then put it on your `PATH` or set `doom.path`
 to the whole path of the program.
 
 | Setting | Default | |

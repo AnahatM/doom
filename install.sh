@@ -2,7 +2,7 @@
 # Installs Doom into ~/.doom/bin. Outside of that folder only the icons for its files are added, on Linux in
 # ~/.local/share. Nothing needs root.
 #
-#   curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh
 #
 # It takes the newest release for this computer and checks its SHA-256. If the release has no download for this kind of
 # computer, it builds the source of the same version with cargo. When something cannot be loaded or a checksum is wrong,
@@ -10,7 +10,7 @@
 # DOOM_NO_ICONS=1 leaves the icons out, and "doom icons --remove" takes them back.
 set -eu
 
-repo="https://github.com/AnahatM/doom"
+repo="https://github.com/doom-lang/doom"
 home="${DOOM_HOME:-$HOME/.doom}"
 
 say() { printf '%s\n' "$*"; }

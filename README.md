@@ -34,14 +34,14 @@ runs, even if somebody wrote the bytecode by hand. A program that breaks the rul
 Paste this into your coding agent:
 
 ```text
-Set up Doom from https://github.com/AnahatM/doom and read its skill.
+Set up Doom from https://github.com/doom-lang/doom and read its skill.
 ```
 
 Or do it yourself:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh    # macOS and Linux
-irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex         # Windows, in PowerShell
+curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh    # macOS and Linux
+irm https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex         # Windows, in PowerShell
 
 doom new board --web && cd board
 doom dev --db board.sqlite        # http://localhost:8080

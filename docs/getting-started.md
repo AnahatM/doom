@@ -8,13 +8,13 @@ is not allowed.
 On macOS and Linux:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/AnahatM/doom/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh
 ```
 
 On Windows, in PowerShell:
 
 ```
-irm https://raw.githubusercontent.com/AnahatM/doom/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex
 ```
 
 `doom --version` says whether it worked. Where there is no download for your kind of computer, the installer builds Doom from its source, which
@@ -98,7 +98,7 @@ They are in the repository, in [`examples/`](../examples). `doom build examples/
 You need stable Rust 1.94 or later and a C compiler, which builds the SQLite that is part of Doom.
 
 ```
-git clone https://github.com/AnahatM/doom
+git clone https://github.com/doom-lang/doom
 cd doom
 cargo build --release
 ```

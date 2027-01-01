@@ -6,7 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const DOCS = "https://github.com/AnahatM/doom/blob/main/docs/";
+const DOCS = "https://github.com/doom-lang/doom/blob/main/docs/";
 const LIMITS = { timeout: 60_000, maxBuffer: 32 * 1024 * 1024, windowsHide: true };
 
 /**

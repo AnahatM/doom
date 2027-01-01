@@ -22,7 +22,7 @@ use std::sync::mpsc::{sync_channel, TryRecvError};
 
 /// How many files may be open at once.
 const MOST_FILES: usize = 1_000;
-const ERRORS: &str = "https://github.com/AnahatM/doom/blob/main/docs/errors.md";
+const ERRORS: &str = "https://github.com/doom-lang/doom/blob/main/docs/errors.md";
 
 const MALFORMED: i32 = -32_700;
 const INVALID: i32 = -32_600;
