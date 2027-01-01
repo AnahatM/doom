@@ -1,38 +1,41 @@
 # Performance
 
-What the checks cost, what is fast, and which limits a program has. Doom checks the label of every value it touches.
-The times on this page were taken with version 0.1.0, which finished each of our five small tasks before Python did. Those of 0.2.0 follow here.
+What the checks cost, what is fast, and which limits a program has. Doom checks the label of every value it touches, and it finishes four of our five small tasks before Python does;
+for long pages it needs 10% more time than Python.
 
 ![Time for five small tasks in seven languages](assets/speed.svg)
 
 | Task | Python 3.12 | Doom |
 | --- | --- | --- |
-| Start and print | 33 ms | 14 ms |
-| 7 million calls | 202 ms | 182 ms |
-| Arithmetic in loops, 11 million steps | 499 ms | 373 ms |
-| 200 pages of 1,000 lines | 108 ms | 99 ms |
-| 20,000 SQL statements | 76 ms | 48 ms |
+| Start and print | 20 ms | 6 ms |
+| 7 million calls | 182 ms | 152 ms |
+| Arithmetic in loops, 11 million steps | 449 ms | 164 ms |
+| 200 pages of 1,000 lines | 82 ms | 91 ms |
+| 20,000 SQL statements | 59 ms | 38 ms |
 
 This is the processor time of whole processes with all their threads, start-up included. Other programs were running meanwhile. So the
 languages took turns, the time that a program waits does not count, rounds with too much other work were repeated, and each number is the
-median. The picture shows Java and C# with the threads that translate a program while it runs, so on a clock they would look better.
+median of 11 rounds. The picture shows Java and C# with the threads that translate a program while it runs, so on a clock they would look better.
 
-A page with a query takes about as long as in Python, with a new connection each time. For 16 visitors at once, Doom answers 8,800 such pages a second and Python 3,000 of them.
+A page with a query takes 0.14 ms less than in Python, with a new connection each time. For 16 visitors at once, Doom answers 14,800 such pages a second and Python 13,800 of them.
 Python is Starlette behind uvicorn there. Its small built-in server, which answers one request after the other and is not meant for the open network,
-needs 0.7 ms for the page. All read the same rows from a file with a write-ahead log and send the same page.
+needs 0.33 ms for the page. All read the same rows from a file with a write-ahead log and send the same page.
 
 Pages are answered side by side, and one that waits for another server keeps nobody else waiting. These are requests per second by the
-clock, the middle of the best third of the rounds. The visitors were on the same computer, with 32 threads and other work on it, so the
+clock, the middle of the best third of 9 rounds. The visitors were on the same computer, with 32 threads and other work on it, so the
 numbers show the difference and not the limit:
 
 | Visitors at once | 1 | 4 | 16 |
 | --- | --- | --- | --- |
-| A page of 1,000 rows, side by side | 300 | 1,300 | 2,900 |
-| The same, one after the other | 340 | 600 | 610 |
-| A page of 20 rows while a request waits 2 s, side by side | 1,100 | 4,500 | 8,800 |
-| That page while a request waits, one after the other | 1 | 3 | 12 |
+| A page of 1,000 rows, side by side | 920 | 3,600 | 7,700 |
+| The same, one after the other | 930 | 1,300 | 1,300 |
+| A page of 20 rows while a request waits 2 s, side by side | 3,000 | 11,100 | 15,700 |
+| That page while a request waits, one after the other | 2 | 4 | 16 |
 
-The labels themselves cost 9% in a program that only calls functions, 4% in a loop over numbers, 3% in pages and nothing that can be measured with a database.
+A copy of Doom whose labels are all empty is not measurably faster in the same tasks. It still has room for a label in each value, so this does not show what a machine without any would save.
+
+Beside 0.1.0, measured in pairs: loops over numbers take less than half the time, calls of functions 19% less and the database 5% less. Long pages take about 9% more,
+in part because a text now remembers which part of it came from a visitor and whose name is in it. Programs of more than 1,000 lines take 5 to 8% longer to build.
 
 ## What is fast, and what is not
 

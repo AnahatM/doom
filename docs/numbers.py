@@ -122,6 +122,7 @@ def measured(part, take):
 
 ms = lambda n: f"{n:,.0f}"
 one = lambda n: f"{n:.1f}"
+short = lambda n: f"{n:.2f}" if n < 1 else one(n)
 fuzz = lambda take: measured("fuzz", take)
 attacks = lambda f: [f[k] for k in ("artifacts", "sources", "reference", "secrets")]
 SIZES = ("145", "1405", "7005", "21005")
@@ -143,11 +144,14 @@ def beside_python(w):
     """What a page with a query takes beside Python. Two measurements of the same thing can differ by a tenth."""
     doom, python = (w["one"][f"{l} /people/city7"] for l in ("Doom", "Python"))
     # As the numbers beside it are written, so that a reader can check it.
-    apart = round(abs(round(doom, 1) - round(python, 1)), 1)
-    if abs(doom - python) <= python / 10 or not apart: return "about as long as in Python"
+    apart = short(abs(float(short(doom)) - float(short(python))))
+    if abs(doom - python) <= python / 10: return "about as long as in Python"
     return f"{apart} ms {'more' if doom > python else 'less'} than in Python"
 
-def plainly(n): return "nothing that can be measured" if n < 2 else f"{n}%"
+def copy(l):
+    """How much faster Doom with empty labels is. Less than 2% can be chance."""
+    most = max(share(l[t]) for t in LABELS)
+    return "not measurably faster" if most < 2 else f"up to {most}% faster"
 
 FACTS = {
     "cases": cases,
@@ -170,20 +174,20 @@ FACTS = {
     **{f"tried: {k}": fuzz(lambda f, k=k: f"{f[k][1]:,}") for k in ("artifacts", "sources", "reference", "secrets")},
     **{f"ms to build {n} lines": measured("builds", lambda b, n=n: ms(b[n][0])) for n in SIZES},
     **{f"ms to judge {n} lines": measured("builds", lambda b, n=n: ms(b[n][1])) for n in SIZES},
+    **{f"rounds: {part}": measured(part, lambda m: str(m["rounds"])) for part in ("tasks", "labels", "web")},
     "ms to start doom": measured("builds", lambda b: ms(b["start"])),
     **{f"ms: {t} in {l}": measured("tasks", lambda x, t=t, l=l: ms(x[t][l])) for t in TASKS for l in ("Python", "Doom", "Java", "C#")},
-    **{f"ms: {l} {p}": measured("web", lambda w, l=l, p=p: one(w["one"][f"{l} {p}"])) for l in ("Doom", "Python", "Python alone") for p in ("/hello", "/people/city7")},
+    **{f"ms: {l} {p}": measured("web", lambda w, l=l, p=p: short(w["one"][f"{l} {p}"])) for l in ("Doom", "Python", "Python alone") for p in ("/hello", "/people/city7")},
     **{f"{what}, {way}, {n} at once": measured("web", lambda w, at=at, what=what, way=way: rate(w["many"][f"Doom, {what}, {way}"][at]))
        for what in ("1,000 rows", "while one waits") for way in WAYS for at, n in enumerate(VISITORS)},
     **{f"pages with a query a second for {n} in {l}": measured("web", lambda w, at=at, l=l: rate(w["many"][l][at])) for l in ("Doom", "Python") for at, n in enumerate(VISITORS)},
+    "% more than Python for long pages": measured("tasks", lambda x: str(round(100 * (x["page"]["Doom"] / x["page"]["Python"] - 1)))),
     "tasks before Python": measured("tasks", ahead),
     "tasks before Python, short": measured("tasks", lambda x: ahead(x, "five", "{} of five")),
+    "the copy with empty labels": measured("labels", copy),
     "a page with a query beside Python": measured("web", beside_python),
-    **{f"cost of labels in {t}": measured("labels", lambda l, t=t: plainly(share(l[t]))) for t in LABELS},
     **{f"ms: {t} with labels": measured("labels", lambda l, t=t: ms(l[t][0])) for t in LABELS},
     **{f"ms: {t} without labels": measured("labels", lambda l, t=t: ms(l[t][1])) for t in LABELS},
-    **{f"% for labels in {t}": measured("labels", lambda l, t=t: str(share(l[t]))) for t in LABELS},
-    "% for labels at most": measured("labels", lambda l: str(max(share(l[t]) for t in LABELS))),
     **{f"times as long with labels: {t}": measured("labels", lambda l, t=t: one(l[t][0] / l[t][1])) for t in ("fib", "collatz")},
 }
 
@@ -199,6 +203,10 @@ def row(head, *facts, cells=2, path=PAPER):
 
 # A file, what stands around the number, and what is counted.
 PLACES = [
+    (PAPER, rf"^\| Task, median of {N} rounds in ms \| Python", "rounds: tasks"), (PAPER, rf"^\| Task, median of {N} rounds in ms \| Doom", "rounds: labels"),
+    (PAPER, rf"the middle of the best third of {N} rounds", "rounds: web"), (FAST, rf"each number is the\s+median of {N} rounds", "rounds: tasks"),
+    (FAST, rf"the middle of the best third of {N} rounds", "rounds: web"), ("docs/compare/README.md", rf"Each number is the median of {N} rounds", "rounds: tasks"),
+    ("docs/compare/README.md", rf"the middle of the best third of {N} rounds", "rounds: web"),
     ("README.md", r"conformance-([\d%C]+)_cases", "cases"),
     ("README.md", r'alt="([\d,]+) conformance cases"', "cases"),
     ("README.md", r'alt="(\d+) of \d+ attacks stopped"', "attacks on the examples"),
@@ -221,7 +229,6 @@ PLACES = [
     (PAPER, rf"^\*\*Abstract.*? In {N} processor hours", "hours of attacks"),
     (PAPER, rf"random attacks with {N} changed programs, no program", "programs in attacks"),
     (PAPER, rf"^\*\*Abstract.*? with a database query in {N} ms", "ms: Doom /people/city7"),
-    (PAPER, rf"^\*\*Abstract.*? at most {N}% of its time", "% for labels at most"),
     (PAPER, rf"starts from the {N} compiled programs", "programs that attacks begin with"),
     (PAPER, rf"compiled programs and {N} sources", "sources that attacks begin with"),
     (PAPER, rf"In {N} programs, nothing that it called proved", "programs beside the prover"),
@@ -247,15 +254,16 @@ PLACES = [
     *[(path, rf"16 visitors at once, Doom answers {N} such pages", "pages with a query a second for 16 in Doom") for path in (PAPER, FAST)],
     *[(path, rf"16 visitors at once, Doom answers \S+ such pages a second and Python {N} of them", "pages with a query a second for 16 in Python") for path in (PAPER, FAST)],
     (FAST, rf"and it finishes {SAID} before Python does", "tasks before Python"),
+    *[(path, rf"for long pages it needs {N}% more time than Python", "% more than Python for long pages") for path in (PAPER, FAST)],
     ("site/pages.py", rf"checks the label of every value and is still faster than Python in {SAID}\. The numbers", "tasks before Python, short"),
+    (PAPER, rf"^\*\*Abstract.*? whose labels are all empty is {SAID}\. The same labels", "the copy with empty labels"),
+    (PAPER, rf"In all four tasks, the copy is {SAID}\. All labels", "the copy with empty labels"),
+    (FAST, rf"^A copy of Doom whose labels are all empty is {SAID} in the same tasks", "the copy with empty labels"),
     (FAST, rf"A page with a query takes {SAID}, with a new connection", "a page with a query beside Python"),
     *[place for name, what, way in (("A page of 1,000 rows, side by side", "1,000 rows", WAYS[0]), ("The same, one after the other", "1,000 rows", WAYS[1]),
                                     ("A page of 20 rows while a request waits 2 s, side by side", "while one waits", WAYS[0]), ("That page while a request waits, one after the other", "while one waits", WAYS[1]))
       for place in row(name, *(f"{what}, {way}, {n} at once" for n in VISITORS), cells=3, path=FAST)],
-    (FAST, rf"^The labels themselves cost {SAID} in a program that only calls functions", "cost of labels in fib"), (FAST, rf"only calls functions, {SAID} in a loop over numbers", "cost of labels in collatz"),
-    (FAST, rf"a loop over numbers, {SAID} in pages", "cost of labels in page"), (FAST, rf" in pages and {SAID} with a database", "cost of labels in data"),
     *[place for t, name in zip(LABELS, ("Recursion", "Whole numbers", "200 long pages", "SQLite")) for place in row(name, f"ms: {t} with labels", f"ms: {t} without labels")],
-    (PAPER, rf"The labels cost {N}% in a program", "% for labels in fib"), (PAPER, rf"only calls functions, {N}% in", "% for labels in collatz"), (PAPER, rf"loop over numbers, {N}% in pages", "% for labels in page"), (PAPER, rf"in pages and {N}% with a database", "% for labels in data"),
     *[(PAPER, r"^\| " + name + r" \|" + r"[^|\n]*\|" * 4 + " " + N + r" \|$", f"times as long with labels: {t}") for t, name in (("fib", "Recursion"), ("collatz", "Whole numbers"))],
     (PAPER, rf"A page with a query takes {N} ms", "ms: Doom /people/city7"),
     *[place for t, name in (("hello", "Start and print"), ("fib", "7 million calls"), ("collatz", "Arithmetic in loops, 11 million steps"), ("page", "200 pages of 1,000 lines"), ("data", "20,000 SQL statements"))

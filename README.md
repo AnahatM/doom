@@ -119,7 +119,7 @@ The same 20 mistakes, written in seven languages, built with default settings an
 
 <img src="docs/assets/speed.svg" alt="Time for five small tasks in seven languages" width="100%" />
 
-Measured with Doom 0.1.0. [How, and what it says.](docs/performance.md)
+[How this was measured.](docs/performance.md)
 
 ## What is in it
 

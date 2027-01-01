@@ -27,11 +27,11 @@ clock, and rounds with too much other work were repeated. The exact rules, in [`
 
 - The time is that of the whole process with all its threads, start-up included, for all languages the same way. Java and C# translate
   a program on further threads while it runs, so on a clock they would look better.
-- Each number is the median of 21 rounds. The smallest and the spread stand below it in `results-speed.txt`, and so does how busy the
+- Each number is the median of 11 rounds. The smallest and the spread stand below it in `results-speed.txt`, and so does how busy the
   computer was.
 - Others also slow down a program that never waits, because they share the memory and the cores. So look at the difference between the
   languages and not at the last millisecond.
-- For web servers only the clock tells what a visitor sees. They take turns too, and the middle of the best third of the rounds counts.
+- For web servers only the clock tells what a visitor sees. They take turns too, and the middle of the best third of 9 rounds counts.
 
 ## The web servers
 
@@ -49,7 +49,8 @@ connection. Each server is written the way one would for a real program in its l
 
 "Python alone" needs nothing but Python and was the faster of the two for one visitor in our trials, but Python itself says that this server is not
 meant for the open network. The other one was measured with uvicorn 0.41, its `httptools` and Starlette 0.52
-(`pip install uvicorn[standard] starlette`). Doom checks and labels every value, sends headers against known attacks, and counts each
+(`pip install uvicorn[standard] starlette`). On Windows, uvicorn with several processes sometimes takes a connection that none of them
+reads. Such a visitor gives up after 5 seconds and comes again, which can only lower the numbers of Python for many visitors. Doom checks and labels every value, sends headers against known attacks, and counts each
 answer for the operator, which none of the others does here.
 
 ## The 20 flaws

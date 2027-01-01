@@ -116,17 +116,22 @@ def review():
     return '<ul class="finds">' + "".join(f'<li class="{m[1].lower()}"><b>{m[1]}</b><span>{html.escape(m[2])}</span></li>' for m in rows if m) + "</ul>"
 
 def fast():
-    """The section about speed, if Doom is clearly ahead of Python everywhere. docs/numbers.py asks for as much in the texts."""
+    """The section about speed, if Doom is clearly ahead of Python in most tasks. It shows all of them, also one that is slower."""
     # Only with times of this version.
     measured = json.loads(read("docs/measured.json")).get("tasks", {}).get("version")
     if f'version = "{measured}"' not in read("Cargo.toml"): return ""
     lines = read("docs/compare/results-speed.txt").splitlines()
     names = lines[1].split()[1:]
     rows = {l.split()[0]: dict(zip(names, map(float, l.split()[1:]))) for l in lines[2:7]}
-    if not all(t["Doom"] < t["Python"] * 0.97 for t in rows.values()): return ""
+    ahead = sum(t["Doom"] < t["Python"] * 0.97 for t in rows.values())
+    if ahead < 4: return ""
+    def beside(r):
+        part = r["Doom"] / r["Python"]
+        return f"<b>{1 / part:.1f}× faster</b>" if part < 0.97 else f'<b class="slower">{part - 1:.0%} slower</b>' if part > 1.03 else '<b class="slower">as fast</b>'
     says = {"hello": "Start and print", "fib": "7 million calls", "collatz": "Arithmetic in loops", "page": "200 pages of HTML", "data": "20,000 SQL statements"}
-    bars = "".join(f'<li><span>{says[t]}</span><i style="--part:{r["Doom"] / r["Python"]:.3f}"><u></u></i><b>{r["Python"] / r["Doom"]:.1f}× faster</b><span>{r["Doom"]:.0f} ms, Python {r["Python"]:.0f} ms</span></li>' for t, r in rows.items())
-    return f'<section class="row fast" aria-labelledby="fast-title"><header class="rail"><h2 id="fast-title">Swift judgment</h2><p>Every label and every effect checked, and still faster than Python.</p><a href="docs/performance">All measurements</a></header><div class="stage"><ul class="race">{bars}</ul></div></section>'
+    bars = "".join(f'<li><span>{says[t]}</span><i style="--part:{min(1, r["Doom"] / r["Python"]):.3f}"><u></u></i>{beside(r)}<span>{r["Doom"]:.0f} ms, Python {r["Python"]:.0f} ms</span></li>' for t, r in rows.items())
+    won = "faster than Python" if ahead == len(rows) else "faster than Python in four of five tasks"
+    return f'<section class="row fast" aria-labelledby="fast-title"><header class="rail"><h2 id="fast-title">Swift judgment</h2><p>Every label and every effect checked, and still {won}.</p><a href="docs/performance">All measurements</a></header><div class="stage"><ul class="race">{bars}</ul></div></section>'
 
 def outcomes():
     """{language: {flaw: what happened}}, with Doom first."""

@@ -104,7 +104,7 @@ def main():
     kept = json.load(open(KEPT, encoding="utf-8")) if os.path.exists(KEPT) else {}
     version = ran(DOOM, "--version").split()[1]
     for name in [a.only] if a.only else PARTS:
-        kept[name] = {"version": version, "computer": f"{platform.system()} {platform.machine()}, {os.cpu_count()} threads", **PARTS[name](a)}
+        kept[name] = {"version": version, "computer": f"{platform.system()} {platform.machine()}, {os.cpu_count()} threads", "rounds": a.rounds if name == "web" else a.runs, **PARTS[name](a)}
         print(name, json.dumps(kept[name]), flush=True)
         with open(KEPT, "w", encoding="utf-8", newline="\n") as f: json.dump(kept, f, indent=1); f.write("\n")
     print("now run: python docs/numbers.py")

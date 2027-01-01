@@ -2,7 +2,7 @@
 
 Anahat Mudgal · Version 0.2.0 · January 2027
 
-**Abstract.** More and more code is written by AI agents, and much of it repeats security flaws that have been understood for decades. Today a framework, a scanner or a reviewer has to catch them, and each of these stands beside the language and can be left out. This paper describes Doom, a programming language that puts the security contracts inside. A known security flaw is a build error, treated like a syntax error, and no option, comment or annotation switches the rule off. The author states only what a module may do and who may use a page. The compiler infers where data comes from and where secrets go, a small judge checks the compiled program again before it runs, and the runtime repeats the checks, so the guarantees do not depend on the compiler. A function, a loop or a type can also state what has to hold, and Doom proves this where it can and checks the rest while the program runs. Version 0.2 brings what a web application needs around its own rules, under the same checks: accounts, changes of the tables, pages that change without a reload, JSON for other programs and tools for AI agents. Of 20 flaws that we wrote in the same plain way in seven languages, none gets through in Doom and 15 to 20 do in the others. In 6 processor hours of random attacks with 38 million changed programs, no program that the judge accepted broke a rule. Reading the code did find faults, and we say what some of them teach. Doom has not been audited. The labels that carry these rules are two bytes on each value, and the same labels, added to four other languages as a library, made programs take 2 to 16 times as long. From these building blocks we argue that Doom is a sound foundation for applications that AI agents write.
+**Abstract.** More and more code is written by AI agents, and much of it repeats security flaws that have been understood for decades. Today a framework, a scanner or a reviewer has to catch them, and each of these stands beside the language and can be left out. This paper describes Doom, a programming language that puts the security contracts inside. A known security flaw is a build error, treated like a syntax error, and no option, comment or annotation switches the rule off. The author states only what a module may do and who may use a page. The compiler infers where data comes from and where secrets go, a small judge checks the compiled program again before it runs, and the runtime repeats the checks, so the guarantees do not depend on the compiler. A function, a loop or a type can also state what has to hold, and Doom proves this where it can and checks the rest while the program runs. Version 0.2 brings what a web application needs around its own rules, under the same checks: accounts, changes of the tables, pages that change without a reload, JSON for other programs and tools for AI agents. Of 20 flaws that we wrote in the same plain way in seven languages, none gets through in Doom and 15 to 20 do in the others. In 6 processor hours of random attacks with 38 million changed programs, no program that the judge accepted broke a rule. Reading the code did find faults, and we say what some of them teach. Doom has not been audited. It answers a web page with a database query in 0.34 ms, finishes four of our five small tasks faster than Python, and a copy of it whose labels are all empty is not measurably faster. The same labels, added to four other languages as a library, made programs take 2 to 16 times as long. From these building blocks we argue that Doom is a sound foundation for applications that AI agents write.
 
 ## 1. Introduction
 
@@ -24,7 +24,7 @@ The paper makes these contributions:
 - **The parts of a web application** that are most often wrong, as parts of the language and its runtime: accounts, changes of the tables, live pages, JSON of a type and tools for agents (Section 6).
 - **An implementation** in Rust with a standard library, a web server, support for editors and coding agents, and a compiler that also runs in a browser (Section 7).
 - **A proposition**: why a language with the security contracts inside is a sound foundation for programs that AI agents write (Section 8).
-- **An evaluation** with conformance cases, deliberately weakened checks, long random attacks, a comparison with a second implementation, the same flaws in six popular languages, and an account of what was found in Doom itself (Section 9).
+- **An evaluation** with conformance cases, deliberately weakened checks, random attacks, a comparison with a second implementation, the same flaws in six popular languages, and an account of what was found in Doom itself (Section 9).
 - **An account of performance**: how fast Doom is, how much of its time goes to security, and what the same checks cost outside the engine (Section 10).
 
 Section 11 answers questions that readers are likely to have, Section 12 says what Doom leaves to people, and Section 13 shows how Doom can grow.
@@ -44,7 +44,7 @@ In a comparison with six popular languages, none of 20 flaws got through in Doom
 
 For programmers and agents:
 
-- **The answer comes while the code is written.** A flaw is reported with its line and a way to fix it, by the same build that reports a typing error, or in the editor while somebody types.
+- **The answer comes while the code is written.** A flaw is reported with its line and a way to fix it, by the same build that reports a typing error, or in the editor while somebody types. A program of 1,405 lines builds in 16 ms.
 - **There is nothing to set up or remember.** No scanner has to be chosen, no labels have to be written, and the rules are the same in every project.
 - **An agent gets a precise correction.** It cannot finish with a passing build while the compiler still sees one of these flaws (Section 8).
 - **A program can be read from the top.** It begins with what it may touch, which pages it has and who may use each of them.
@@ -596,28 +596,64 @@ Twice a random test had run for a long time beside the fault and could not see i
 
 ## 10. Performance
 
-Doom checks the label of every value it touches while a program runs. This section says how we measure what that costs, and compares checks inside the engine with checks outside it. The times stand with the repository in [Performance](performance.md), with the version that each was taken with.
+Doom answers a web page with a database query in 0.34 ms, and it finishes four of our five small tasks faster than Python; for long pages it needs 10% more time than Python. This section gives the numbers, shows what the labels cost, and compares checks inside the engine with checks outside it.
 
-### 10.1 How we measure
+### 10.1 The numbers
 
-Five small tasks are written in seven languages: to start and print one word, 7 million calls of a function, arithmetic in loops, 200 long web pages, and 20,000 statements for a database. All programs of a task give the same answer. They take turns, we count the processor time of each process with all its threads instead of the time on the clock, rounds with too much other work on the computer are repeated, and each number is the median. Starting the program is included. Web servers in Doom and in Python read the same rows from a file with a write-ahead log and send the same page. The repository has the programs, the scripts and the results.
+All times were taken on a desktop computer (Intel Core i9-13900K, 64 GB, Windows 11). Other programs were running on it, so the programs took turns, we counted the processor time of each process with all its threads instead of the time on the clock, rounds with too much other work were repeated, and each number is the median. Starting the program is included. The first table shows what the checks at build time cost.
 
-Three things keep the engine quick. Numbers are calculated in place. Texts, lists and pages grow in place as long as nobody else holds them. A query is read once and kept ready. Requests that only read are answered side by side, which matters when many visitors come at once.
+| Generated program | Build | Judge |
+| --- | --- | --- |
+| 145 lines | 8 ms | 6 ms |
+| 1,405 lines | 16 ms | 8 ms |
+| 7,005 lines | 53 ms | 15 ms |
+| 21,005 lines | 150 ms | 37 ms |
+
+Starting `doom` alone takes 4 ms of each. For the second table we wrote five small tasks and made sure that all programs give the same answer.
+
+| Task, median of 11 rounds in ms | Python | Doom |
+| --- | --- | --- |
+| Start and print one word | 20 | 6 |
+| Recursion: the 32nd Fibonacci number, 7 million calls | 182 | 152 |
+| Whole numbers: longest Collatz sequence below 100,000 | 449 | 164 |
+| 200 web pages with 1,000 escaped lines each | 82 | 91 |
+| 10,000 rows into SQLite and 10,000 searches | 59 | 38 |
+
+For the task with the database, Doom needs 38 ms, Java 319 and C# 66 ms. Numbers are calculated in place, texts, lists and pages grow in place, and a query is read once and kept ready. The repository has the programs, the script and the times for all seven languages.
+
+On the web, with a new connection for each request on the same computer, a plain page takes 0.24 ms in Doom and a page with a query for 20 rows takes 0.34 ms. Python needs 0.40 ms and 0.48 ms with Starlette behind uvicorn, a usual choice for a real program. The page with the query takes 0.14 ms less than in Python. The small server that comes with Python, which answers one request after the other and is not meant for the open network, needs 0.33 ms for it. For 16 visitors at once, Doom answers 14,800 such pages a second and Python 13,800 of them. All read the same rows from a file with a write-ahead log and send the same page. Requests that only read are answered side by side, which matters when many visitors come at once:
+
+| Visitors at once | 1 | 4 | 16 |
+| --- | --- | --- | --- |
+| Pages of 1,000 rows in one second | 920 | 3,600 | 7,700 |
+
+Only the clock can measure this and the times for one visitor. The servers took turns here as well, and each number is the middle of the best third of 9 rounds. The visitors were on the same computer as the server, so the numbers show the difference and not the limit.
+
+We used Python 3.12, Java 25 and .NET 10. Java and C# translate the program on further threads while it runs. All of that counts here, so on a clock they would look better. Both come without a driver for SQLite, so they call the library directly. All languages use the SQLite that Doom is built with, except for Python, which has a copy of its own.
 
 ### 10.2 What the labels cost
 
-To see what security costs while a program runs, the same script builds a copy of Doom, for the measurement only, in which every label stays empty, and runs the tasks with both. All labels of a value together are two bytes that travel with it.
+To see what security costs while a program runs, we built a copy of Doom, for this measurement only, in which every label stays empty.
+
+| Task, median of 11 rounds in ms | Doom | Without labels |
+| --- | --- | --- |
+| Recursion | 150 | 152 |
+| Whole numbers | 163 | 163 |
+| 200 long pages | 89 | 89 |
+| SQLite | 38 | 38 |
+
+In all four tasks, the copy is not measurably faster. All labels of a value together are two bytes that travel with it. The copy has these two bytes as well, and still joins them, so the comparison shows what filled labels and the questions about them cost, and not what an engine without any room for labels would save.
 
 ### 10.3 Checks inside the engine and around it
 
 The same protection could be added to another language from outside. There are two usual ways.
 
-**As a library.** We wrote a small library that attaches a label to each value and joins the labels in each calculation, and used it in two of the tasks. The table shows how many times as long the whole program takes with labels as without. The numbers are from version 0.1.0 of this paper.
+**As a library.** We wrote a small library that attaches a label to each value and joins the labels in each calculation, and used it in two of the tasks. The table shows how many times as long the whole program takes with labels as without. For Doom that is the copy of Section 10.2. The numbers for the other languages are from version 0.1.0 of this paper.
 
-| Task | Python | Java | C# | Rust |
-| --- | --- | --- | --- | --- |
-| Recursion | 12 | 1.9 | 3.8 | 2.3 |
-| Whole numbers | 16 | 2.0 | 2.0 | 4.4 |
+| Task | Python | Java | C# | Rust | Doom, in the engine |
+| --- | --- | --- | --- | --- | --- |
+| Recursion | 12 | 1.9 | 3.8 | 2.3 | 1.0 |
+| Whole numbers | 16 | 2.0 | 2.0 | 4.4 | 1.0 |
 
 An engine that handles each value anyway can carry a label almost for free, while a library has to wrap every value and every calculation. A more refined library would do better, but it protects only the values that the author remembers to wrap.
 
@@ -627,12 +663,12 @@ Many services have a proxy anyway, for encryption or to share the load, and Doom
 
 ### 10.4 Why early checks pay off
 
-- **The checks at build time are paid once.** What is decided there does not have to be decided again for each visitor, and it cannot be skipped to save time.
+- **The checks at build time are paid once.** A program of 21,005 lines builds in 150 ms. What is decided there does not have to be decided again for each visitor, and it cannot be skipped to save time.
 - **Early is when a finding helps.** At Facebook, developers fixed almost none of the findings that an analysis listed for them later, and more than 70% when the same analysis reported them with the change they were making [49]. At Google, developers saw a real problem in 74% of the issues shown at compile time, and in 21% of those found in code that was already checked in [50]. Doom reports at the earliest of these moments, and to an agent as well as to a person.
 
 ## 11. Questions that readers are likely to have
 
-**Is Doom fast enough for a real application?** Yes, for what it is made for: web applications with forms, pages and a database.
+**Is Doom fast enough for a real application?** Yes, for what it is made for: web applications with forms, pages and a database. A page with a query takes 0.34 ms (Section 10).
 
 **Why a new language, and not a library, a framework or a scanner?** Those help, and many teams use them well. But each has to be chosen, set up and used everywhere, and the author can go around it. A scanner also has to guess what the code means. In Doom the author states it, for example who may use a page, and the compiler holds the program to it.
 

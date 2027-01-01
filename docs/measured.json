@@ -22,5 +22,482 @@
    3632
   ],
   "proved": 1000000
+ },
+ "tasks": {
+  "version": "0.2.0",
+  "computer": "Windows AMD64, 32 threads",
+  "rounds": 11,
+  "hello": {
+   "C": 2.59,
+   "C++": 4.94,
+   "Rust": 3.0,
+   "C#": 37.68,
+   "Java": 49.23,
+   "Python": 20.15,
+   "Doom": 5.98
+  },
+  "fib": {
+   "C": 4.44,
+   "C++": 6.57,
+   "Rust": 6.56,
+   "C#": 44.02,
+   "Java": 54.91,
+   "Python": 181.8,
+   "Doom": 151.63
+  },
+  "collatz": {
+   "C": 11.8,
+   "C++": 14.08,
+   "Rust": 10.79,
+   "C#": 54.16,
+   "Java": 71.22,
+   "Python": 449.12,
+   "Doom": 163.59
+  },
+  "page": {
+   "C": 38.52,
+   "C++": 40.18,
+   "Rust": 36.28,
+   "C#": 87.14,
+   "Java": 148.39,
+   "Python": 82.35,
+   "Doom": 90.91
+  },
+  "data": {
+   "C": 20.23,
+   "C++": 22.11,
+   "Rust": 21.85,
+   "C#": 65.65,
+   "Java": 318.87,
+   "Python": 58.74,
+   "Doom": 38.08
+  },
+  "all": {
+   "tasks": {
+    "hello": {
+     "C": {
+      "median": 2.59,
+      "least": 2.41,
+      "spread": 5.7
+     },
+     "C++": {
+      "median": 4.94,
+      "least": 4.57,
+      "spread": 7.2
+     },
+     "Rust": {
+      "median": 3.0,
+      "least": 2.88,
+      "spread": 4.0
+     },
+     "C#": {
+      "median": 37.68,
+      "least": 36.82,
+      "spread": 5.2
+     },
+     "Java": {
+      "median": 49.23,
+      "least": 46.97,
+      "spread": 4.1
+     },
+     "Python": {
+      "median": 20.15,
+      "least": 18.71,
+      "spread": 8.3
+     },
+     "Doom": {
+      "median": 5.98,
+      "least": 5.73,
+      "spread": 3.9
+     }
+    },
+    "fib": {
+     "C": {
+      "median": 4.44,
+      "least": 4.23,
+      "spread": 4.0
+     },
+     "C++": {
+      "median": 6.57,
+      "least": 6.33,
+      "spread": 7.8
+     },
+     "Rust": {
+      "median": 6.56,
+      "least": 6.32,
+      "spread": 7.1
+     },
+     "C#": {
+      "median": 44.02,
+      "least": 42.85,
+      "spread": 5.1
+     },
+     "Java": {
+      "median": 54.91,
+      "least": 52.28,
+      "spread": 8.1
+     },
+     "Python": {
+      "median": 181.8,
+      "least": 179.5,
+      "spread": 2.8
+     },
+     "Doom": {
+      "median": 151.63,
+      "least": 150.51,
+      "spread": 3.2
+     }
+    },
+    "collatz": {
+     "C": {
+      "median": 11.8,
+      "least": 11.64,
+      "spread": 2.3
+     },
+     "C++": {
+      "median": 14.08,
+      "least": 13.71,
+      "spread": 5.7
+     },
+     "Rust": {
+      "median": 10.79,
+      "least": 10.56,
+      "spread": 1.5
+     },
+     "C#": {
+      "median": 54.16,
+      "least": 53.29,
+      "spread": 1.0
+     },
+     "Java": {
+      "median": 71.22,
+      "least": 70.37,
+      "spread": 1.2
+     },
+     "Python": {
+      "median": 449.12,
+      "least": 447.48,
+      "spread": 0.6
+     },
+     "Doom": {
+      "median": 163.59,
+      "least": 162.83,
+      "spread": 0.8
+     }
+    },
+    "page": {
+     "C": {
+      "median": 38.52,
+      "least": 38.28,
+      "spread": 0.6
+     },
+     "C++": {
+      "median": 40.18,
+      "least": 39.5,
+      "spread": 5.0
+     },
+     "Rust": {
+      "median": 36.28,
+      "least": 35.77,
+      "spread": 1.0
+     },
+     "C#": {
+      "median": 87.14,
+      "least": 84.05,
+      "spread": 6.1
+     },
+     "Java": {
+      "median": 148.39,
+      "least": 144.53,
+      "spread": 3.3
+     },
+     "Python": {
+      "median": 82.35,
+      "least": 81.09,
+      "spread": 2.3
+     },
+     "Doom": {
+      "median": 90.91,
+      "least": 87.36,
+      "spread": 1.5
+     }
+    },
+    "data": {
+     "C": {
+      "median": 20.23,
+      "least": 20.07,
+      "spread": 0.8
+     },
+     "C++": {
+      "median": 22.11,
+      "least": 21.75,
+      "spread": 3.2
+     },
+     "Rust": {
+      "median": 21.85,
+      "least": 21.44,
+      "spread": 1.8
+     },
+     "C#": {
+      "median": 65.65,
+      "least": 64.26,
+      "spread": 2.5
+     },
+     "Java": {
+      "median": 318.87,
+      "least": 309.47,
+      "spread": 3.2
+     },
+     "Python": {
+      "median": 58.74,
+      "least": 58.11,
+      "spread": 1.6
+     },
+     "Doom": {
+      "median": 38.08,
+      "least": 37.61,
+      "spread": 1.2
+     }
+    }
+   },
+   "how": [
+    {
+     "rounds": 11,
+     "above": 0,
+     "thrown": 15,
+     "others": 41
+    },
+    {
+     "rounds": 11,
+     "above": 0,
+     "thrown": 6,
+     "others": 22
+    },
+    {
+     "rounds": 11,
+     "above": 0,
+     "thrown": 0,
+     "others": 14
+    },
+    {
+     "rounds": 11,
+     "above": 0,
+     "thrown": 0,
+     "others": 13
+    },
+    {
+     "rounds": 11,
+     "above": 0,
+     "thrown": 0,
+     "others": 17
+    }
+   ]
+  }
+ },
+ "builds": {
+  "version": "0.2.0",
+  "computer": "Windows AMD64, 32 threads",
+  "rounds": 11,
+  "145": [
+   7.68,
+   5.76
+  ],
+  "1405": [
+   16.22,
+   7.72
+  ],
+  "7005": [
+   53.41,
+   15.39
+  ],
+  "21005": [
+   149.72,
+   36.89
+  ],
+  "start": 4.22,
+  "all": {
+   "found": {
+    "start": {
+     "median": 4.22,
+     "least": 3.97,
+     "spread": 4.6
+    },
+    "build 145": {
+     "median": 7.68,
+     "least": 7.38,
+     "spread": 4.3
+    },
+    "judge 145": {
+     "median": 5.76,
+     "least": 5.28,
+     "spread": 12.2
+    },
+    "build 1405": {
+     "median": 16.22,
+     "least": 15.78,
+     "spread": 3.0
+    },
+    "judge 1405": {
+     "median": 7.72,
+     "least": 7.26,
+     "spread": 7.5
+    },
+    "build 7005": {
+     "median": 53.41,
+     "least": 51.71,
+     "spread": 3.6
+    },
+    "judge 7005": {
+     "median": 15.39,
+     "least": 14.96,
+     "spread": 5.0
+    },
+    "build 21005": {
+     "median": 149.72,
+     "least": 147.99,
+     "spread": 2.9
+    },
+    "judge 21005": {
+     "median": 36.89,
+     "least": 35.95,
+     "spread": 5.4
+    }
+   },
+   "how": {
+    "rounds": 11,
+    "above": 0,
+    "thrown": 0,
+    "others": 21
+   }
+  }
+ },
+ "web": {
+  "version": "0.2.0",
+  "computer": "Windows AMD64, 32 threads",
+  "rounds": 9,
+  "one": {
+   "C# /hello": 0.259,
+   "C# /people/city7": 0.297,
+   "Java /hello": 0.352,
+   "Java /people/city7": 0.396,
+   "Python alone /hello": 0.301,
+   "Python alone /people/city7": 0.333,
+   "Python /hello": 0.4,
+   "Python /people/city7": 0.485,
+   "Doom /hello": 0.244,
+   "Doom /people/city7": 0.335
+  },
+  "many": {
+   "C#": [
+    2610.0,
+    9416.5,
+    12546.0
+   ],
+   "Java": [
+    2760.0,
+    9226.0,
+    12930.5
+   ],
+   "Python alone": [
+    2589.5,
+    8553.5,
+    7985.0
+   ],
+   "Python": [
+    2126.5,
+    7111.0,
+    13846.5
+   ],
+   "Doom": [
+    2891.0,
+    9786.5,
+    14782.0
+   ],
+   "Doom, 1,000 rows, side by side": [
+    921.0,
+    3617.5,
+    7656.5
+   ],
+   "Doom, while one waits, side by side": [
+    3026.5,
+    11082.5,
+    15657.5
+   ],
+   "Doom, 1,000 rows, one after the other": [
+    928.5,
+    1333.5,
+    1332.0
+   ],
+   "Doom, while one waits, one after the other": [
+    1.5,
+    4.0,
+    16.5
+   ]
+  }
+ },
+ "labels": {
+  "version": "0.2.0",
+  "computer": "Windows AMD64, 32 threads",
+  "rounds": 11,
+  "fib": [
+   149.96,
+   151.63
+  ],
+  "collatz": [
+   162.99,
+   163.21
+  ],
+  "page": [
+   89.36,
+   89.19
+  ],
+  "data": [
+   37.72,
+   37.67
+  ],
+  "all": {
+   "least": {
+    "fib": [
+     149.24,
+     149.17
+    ],
+    "collatz": [
+     162.53,
+     162.35
+    ],
+    "page": [
+     80.26,
+     87.67
+    ],
+    "data": [
+     37.41,
+     37.09
+    ]
+   },
+   "spread": {
+    "fib": [
+     0.9,
+     1.3
+    ],
+    "collatz": [
+     0.8,
+     0.5
+    ],
+    "page": [
+     3.0,
+     1.0
+    ],
+    "data": [
+     1.0,
+     1.1
+    ]
+   },
+   "how": {
+    "rounds": 11,
+    "above": 0,
+    "thrown": 0,
+    "others": 7
+   }
+  }
  }
 }

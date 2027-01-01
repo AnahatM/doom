@@ -211,6 +211,7 @@ details .scroll { margin-top: 1.6rem; }
 .race i { height: 1rem; background: rgb(255 255 255 / 0.07); }
 .race u { display: block; height: 100%; width: calc(var(--part) * 100%); background: linear-gradient(90deg, #5fc81a, var(--lime)); }
 .race b { color: var(--lime); font-weight: 800; }
+.race .slower { color: var(--quiet); }
 .race span:last-child { color: var(--quiet); }
 .best { background: #0a2f17; }
 .best ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }

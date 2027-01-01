@@ -10,7 +10,7 @@ Each number is the processor time of a whole process with all its threads, start
 which the programs take turns. turns.py says how that stands other work on the same computer. Web servers need the clock, so
 there the best third of the rounds counts. A language without a compiler here is left out and named.
 """
-import argparse, contextlib, glob, importlib.util, json, multiprocessing, os, platform, random, re, shutil, signal, socket, statistics, subprocess, sys, tempfile, threading, time
+import argparse, contextlib, glob, importlib.util, json, multiprocessing, os, platform, random, re, shutil, signal, socket, statistics, struct, subprocess, sys, tempfile, threading, time
 from turns import best_third, in_turns, measure, stay_on_fast_cores
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,6 +20,7 @@ WINDOWS = os.name == "nt"
 EXE = ".exe" if WINDOWS else ""
 DOOM = os.path.join(ROOT, "target", "release", "doom" + EXE)
 LIBRARY = "sqlite3.dll" if WINDOWS else "libsqlite3.dylib" if sys.platform == "darwin" else "libsqlite3.so"
+PATIENCE = 5    # seconds that a visitor waits for an answer
 TASKS = ("hello", "fib", "collatz", "page", "data")
 LANGUAGES = ("C", "C++", "Rust", "C#", "Java", "Python", "Doom")
 
@@ -120,8 +121,10 @@ def body(port, path):
 def visit(port, path):
     """Milliseconds for one request on a connection of its own."""
     start = time.perf_counter()
-    # Without a time limit, because Python on Windows would then measure the ticks of the clock.
     with socket.create_connection(("127.0.0.1", port)) as c:
+        # The limit of the system, because with that of Python the ticks of the clock would be measured on Windows. On that
+        # system a server with several processes sometimes takes a connection that none of them ever reads.
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_RCVTIMEO, PATIENCE * 1000 if WINDOWS else struct.pack("ll", PATIENCE, 0))
         # Without this thousands of closed connections would use up the ports.
         c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\0\0\0" if WINDOWS else b"\x01\0\0\0\0\0\0\0")
         c.sendall(f"GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\nConnection: close\r\n\r\n".encode())
@@ -132,11 +135,17 @@ def visit(port, path):
     return (time.perf_counter() - start) * 1000
 
 def visit_until(port, path, until):
-    """How many answers one visitor gets, one after the other. A server that is full closes a connection."""
+    """How many answers one visitor gets, one after the other. A server that is full closes a connection, and one that
+    forgets a connection loses the time that the visitor waits."""
     done = 0
     while time.time() < until:
-        with contextlib.suppress(ConnectionError): visit(port, path); done += 1
+        with contextlib.suppress(ConnectionError, TimeoutError, BlockingIOError): visit(port, path); done += 1
     return done
+
+def patient_visit(port, path):
+    """The same for one visitor alone, who tries again."""
+    while True:
+        with contextlib.suppress(ConnectionError, TimeoutError, BlockingIOError): return visit(port, path)
 
 def each_second(pool, visitors, port, path, seconds):
     """Requests per second for so many visitors at once. Each is a process, or else they would wait for each other."""
@@ -168,10 +177,10 @@ def one_visitor(made, requests, rounds):
         for path in ("/hello", "/people/city7"):
             if len({body(port, path) for _, port in made.values()}) != 1: sys.exit(f"{path}: the languages give different pages")
         for language, path in pages:
-            for _ in range(requests): visit(made[language][1], path)
+            for _ in range(requests): patient_visit(made[language][1], path)
         for _ in range(rounds):
             for language, path in random.sample(pages, len(pages)):
-                found[language, path].append(statistics.median(visit(made[language][1], path) for _ in range(requests)))
+                found[language, path].append(statistics.median(patient_visit(made[language][1], path) for _ in range(requests)))
     return {f"{language} {path}": best_third(times) for (language, path), times in found.items()}
 
 def many_visitors(rows, pool, visitors, rounds, seconds):

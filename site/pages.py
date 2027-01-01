@@ -77,7 +77,7 @@ GROUPS = [
         Page("architecture", "docs/architecture.md", "Architecture", "The crates, the sealed file and the machine",
              "Architecture of Doom: compiler, judge and runtime", "How Doom is built in Rust: the crates, the sealed artifact, the stack machine that checks labels before each effect, and which part has to be trusted.", ("spec", "performance", "contributing")),
         Page("performance", "docs/performance.md", "Performance", "What the checks cost, and the limits of a program",
-             "Performance of Doom: speed, cost of checks, limits", "Doom checks the label of every value it touches. The numbers, what the checks cost, and the limits of a program.", ("compare", "architecture")),
+             "Performance of Doom: speed, cost of checks, limits", "Doom checks the label of every value and is still faster than Python in four of five small tasks. The numbers, what the checks cost, and the limits of a program.", ("compare", "architecture")),
         Page("compare", "docs/compare/README.md", "Comparison", "Twenty flaws in seven languages, to repeat yourself",
              "Doom compared with C, C++, Rust, C#, Java, Python", "The same twenty security flaws and five small tasks in Doom, C, C++, Rust, C#, Java and Python, with the scripts to repeat the comparison yourself.", ("performance", "security", "paper")),
         Page("paper", "docs/paper.md", "The paper", "Why a known flaw should be treated like a syntax error, how Doom does it, and how it was attacked",
