@@ -21,7 +21,7 @@ MONO = "ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',Menlo,monospace"
 # Light. Every picture can fill with these: url(#lime) and so on.
 SHADES = {"lime": ("0 0 1 1", [(0, "#f3ffb8"), (0.32, LIME), (0.72, "#5fe01c"), (1, "#0fb457")]), "flat": ("0 0 1 0", [(0, "#3fdc3a"), (0.45, "#a6fb10"), (1, "#ecff80")]),
           "ink": ("0 0 1 1", [(0, "#ffffff"), (0.55, TEXT), (1, LIME)]), "leaf": ("0 0 1 0", [(0, "#14522c"), (1, "#3fa03c")]), "panel": ("0 0 1 1", [(0, "#12401f"), (0.5, MOSS), (1, "#061a0e")]),
-          "edge": ("0 0 1 1", [(0, LIME), (0.35, LEAF), (0.7, HEDGE), (1, "#8df018")]), "left": ("0 0 0 1", [(0, "#f7ffc9"), (0.4, LIME), (1, "#17a83f")]), "right": ("0 0 0 1", [(0, "#8ee81a"), (1, "#0a6a34")]),
+          "edge": ("0 0 1 1", [(0, LEAF), (0.3, HEDGE), (1, HEDGE)]), "left": ("0 0 0 1", [(0, "#f7ffc9"), (0.4, LIME), (1, "#17a83f")]), "right": ("0 0 0 1", [(0, "#8ee81a"), (1, "#0a6a34")]),
           "over_": ("0 0 1 1", [(0, "#eaff8c"), (0.5, LIME), (1, "#6be31b")]), "below": ("0 1 1 0", [(0, "#07502b"), (0.6, "#15a043"), (1, "#7be01b")]), "facet": ("0 0 1 1", [(0, "#ffffff"), (1, "#c8ff3d")]), "dark": ("0 1 1 0", [(0, "#043d22"), (1, "#23b04a")])}
 
 def shade(name):
@@ -178,21 +178,23 @@ def labels():
     save("labels.svg", w, h, "The labels that values carry, where they come from and what they never reach", *out)
 
 def flaws():
+    """How many of the 20 flaws each language stopped. Doom stands above the others, in a row of its own."""
     got, language = {}, None
     for line in open(os.path.join(COMPARE, "results-flaws.txt"), encoding="utf-8"):
         if line.startswith("=="): language = line.split()[1]; got[language] = []
-        elif not line.startswith(" ") and line.strip(): got[language].append(line[10:].startswith("THROUGH"))
-    rows = sorted(got.items(), key=lambda kv: sum(kv[1]))
+        elif not line.startswith(" ") and line.strip(): got[language].append(not line[10:].startswith("THROUGH"))
     if any(len(v) != 20 for v in got.values()): raise SystemExit("results-flaws.txt does not have 20 flaws for each language")
-    w, h, left, unit = 1080, 108 + 44 * len(rows), 130, 43
-    out = [text(36, 46, "Flaws that got through, of 20", 20, "#fff", 700),
-           text(36, 70, "The same 20 mistakes in each language, built with default settings and then attacked. Fewer is better.", 14, QUIET)]
-    for i, (name, through) in enumerate(rows):
-        y, n, mine = 92 + i * 44, sum(through), name == "Doom"
-        out += [text(left - 16, y + 21, name, 16, LIME if mine else TEXT, 700 if mine else 500, "end")]
-        out += [f'<path d="M{left + j * unit + 8} {y}h{unit - 5}l-8 30h-{unit - 5}z" fill="{("url(#lime)" if mine else "url(#leaf)") if j < n else "#0b2a15"}"{""}/>' for j in range(20)]
-        out += [text(left + 20 * unit + 18, y + 21, str(n), 17, LIME if mine else TEXT, 700)]
-    save("flaws.svg", w, h, "Flaws that got through, of 20: " + ", ".join(f"{k} {sum(v)}" for k, v in rows), *out)
+    rows = sorted(got.items(), key=lambda kv: -sum(kv[1]))
+    if rows[0][0] != "Doom": raise SystemExit("Doom is not the language that stopped the most flaws: this picture needs another form")
+    bar = lambda x, y, high, fill, edge="none": f'<path d="M{x + 8} {y}h38l-8 {high}h-38z" fill="{fill}" stroke="{edge}"/>'
+    w, left, unit, first, step = 1080, 130, 42, 98, 38
+    h = first + 88 + step * (len(rows) - 1) + 20
+    out = [text(36, 46, "Flaws stopped, of 20", 20, "#fff", 700), text(36, 70, "The same 20 mistakes in each language, built with default settings and then attacked. More is better.", 14, QUIET),
+           text(left - 16, first + 36, "Doom", 21, LIME, 800, "end"), *(bar(left + j * unit, first, 54, "url(#lime)") for j in range(20)), text(left + 20 * unit + 18, first + 37, "20", 32, LIME, 800)]
+    for i, (name, stopped) in enumerate(rows[1:]):
+        y, n = first + 84 + i * step, sum(stopped)
+        out += [text(left - 16, y + 17, name, 15, QUIET, 500, "end"), *(bar(left + j * unit, y, 24, "#4c7a55" if j < n else "none", "none" if j < n else "#173b22") for j in range(20)), text(left + 20 * unit + 18, y + 18, str(n), 16, TEXT, 600)]
+    save("flaws.svg", w, h, "Flaws stopped, of 20: " + ", ".join(f"{k} {sum(v)}" for k, v in rows), *out)
 
 def speed():
     lines = open(os.path.join(COMPARE, "results-speed.txt"), encoding="utf-8").read().splitlines()

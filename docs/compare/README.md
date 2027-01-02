@@ -2,7 +2,7 @@
 
 The same tasks and the same flaws in Doom, C, C++, Rust, C#, Java and Python.
 
-![Flaws that got through](../assets/flaws.svg)
+![Flaws stopped, of 20](../assets/flaws.svg)
 
 ![Time for five small tasks](../assets/speed.svg)
 

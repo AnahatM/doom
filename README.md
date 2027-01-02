@@ -109,7 +109,7 @@ The examples contain no security code. `python3 examples/attack.py` attacks all 
 
 The same 20 mistakes, written in seven languages, built with default settings and then attacked:
 
-<img src="docs/assets/flaws.svg" alt="Flaws that got through, of 20" width="100%" />
+<img src="docs/assets/flaws.svg" alt="Flaws stopped, of 20: Doom 20, Python 5, Rust 4, Java 3, C# 3, C 1, C++ 0" width="100%" />
 
 [Run the comparison yourself.](docs/compare/README.md)
 
