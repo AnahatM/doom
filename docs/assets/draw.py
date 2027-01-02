@@ -197,22 +197,23 @@ def flaws():
     save("flaws.svg", w, h, "Flaws stopped, of 20: " + ", ".join(f"{k} {sum(v)}" for k, v in rows), *out)
 
 def speed():
+    """Five panels, each with the fastest language first, so that one sees where Doom lands."""
     lines = open(os.path.join(COMPARE, "results-speed.txt"), encoding="utf-8").read().splitlines()
     names = lines[1].split()[1:]
-    tasks = {l.split()[0]: dict(zip(names, map(float, l.split()[1:]))) for l in lines[2:7]}
-    about = {"hello": "start and print", "fib": "7 million calls", "collatz": "arithmetic in loops", "page": "200 pages of HTML", "data": "20,000 SQL statements"}
-    w, h, pw = 1080, 356, 200
-    out = [text(36, 46, "Time for five small tasks, in ms", 20, "#fff", 700), text(36, 70, "Processor time of the whole process with start-up, median. Each panel has its own scale. Shorter is better.", 14, QUIET)]
+    tasks = {l.split()[0]: dict(sorted(zip(names, map(float, l.split()[1:])), key=lambda kv: kv[1])) for l in lines[2:7]}
+    about = {"hello": "Start and print", "fib": "7 million calls", "collatz": "Arithmetic in loops", "page": "200 pages of HTML", "data": "20,000 SQL statements"}
+    w, h, pw = 1080, 340, 200
+    out = [text(36, 46, "Time for five small tasks, in ms", 20, "#fff", 700), text(36, 70, "The fastest first. Processor time of the whole process with start-up, median. Each panel has its own scale.", 14, QUIET)]
     for i, (task, times) in enumerate(tasks.items()):
         x, most = 36 + i * (pw + 4), max(times.values())
-        out += [text(x, 108, task, 15, LIME, 700, font=MONO), text(x, 126, about[task], 12, QUIET)]
-        for j, name in enumerate(names):
-            y, mine = 140 + j * 27, name == "Doom"
-            length = max(2, times[name] / most * 82)
-            out += [text(x + 50, y + 13, name, 12, LIME if mine else TEXT, 700 if mine else 400, "end"),
-                    f'<rect x="{x + 58}" y="{y}" width="{length:.1f}" height="17" rx="1" fill="url(#{"flat" if mine else "leaf"})"{""}/>',
-                    text(round(x + 64 + length, 1), y + 13, f"{times[name]:.0f}", 12, LIME if mine else TEXT, 700 if mine else 400)]
-    save("speed.svg", w, h, "Milliseconds for five tasks. " + ". ".join(f"{t}: " + ", ".join(f"{k} {v:.0f}" for k, v in x.items()) for t, x in tasks.items()), *out)
+        out += [text(x, 112, about[task], 14.5, "#fff", 650)]
+        for j, (name, ms) in enumerate(times.items()):
+            y, mine = 126 + j * 27, name == "Doom"
+            length = max(2, ms / most * 82)
+            out += [text(x + 50, y + 13, name, 12.5 if mine else 12, LIME if mine else QUIET, 800 if mine else 400, "end"),
+                    f'<rect x="{x + 58}" y="{y}" width="{length:.1f}" height="17" rx="1" fill="{"url(#flat)" if mine else "#4c7a55"}"/>',
+                    text(round(x + 64 + length, 1), y + 13, f"{ms:.0f}", 12.5 if mine else 12, LIME if mine else TEXT, 800 if mine else 400)]
+    save("speed.svg", w, h, "Milliseconds for five tasks, the fastest first. " + ". ".join(f"{about[t]}: " + ", ".join(f"{k} {v:.0f}" for k, v in x.items()) for t, x in tasks.items()), *out)
 
 def badges():
     """For the READMEs of programs that passed."""

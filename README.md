@@ -115,7 +115,7 @@ The same 20 mistakes, written in seven languages, built with default settings an
 
 ### Speed
 
-<img src="docs/assets/speed.svg" alt="Time for five small tasks in seven languages" width="100%" />
+<img src="docs/assets/speed.svg" alt="Time for five small tasks in seven languages, the fastest first in each" width="100%" />
 
 [How this was measured.](docs/performance.md)
 
