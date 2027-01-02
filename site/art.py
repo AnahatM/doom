@@ -3,7 +3,7 @@
 site/art has a folder for each page, with files of these names, each as .avif and .webp:
     still-<look>-<width>   across the head, with the glass at the right and room for words at the left
     phone-<look>-768       for a narrow screen, where it lies below the words
-    loop-<look>-<width> and loop-phone-<look>-640, as .av1.mp4 and .h264.mp4, where there is a loop. It begins with the still.
+    loop-<look>-<width>.h264.mp4 and loop-phone-<look>-640.h264.mp4, where there is a loop. It begins with the still.
 A look is `vivid`, `vivid-day` for the light theme, or `lime`, which is the same at any time. The ground is part of the picture.
 """
 import html, json, os, re, shutil
@@ -25,7 +25,7 @@ def one(name, look, when, root):
     loops = ""
     for key, start in (("phone", f"loop-phone-{look}-"), ("wide", f"loop-{look}-")):
         film = next((f for f in sorted(files) if re.fullmatch(re.escape(start) + r"\d+\.h264\.mp4", f)), None)
-        if film: loops += f' data-{key}="{root}art/{name}/{film.removesuffix(".h264.mp4")}"'
+        if film: loops += f' data-{key}="{root}art/{name}/{film}"'
     # The picture of the other theme is not shown, and so it is not fetched either. What is the same at any time comes at once.
     load = 'loading="lazy"' if when else 'fetchpriority="high"'
     return (f'<picture class="art{when and " " + when}"{loops}>{narrow}<source type="image/avif" srcset="{widths("avif")}" sizes="100vw"><img src="{root}art/{name}/still-{look}-1280.webp" srcset="{widths("webp")}" sizes="100vw" '

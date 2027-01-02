@@ -4,12 +4,12 @@ there. For looking at the site, on this computer only.
 
     python3 site/serve.py [--port 9100]
 """
-import argparse, fnmatch, functools, gzip, http.server, os
+import argparse, fnmatch, functools, gzip, http.server, os, re
 from common import OUT
 
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".txt": "text/plain", ".xml": "text/xml", ".wasm": "application/wasm",
-         ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".pdf": "application/pdf", ".woff2": "font/woff2", ".zip": "application/zip"}
-PACKED_ALREADY = (".zip", ".png", ".webp", ".jpg", ".pdf", ".woff2")
+         ".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".pdf": "application/pdf", ".woff2": "font/woff2", ".zip": "application/zip", ".mp4": "video/mp4"}
+PACKED_ALREADY = (".zip", ".mp4", ".png", ".webp", ".jpg", ".pdf", ".woff2")
 
 def rules():
     """_headers as [pattern, {name: value}]."""
@@ -40,7 +40,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if ending not in PACKED_ALREADY and "gzip" in self.headers.get("Accept-Encoding", ""):
             self.answer(status, packed(file, os.path.getmtime(file)), headers | {"Content-Encoding": "gzip"})
         else:
-            with open(file, "rb") as fh: self.answer(status, fh.read(), headers)
+            with open(file, "rb") as fh: body = fh.read()
+            # Safari plays a film only from a host that gives parts of it.
+            part = re.fullmatch(r"bytes=(\d+)-(\d*)", self.headers.get("Range", ""))
+            if part and status == 200 and int(part[1]) < len(body):
+                first, last = int(part[1]), min(int(part[2] or len(body)), len(body) - 1)
+                self.answer(206, body[first:last + 1], headers | {"Content-Range": f"bytes {first}-{last}/{len(body)}"})
+            else: self.answer(status, body, headers | {"Accept-Ranges": "bytes"})
     do_HEAD = do_GET
 
     def find(self, path):

@@ -117,6 +117,8 @@ export function pieces() {
   if ($("#words")) lexicon($("#words"));
   oaths();
   near($("#flow"), async (figure) => (await import("./flow.js")).flow(figure), "1600px");
+  // The head, because one of its two pictures is hidden.
+  near($(".art")?.parentElement, async () => (await import("./art.js")).art());
   near($("#carved"), async (sheet) => (await import("./ascii.js")).carve(sheet));
   for (const field of all(".tide")) near(field, async (sheet) => (await import("./ascii.js")).tide(sheet));
   for (const box of all("[data-runes]")) near(box, async () => (await import("./runes.js")).inscribe([box]));

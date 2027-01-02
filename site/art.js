@@ -12,10 +12,9 @@ export function art() {
       if (!from) continue;
       let film = null;
       const make = () => {
-        film = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true });
+        film = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, src: from });
         film.setAttribute("aria-hidden", "true");
         film.disablePictureInPicture = true;
-        for (const [end, type] of [["av1", 'video/mp4; codecs="av01.0.05M.08"'], ["h264", "video/mp4"]]) film.append(Object.assign(document.createElement("source"), { src: `${from}.${end}.mp4`, type }));
         film.addEventListener("playing", () => film.classList.add("plays"), { once: true });
         picture.append(film);
       };
