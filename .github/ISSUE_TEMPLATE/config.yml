@@ -3,3 +3,10 @@ contact_links:
   - name: Security bug
     url: https://github.com/doom-lang/doom/security/advisories/new
     about: Report a way around a guarantee in private
+  - name: Documentation
+    url: https://doom-lang.com/docs/
+    about: Guides, a cookbook, and every error code with a wrong and a right program
+# When Discussions are switched on for this repository:
+#  - name: Question
+#    url: https://github.com/doom-lang/doom/discussions/categories/q-a
+#    about: Ask how something is done, or show what you made

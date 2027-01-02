@@ -1,0 +1,8 @@
+# Who is asked to look at a change. The last line that fits counts.
+*                       @AnahatM
+
+# The trusted base, the specification and the cases: a change here is a change of what Doom promises (CONTRIBUTING.md).
+/crates/doom-judge/     @AnahatM
+/crates/doom-vm/        @AnahatM
+/conformance/           @AnahatM
+/SPEC.md                @AnahatM

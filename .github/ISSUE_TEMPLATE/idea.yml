@@ -1,5 +1,6 @@
 name: Idea
 description: A flaw that Doom should refuse, or something you could not write
+labels: [enhancement]
 body:
   - type: textarea
     id: program

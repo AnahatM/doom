@@ -1,0 +1,24 @@
+# How GitHub sorts the pull requests when it writes the notes of a release. What a release means for people stands in CHANGELOG.md.
+changelog:
+  exclude:
+    labels: [skip-changelog]
+    authors: [dependabot]
+  categories:
+    - title: Security
+      labels: [security]
+    - title: What may need a change in your program
+      labels: [breaking]
+    - title: The language
+      labels: [language, enhancement]
+    - title: Pages, servers and data
+      labels: [web, database]
+    - title: APIs, agents and models
+      labels: [agents]
+    - title: Tools and editors
+      labels: [tools, editors]
+    - title: Fixed
+      labels: [bug]
+    - title: Documentation
+      labels: [documentation]
+    - title: Everything else
+      labels: ["*"]

@@ -1,0 +1,19 @@
+[
+  {"name": "security", "color": "b60205", "description": "A flaw of Doom itself that may be public, or a check that got stronger"},
+  {"name": "false-alarm", "color": "fbca04", "description": "Doom refuses a program that is harmless"},
+  {"name": "message", "color": "fef2c0", "description": "An error that does not say what to do"},
+  {"name": "language", "color": "2f8034", "description": "Syntax, types, labels, contracts"},
+  {"name": "web", "color": "2f8034", "description": "Routes, pages, ui, accounts, uploads, jobs"},
+  {"name": "database", "color": "2f8034", "description": "Queries, tables, migrations"},
+  {"name": "agents", "color": "2f8034", "description": "JSON, OpenAPI, tools for agents, questions to models, doom mcp"},
+  {"name": "tools", "color": "2f8034", "description": "The command: check, test, fmt, prove, review, dev, deploy"},
+  {"name": "editors", "color": "2f8034", "description": "VS Code, Neovim, Sublime Text, doom lsp"},
+  {"name": "site", "color": "2f8034", "description": "doom-lang.com"},
+  {"name": "linux", "color": "1d4f27", "description": "Only on Linux"},
+  {"name": "windows", "color": "1d4f27", "description": "Only on Windows"},
+  {"name": "macos", "color": "1d4f27", "description": "Only on macOS"},
+  {"name": "breaking", "color": "d93f0b", "description": "Programs may need a change"},
+  {"name": "needs-program", "color": "d4c5f9", "description": "The shortest program that shows it is missing"},
+  {"name": "dependencies", "color": "0366d6", "description": "New versions of what Doom is built from"},
+  {"name": "skip-changelog", "color": "ededed", "description": "Not in the notes of a release"}
+]

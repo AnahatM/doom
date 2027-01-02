@@ -12,8 +12,8 @@
 
 <p align="center">
   <a href="https://doom-lang.com/"><img src="https://img.shields.io/badge/Break_it_in_your_browser-b4ff00?style=for-the-badge" alt="Break it in your browser" /></a>
-  <a href="docs/getting-started.md"><img src="https://img.shields.io/badge/Get_started-2f8034?style=for-the-badge" alt="Get started" /></a>
-  <a href="docs/README.md"><img src="https://img.shields.io/badge/Documentation-1d4f27?style=for-the-badge" alt="Documentation" /></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Install-2f8034?style=for-the-badge" alt="Install" /></a>
+  <a href="https://doom-lang.com/docs/"><img src="https://img.shields.io/badge/Documentation-1d4f27?style=for-the-badge" alt="Documentation" /></a>
   <a href="SPEC.md"><img src="https://img.shields.io/badge/Specification-04140b?style=for-the-badge" alt="Specification" /></a>
 </p>
 
@@ -23,75 +23,62 @@ runs, even if somebody wrote the bytecode by hand. A program that breaks the rul
 
 - **Injection, leaked keys and broken access control do not compile.**
 - **Every value is labelled** as untrusted, secret or personal, and the label decides where it may go.
-- **Nothing happens without permission.** A module names its files, servers and secrets, and gets nothing else.
+- **Nothing happens without permission.** A module names the files, servers, programs and secrets it needs, and gets nothing else.
 - **No off switch.** No flag, comment or setting turns a check off.
 
 > [!NOTE]
 > Doom 0.2 is an early preview and has not been audited.
 
-## Get started
-
-Paste this into your coding agent:
-
-```text
-Set up Doom from https://github.com/doom-lang/doom and read its skill.
-```
-
-Or do it yourself:
+## Install
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/doom-lang/doom/main/install.sh | sh    # macOS and Linux
 irm https://raw.githubusercontent.com/doom-lang/doom/main/install.ps1 | iex         # Windows, in PowerShell
+```
 
+Ready to run on Linux and Windows with x86-64. On a Mac and on ARM it [builds from source](docs/getting-started.md#build-it-from-source), with Rust and a C compiler.
+
+## Your first program
+
+```sh
 doom new board --web && cd board
 doom dev --db board.sqlite        # http://localhost:8080
 ```
 
-## See it
-
-SQL glued together from strings, raw HTML, a key printed for debugging. In most languages every one of them is a security bug:
+That is a page with a form, a database and tests. Now write something careless, as `lookup.doom`:
 
 ```rust
 module lookup
 needs db, secrets("API_KEY")
 
-struct User { name: Str, bio: Str }
+struct User { bio: Str }
 
 fn main() {
-    db.exec("CREATE TABLE users (name TEXT, bio TEXT)")
-    db.exec("INSERT INTO users VALUES ('alice', '<b>admin</b>')")
-
     let key = secret("API_KEY")
     print("debug: key is {key}")
 
     let name = input("name")
-    for user in db.query[User]("SELECT name, bio FROM users WHERE name = '{name}'") {
-        let bio = user.bio
-        respond(html("<li title=\"{name}\">{bio}</li>"))
+    for user in db.query[User]("SELECT bio FROM users WHERE name = '{name}'") {
+        respond(html("<li title=\"{name}\">{user.bio}</li>"))
     }
 }
 ```
 
+SQL with a value in it, raw HTML and a printed key are three security bugs in most languages. Doom repairs what has one right answer:
+
 ```console
 $ doom build lookup.doom
-lookup.doom:11: hardened: print(): secret value is redacted at output
-lookup.doom:14: hardened: db.query(): 1 interpolation(s) compiled to bound parameters
-lookup.doom:16: hardened: html(): 2 interpolation(s) HTML-escaped by the compiler
-
-$ doom run lookup.doomed --input name=alice
-[REDACTED]
-<li title="alice">&lt;b&gt;admin&lt;/b&gt;</li>
-
-$ doom run lookup.doomed --input "name=x' OR '1'='1"
-[REDACTED]
+lookup.doom:8: hardened: print(): secret value is redacted at output
+lookup.doom:11: hardened: db.query(): 1 interpolation(s) compiled to bound parameters
+lookup.doom:12: hardened: html(): 2 interpolation(s) HTML-escaped by the compiler
 ```
 
-Add `net.send(name, key)` after line 13, and there is no program any more:
+And it refuses what has none. Add `net.send(name, key)` after line 10, and there is no program any more:
 
 ```console
-lookup.doom:14: error[B010]: 'net.send' needs capability 'net', which this module does not declare
-lookup.doom:14: error[B030]: secret value flows into net.send(); secrets may only be printed (redacted) or hashed; ...
-lookup.doom:14: error[B031]: untrusted value chooses the network destination in net.send()
+lookup.doom:11: error[B010]: 'net.send' needs capability 'net', which this module does not declare
+lookup.doom:11: error[B030]: secret value flows into net.send(); secrets may only be printed (redacted) or hashed; ...
+lookup.doom:11: error[B031]: untrusted value chooses the network destination in net.send()
 build refused: no artifact was produced
 ```
 
@@ -99,9 +86,37 @@ build refused: no artifact was produced
 
 <img src="docs/assets/pipeline.svg" alt="Source, compiler, judge, runtime" width="100%" />
 
-Every value remembers where it came from, also at run time, and that decides where it may go:
+## What you get
 
-<img src="docs/assets/labels.svg" alt="The labels of values: untrusted, secret, personal, number" width="100%" />
+| | |
+| --- | --- |
+| **[Web programs](docs/web.md)** | Routes that must say who may call them, uploads, jobs, and pages that change without a reload. Many visitors at once, without locks |
+| **[Pages with `ui`](docs/ui.md)** | Tables, forms, dialogs and charts without HTML by hand, and without a script |
+| **[Accounts](docs/accounts.md)** | One line: joining by e-mail, codes from an app, lost passwords, sessions |
+| **[Data](docs/database.md)** | SQLite, tables that change with the program, and wrong SQL found before it runs. A page that opens a record by its id and forgets whose it is does not compile |
+| **[APIs, agents and models](docs/api.md)** | JSON checked against a type, OpenAPI, functions that AI agents may call, and [questions to models](docs/ai.md) without a way for a secret into them |
+| **[Contracts](docs/contracts.md)** | What must hold, checked in every call, and proved where it can be |
+| **Sealed artifacts** | Only judged bytecode runs. Ed25519 signatures, a record of every repair, builds repeated on the server |
+
+[What is new in 0.2](CHANGELOG.md), [what comes next](ROADMAP.md), and [five working apps](https://github.com/doom-lang/doom-apps).
+
+## With your agent, and in your pipeline
+
+Paste this into your coding agent:
+
+```text
+Set up Doom from https://github.com/doom-lang/doom and read its skill.
+```
+
+It learns the language from [one page](docs/short.md), gets every error at once with its fix, and can repair what has one right answer. `doom review` shows you what the program may do, and what
+became wider. [More for agents.](docs/agents.md)
+
+[setup-doom](https://github.com/doom-lang/setup-doom) checks each pull request in GitHub Actions, on Linux and Windows:
+
+```yaml
+- uses: doom-lang/setup-doom@v1
+  with: { version: 0.2.0, check: true, test: true, fmt: true }
+```
 
 ## Attack it
 
@@ -121,27 +136,11 @@ The same 20 mistakes, written in seven languages, built with default settings an
 
 [How this was measured.](docs/performance.md)
 
-## What is in it
+## Documentation
 
 | | |
 | --- | --- |
-| **Capabilities** | A module declares the files, servers, programs and secrets it needs, and gets nothing else |
-| **[Web programs](docs/web.md)** | Routes that must say who may call them, uploads, jobs, and pages that change without a reload. Many visitors at once, without locks |
-| **[Pages with `ui`](docs/ui.md)** | Tables, forms, dialogs and charts without HTML by hand, and without a script |
-| **[Accounts](docs/accounts.md)** | One line: joining by e-mail, codes from an app, lost passwords, sessions |
-| **[Data](docs/database.md)** | SQLite, tables that change with the program, and wrong SQL found before it runs. A page that opens a record by its id and forgets whose it is does not compile |
-| **[APIs, agents and models](docs/api.md)** | JSON checked against a type, OpenAPI, functions that AI agents may call, and [questions to models](docs/ai.md) without a way for a secret into them |
-| **[Contracts](docs/contracts.md)** | What must hold, checked in every call, and proved where it can be |
-| **Sealed artifacts** | Only judged bytecode runs. Ed25519 signatures, a record of every repair, builds repeated on the server |
-| **[For coding agents](docs/agents.md)** | The language on one page, every error at once with its fix, repairs, and a review that shows a person what became wider |
-
-[What is new in 0.2](CHANGELOG.md), and [what comes next](ROADMAP.md).
-
-## Guides
-
-| | |
-| --- | --- |
-| **New to Doom** | [Beginner's guide](docs/beginners-guide.md) ([PDF](docs/pdf/beginners-guide.pdf)), [Getting started](docs/getting-started.md), [Cookbook](docs/cookbook.md) |
+| **New to Doom** | [Beginner's guide](docs/beginners-guide.md) ([PDF](docs/pdf/beginners-guide.pdf)), [Getting started](docs/getting-started.md), [Cookbook](docs/cookbook.md), [seven guides to build along with](https://github.com/doom-lang/doom-guides) |
 | **The language** | [On one page](docs/short.md), [in full](docs/language.md), [contracts](docs/contracts.md), [error codes](docs/errors.md), [specification](SPEC.md) |
 | **Making things** | [Web programs](docs/web.md), [`ui`](docs/ui.md), [data](docs/database.md), [accounts](docs/accounts.md), [APIs](docs/api.md), [AI models](docs/ai.md) |
 | **Working with it** | [Tools](docs/tools.md), [editors](docs/editors.md), [packages and deployment](docs/packages.md), [running a server](docs/running.md) |
@@ -149,16 +148,13 @@ The same 20 mistakes, written in seven languages, built with default settings an
 
 ## Contributing
 
-Attacks are the most welcome contribution. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the commands. Please report a
-hole in private, as [SECURITY.md](SECURITY.md) says.
-
-## Follow
-
-[doom-lang.com](https://doom-lang.com/), [YouTube](https://www.youtube.com/@Doom-lang), [X](https://x.com/doom_lang), [Instagram](https://www.instagram.com/doom.lang/)
+Attacks are the most welcome contribution. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the commands, and [SUPPORT.md](SUPPORT.md) says where to
+ask. Please report a hole in private, as [SECURITY.md](SECURITY.md) says.
 
 ## Author
 
-[Anahat Mudgal](https://github.com/AnahatM), [anahatmudgal.com](https://anahatmudgal.com)
+[Anahat Mudgal](https://github.com/AnahatM), [anahatmudgal.com](https://anahatmudgal.com). Follow Doom: [doom-lang.com](https://doom-lang.com/), [YouTube](https://www.youtube.com/@Doom-lang), [X](https://x.com/doom_lang),
+[Instagram](https://www.instagram.com/doom.lang/)
 
 ## Licence and name
 

@@ -1,5 +1,6 @@
 name: Something is wrong
 description: Doom refuses a harmless program, gives a wrong answer, or has a message that does not help
+labels: [bug]
 body:
   - type: markdown
     attributes:
