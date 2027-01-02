@@ -5,31 +5,33 @@
   <p class="under">Paste this into your agent. It sets up the command and reads how to work with it.</p>
 </header>
 
-<section class="section on-deep" data-cells aria-labelledby="round">
+<section class="section close on-deep" data-cells aria-labelledby="round">
   <header class="section-head calm"><h2 id="round">One real round</h2><p>The compiler is strict so that you can be quick. Press a step to go there.</p></header>
   {{trip}}
 </section>
 
-<section class="section on-raised connects" aria-labelledby="connect">
+<section class="section close railed on-raised connects" aria-labelledby="connect">
   <header class="section-head"><h2 id="connect">Three ways to connect it</h2><p>It runs on your computer. There is no account and no service.</p></header>
+  <div>
   <div class="tabs" role="tablist" aria-label="Ways to connect an agent"><button type="button" role="tab" id="by-mcp" aria-controls="way-mcp" aria-selected="true">MCP server</button><button type="button" role="tab" id="by-skill" aria-controls="way-skill" aria-selected="false" tabindex="-1">Skill</button><button type="button" role="tab" id="by-shell" aria-controls="way-shell" aria-selected="false" tabindex="-1">Plain shell</button></div>
   <div role="tabpanel" id="way-mcp" aria-labelledby="by-mcp"><p>Most agents take a configuration like this one. The server runs on your computer as long as the agent runs.</p><div class="code"><pre tabindex="0"><code class="data" id="mcp-config">{{mcp}}</code></pre><button type="button" class="button deep small copy" data-copy="mcp-config">Copy</button></div></div>
   <div role="tabpanel" id="way-skill" aria-labelledby="by-skill" hidden><p>Agents that read Agent Skills learn from <a href="{{repo}}/blob/main/skills/doom/SKILL.md">skills/doom</a> when to use Doom and how to work. Copy the folder to where your agent looks for skills.</p><div class="code"><pre tabindex="0"><code class="sh" id="get-skill">git clone --depth 1 {{repo}}
 cp -r doom/skills/doom WHERE-YOUR-AGENT-LOOKS/</code></pre><button type="button" class="button deep small copy" data-copy="get-skill">Copy</button></div></div>
   <div role="tabpanel" id="way-shell" aria-labelledby="by-shell" hidden><p>Put this into the file with instructions for your agent. <code>doom new</code> writes a longer one as <code>AGENTS.md</code>.</p><div class="code"><pre tabindex="0"><code class="wraps" id="by-shell-text">{{shell}}</code></pre><button type="button" class="button deep small copy" data-copy="by-shell-text">Copy</button></div></div>
+  </div>
 </section>
 
-<section class="section on-light" aria-labelledby="tools">
+<section class="section close on-light" aria-labelledby="tools">
   <header class="section-head"><h2 id="tools">Eight tools, one folder</h2><p>Press a tool to see a real call and what Doom answers. Two of them write. None builds, runs or deploys a program, and none takes a key.</p></header>
   {{orbit}}
 </section>
 
-<section class="section on-light" aria-labelledby="habits">
+<section class="section close on-light" aria-labelledby="habits">
   <header class="section-head"><h2 id="habits">What agents get wrong</h2><p>Habits from other languages. Turn a card to see what Doom has instead.</p><a href="docs/agents#what-models-get-wrong">The whole list</a></header>
   {{turning}}
 </section>
 
-<section class="section on-ground" aria-labelledby="yours">
+<section class="section close on-ground" aria-labelledby="yours">
   <header class="section-head"><h2 id="yours">It asks. You decide</h2><p>The <code>Doomfile</code> says what a program may do at most. That file is yours.</p></header>
   <div class="talk">
     <div class="bubble glass"><p class="who">{{gem:agent}}<b>Your agent</b></p>{{asks}}<p class="then">Sign the file with <code>doom approve</code>. If anybody changes it, nothing builds until you sign again.</p></div>
@@ -38,7 +40,6 @@ cp -r doom/skills/doom WHERE-YOUR-AGENT-LOOKS/</code></pre><button type="button"
   <details class="opens"><summary>What Doom cannot do for you</summary><ul class="rows">{{limits}}</ul></details>
 </section>
 
-<section class="section on-light" aria-labelledby="reads">
-  <div class="vast"><p class="number">{{words}}</p><div><h2 id="reads">words teach an agent Doom</h2><p>It reads them once, and the compiler says the rest when it is needed.</p></div></div>
-  <ul class="cards">{{reads}}</ul>
+<section class="section close on-light" aria-labelledby="reads">
+  <div class="vast beside"><div><p class="number">{{words}}</p><h2 id="reads">words teach an agent Doom</h2><p>It reads them once, and the compiler says the rest when it is needed.</p></div><ul class="cards">{{reads}}</ul></div>
 </section>
