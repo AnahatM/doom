@@ -13,7 +13,7 @@ those answers and cannot check a changed program. site/publish.py does all of th
 landing.py makes the landing page, docs.py the documentation and rooms.py every other page. pages.py lists them all, and shell.py
 has the bar and the foot around each of them. This file puts them together and looks for links that lead nowhere.
 """
-import argparse, ast, hashlib, html, os, posixpath, re, shutil, subprocess, sys
+import argparse, ast, collections, hashlib, html, os, posixpath, re, shutil, subprocess, sys
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,7 +23,7 @@ from common import MAKING, OUT, ROOT, fill, read, write
 from docs import documentation, tries
 from icons import icon
 from landing import home
-from pages import LINKS
+from pages import BY_NAME, LINKS
 from shell import Shell
 
 # The installers of the repository, at a short address of the site. They are copied and never written again.
@@ -72,7 +72,7 @@ def main():
     write("robots.txt", seo.robots(a.address))
     root = seo.path(a.address)
     write("404.html", fill(read("site/404.html"), masthead=art.head("404", root), root=root, icon=icon("search"), tries=tries(), **shell.around("", "No such page | Doom", "This page does not exist. Search the site of Doom, or go to its start.", None, "website", "", "rooms", "room", root)))
-    if broken := [*style_check.check(), *check(), *installers(), *hidden_names()]: sys.exit("\n".join(broken))
+    if broken := [*style_check.check(), *check(), *installers(), *hidden_names(), *shown_programs()]: sys.exit("\n".join(broken))
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.move(MAKING, OUT)
     print(f"{sum(n.endswith('.html') for _, _, names in os.walk(OUT) for n in names)} pages in {OUT}" + ("" if a.wasm else ", without the compiler"))
@@ -86,6 +86,22 @@ def installers():
         known = subprocess.run(["git", "-C", ROOT, "rev-parse", f"HEAD:{name}"], capture_output=True, encoding="utf-8")
         if known.returncode == 0 and known.stdout.strip() != hashlib.sha1(b"blob %d\0" % len(served) + served).hexdigest():
             wrong.append(f"{name} on the site would differ from the one in the repository. Commit it, or check its line endings")
+    return wrong
+
+def shown_programs():
+    """Every piece of code in a guide that the page does not show exactly as it is written, and every link that was made inside of one."""
+    import markdown
+    wrong, code = [], lambda text: [html.unescape(re.sub(r"<[^>]*>", "", c)).rstrip("\n") for c in re.findall(r"<code\b[^>]*>(.*?)</code>", re.sub(r"<!--.*?-->", "", text), re.S)]
+    for name, page in BY_NAME.items():
+        if not page.source.endswith(".md") or not os.path.exists(path := os.path.join(MAKING, "docs", f"{name}.html")): continue
+        with open(path, encoding="utf-8") as fh: shown = collections.Counter(code(fh.read()))
+        written = collections.Counter(code(markdown.markdown(read(page.source), tab_length=2, extensions=["tables", "fenced_code", "sane_lists"])))
+        wrong += [f"docs/{name}.html does not show `{c.strip()[:70]}` of {page.source} as it is written" for c in written - shown]
+    for folder, _, names in os.walk(MAKING):
+        for n in names:
+            if n.endswith((".html", ".json", ".txt")):
+                with open(os.path.join(folder, n), encoding="utf-8") as fh:
+                    if "blob/main//" in fh.read(): wrong.append(f"{n}: an address inside of a program was changed into a link to GitHub")
     return wrong
 
 def hidden_names():

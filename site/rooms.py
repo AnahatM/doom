@@ -15,10 +15,7 @@ def prose(text, source):
     """A piece of a guide as HTML, with links that hold at the root of the site. `source` is the file that it comes from."""
     import markdown
     made = markdown.markdown(text, tab_length=2, extensions=["tables", "fenced_code", "sane_lists"])
-    def leads(m):
-        to = guides.leads_to(source, html.unescape(m[1]))
-        return f'href="{html.escape(to if re.match(r"[a-z]+:", to) else posixpath.normpath(posixpath.join("docs", to)))}"'
-    return re.sub(r'href="([^"]+)"', leads, made)
+    return guides.linked(made, source, lambda to: to if re.match(r"[a-z]+:", to) else posixpath.normpath(posixpath.join("docs", to)))
 
 def line(text, source): return re.sub(r"^<p>|</p>$", "", prose(re.sub(r"\s+", " ", text.strip()), source))
 

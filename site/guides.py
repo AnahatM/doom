@@ -14,13 +14,19 @@ def leads_to(source, target):
     else: new = LINKS.get(path) or f"{REPO}/blob/main/{path}"
     return new + ("#" + part if part else "")
 
+def linked(text, source, seen=lambda to: to):
+    """The links and pictures of a text from Markdown lead to where they are on the site. Only real tags are changed: a program that
+    shows `href="/orders"` shows exactly that. `seen` turns an address as the guides see it into one from elsewhere."""
+    to = lambda m: f'{m[1]}="{html.escape(seen(leads_to(source, html.unescape(m[2]))))}"'
+    return re.sub(r"<(?:a|img)\b[^>]*>", lambda tag: re.sub(r'\b(href|src)="([^"]+)"', to, tag[0]), text)
+
 def guide(source):
     """A Markdown file as HTML, and its headings."""
     import markdown
     # On GitHub two spaces are enough to put a list into another one, so they are here too.
     made = markdown.Markdown(tab_length=2, extensions=["tables", "fenced_code", "sane_lists", "toc"], extension_configs={"toc": {"slugify": slug}})
     text = made.convert(read(source))
-    text = re.sub(r'\b(href|src)="([^"]+)"', lambda m: f'{m[1]}="{html.escape(leads_to(source, html.unescape(m[2])))}"', text)
+    text = linked(text, source)
     # A picture that says how large it is keeps that.
     text = re.sub(r'(<img (?![^>]* width=)[^>]*src="\.\./assets/([^"]+)")', lambda m: m[1] + sized(m[2]), text)
     count = iter(range(1, 1000))
