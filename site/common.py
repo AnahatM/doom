@@ -37,8 +37,14 @@ def alone(page):
     """Marks what holds one link and nothing else, so that the link can be as large as a thumb needs it."""
     return re.sub(r"<(li|td|p|dt|h3)>(?=<a (?:(?!</a>).)*</a>\.?</\1>)", r'<\1 class="alone">', page, flags=re.S)
 
+def addressed(text):
+    """The host hides what looks like a mail address, also in programs, and puts it back with a script. Whoever reads the page without
+    that script would get a broken program, so each address says that it stays."""
+    parts = re.split(r"(<!--.*?-->|<(?:script|style|title|textarea)\b.*?</(?:script|style|title|textarea)>|<[^<>]*>)", text, flags=re.S)
+    return "".join(part if part.startswith("<") else re.sub(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+", r"<!--email_off-->\g<0><!--/email_off-->", part) for part in parts)
+
 def write(name, text):
-    if name.endswith(".html"): text = alone(text)
+    if name.endswith(".html"): text = addressed(alone(text))
     os.makedirs(os.path.dirname(os.path.join(MAKING, name)), exist_ok=True)
     with open(os.path.join(MAKING, name), "w", encoding="utf-8", newline="\n") as fh: fh.write(text)
 
