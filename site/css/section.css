@@ -25,7 +25,7 @@
 
 /* The head of a page, over a field of heat */
 .masthead { position: relative; isolation: isolate; display: grid; align-content: center; justify-items: start; min-height: 22rem; padding: var(--space-8) var(--edge); overflow: clip; }
-.masthead > :not(.runes, .art) { max-width: min(38rem, 50%); margin: 0; }
+.masthead > :not(.runes, .art) { max-width: min(38rem, 48%); margin: 0; }
 .masthead > * + :not(.runes, .art, h1) { margin-top: var(--space-5); }
 .masthead > h1:not(.art) { max-width: min(44rem, 53%); }
 .masthead p { font-size: var(--size-lead); line-height: 1.5; }

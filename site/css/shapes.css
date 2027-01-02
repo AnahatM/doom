@@ -17,10 +17,13 @@
 .tile .tells { display: flex; flex-direction: column; gap: var(--space-2); }
 .tile.wide { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: var(--space-6); align-items: center; }
 .tile.w12 { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
-.tile.w3 :is(.two-of, .grid-of, .three-of) { gap: var(--space-5); }
-.tile.w3 .end { gap: var(--space-2); padding: var(--space-2) var(--space-3); white-space: nowrap; }
+/* Diagrams in narrow frames stand closer. */
+:is(.tile.w3, .tile.w4, .framed) :is(.two-of, .grid-of, .three-of) { gap: var(--space-5); }
+.tile.w3 .end, .framed .end { gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.tile.w3 .end { white-space: nowrap; }
+.framed .end code { white-space: normal; overflow-wrap: anywhere; }
 .tile.w3 .large-one { width: var(--station); height: var(--station); }
-.tile.w3 .columns-of > i { min-width: var(--space-2); }
+.tile.w3 .columns-of > i, .framed .columns-of > i { min-width: var(--space-2); }
 .tile h3 { font-size: var(--size-text); }
 .tile h3 a { text-decoration: none; }
 .tile h3 a::after { content: "\2192"; margin-left: 0.4em; color: var(--accent); transition: margin var(--fast); }
@@ -109,9 +112,10 @@
 @media (max-width: 58rem) {
   .mosaic > .tile { grid-column: span 6; }
   .mosaic > .wide { grid-column: 1 / -1; }
+  .tile.w4 .two-of { gap: var(--space-4); }
 }
 @media (max-width: 36rem) {
-  .mosaic > .tile { grid-column: 1 / -1; }
+  .mosaic > .tile, .mosaic > .tile.w3 { grid-column: 1 / -1; }
   .pic:has(+ .slim) { display: none; }
   .pic.slim { display: block; }
   .tile.wide { display: flex; align-items: stretch; }

@@ -50,7 +50,7 @@
   .labelled > .sources { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; }
   .labelled > .joined { justify-items: center; grid-template-columns: auto; gap: var(--space-6); }
   .labelled > .joined small { justify-self: end; margin-top: calc(-1 * var(--space-5)); }
-  .labelled > .ends { margin-left: var(--space-4); }
+  .labelled > .ends { width: auto; margin-left: var(--space-4); }
   .ships:not(.even) .part { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; width: 100%; text-align: left; }
   .ships:not(.even) .part > [data-glass] { grid-column: 2; }
   .ships:not(.even) .part > b { padding-left: var(--space-4); }
@@ -63,6 +63,8 @@
 .lone.wide { width: 100%; max-width: 32em; }
 .two-of { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-7); align-items: center; width: 100%; max-width: 40em; margin: 0 auto; }
 .two-of:has(> .middle, > .columns-of, > .choice, > .table-of) { grid-template-columns: auto minmax(0, 1fr); }
+/* In a narrow frame the table stands above what is asked of it. */
+.framed .two-of:has(> .table-of) { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-5); }
 .three-of { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-6); align-items: center; width: 100%; max-width: 40em; margin: 0 auto; }
 .stacked { display: grid; gap: var(--space-5); justify-items: center; }
 .stacked > .end { min-width: 15em; }
@@ -99,3 +101,4 @@
   .two-of:has(> .table-of) { grid-template-columns: minmax(0, 1fr); justify-items: center; }
   .hundred { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 }
+@media (max-width: 24rem) { .line-of { gap: var(--space-1); } .part > [data-glass="station"] { width: calc(var(--station) * 0.6); height: calc(var(--station) * 0.6); } .scene .end { gap: var(--space-2); padding-inline: var(--space-2); } .scene .end code { font-size: var(--size-code-small); } }

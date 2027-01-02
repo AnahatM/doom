@@ -39,6 +39,14 @@ function measure(touch) {
     }
   }
 
+  // And no part of a diagram sticks out of the pane that it stands in.
+  for (const part of document.querySelectorAll('main [data-glass]')) {
+    const frame = part.parentElement.closest('.glass, .pane, .section, section');
+    if (!frame || !seen(part)) continue;
+    const [inner, outer] = [part.getBoundingClientRect(), frame.getBoundingClientRect()];
+    if (inner.right > outer.right - 2 || inner.left < outer.left + 2 || inner.bottom > outer.bottom - 2) say('sticks out of its frame', part, `by ${round(Math.max(inner.right - outer.right, outer.left - inner.left, inner.bottom - outer.bottom))}`);
+  }
+
   // The lines of text as they stand there, each with its element.
   const lines = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
