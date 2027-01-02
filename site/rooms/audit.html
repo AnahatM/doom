@@ -1,0 +1,31 @@
+{{masthead}}
+  <h1>Your app is in another language? Check it.</h1>
+  <p>doom-audit looks for known flaws in an app in any language, and says what it did not check. Free and open source.</p>
+  <div class="command pane"><code id="ask">Check this app with the skill doom-audit.</code><button type="button" class="button deep small" data-copy="ask">Copy</button></div>
+  <p class="under">Say this to your coding agent, once it has <a href="#start">the skill</a>.</p>
+</header>
+
+<section class="section on-raised connects" aria-labelledby="start">
+  <header class="section-head"><h2 id="start">Four ways to run it</h2><p>With the agent that you have, with a model of your own, or with none.</p><a href="{{audit}}">doom-audit on GitHub</a></header>
+  <div class="tabs" role="tablist" aria-label="Ways to run it">{{waytabs}}</div>
+  {{ways}}
+</section>
+
+<section class="section on-deep" data-cells aria-labelledby="how">
+  <header class="section-head calm"><h2 id="how">Every finding is read twice</h2><p>The second reading looks for the line that makes the finding wrong. A finding whose quote is not in the file is thrown away.</p></header>
+  {{steps}}
+</section>
+
+<section class="section on-light" aria-labelledby="sixteen">
+  <header class="section-head"><h2 id="sixteen">Sixteen checks</h2><p>What goes wrong, how it is repaired, what makes a finding wrong, and what Doom does about it.</p><a href="{{audit}}/tree/main/checks">All of it on GitHub</a></header>
+  <div class="sixteen">
+    <div class="names" role="tablist" aria-orientation="vertical" aria-label="Checks">{{names}}</div>
+    <div>{{checks}}</div>
+  </div>
+</section>
+
+<section class="section on-raised" aria-labelledby="measured">
+  <div class="vast"><p class="number">83</p><div><h2 id="measured">of 84 planted flaws</h2><p>An agent with Claude Opus 5.6 and the skill found them, in three runs on each of three small apps. They are our own apps, so a large one will give other numbers.</p><p class="link-row"><a href="{{audit}}/tree/main/measure">How it was measured</a></p></div></div>
+  <ul class="cards">{{promises}}</ul>
+  <p class="status">It is a tool, and not an audit by a security firm. It finds flaws and proves no app secure. Nobody has audited the tool itself.</p>
+</section>

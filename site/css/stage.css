@@ -152,3 +152,27 @@
   .ask-group > header { position: static; display: flex; align-items: center; gap: var(--space-3); }
   .ask-group .gem { width: var(--icon-l); height: var(--icon-l); margin: 0; }
 }
+
+/* The sixteen checks: all names at the left, and what the chosen one is about */
+.sixteen { display: grid; grid-template-columns: var(--column-m) minmax(0, 1fr); gap: var(--gutter); align-items: start; }
+.names { display: grid; border-left: var(--line-thin) solid var(--line-strong); }
+.names button { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control); padding: var(--space-1) var(--space-3); margin-left: calc(-1 * var(--line-thin)); font: var(--weight-strong) var(--size-small)/1.3 var(--font-sans); text-align: left; cursor: pointer; color: var(--text-soft); background: none; border: 0; border-left: var(--line-thick) solid transparent; transition: color var(--fast), background-color var(--fast), border-color var(--fast); }
+.names .gem { width: var(--icon-m); height: var(--icon-m); }
+.names button:hover { color: var(--ink); background: var(--wash); }
+.names [aria-selected="true"] { color: var(--ink); background: var(--here-now); border-color: var(--accent); }
+.sixteen h3 { font-size: var(--size-large); }
+.sixteen .says { display: grid; gap: var(--space-3); max-width: var(--measure); margin: var(--space-3) 0 var(--space-5); }
+.sixteen .says > * { margin: 0; }
+.pair-of, .sixteen .both { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cards); align-items: stretch; }
+.pair-of .code { margin: 0; border-top: var(--line-heavy) solid var(--kind); }
+.pair-of figcaption { color: var(--kind); }
+.pair-of pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sixteen .both { gap: var(--gutter); margin-top: var(--space-5); font-size: var(--size-small); }
+.sixteen h4 { margin: 0 0 var(--space-3); font-size: var(--size-text); color: var(--ink); }
+.sixteen .link-row { margin-top: var(--space-5); font-size: var(--size-small); }
+.sixteen .link-row span { color: var(--text-quiet); font-weight: var(--weight-text); }
+@media (max-width: 58rem) {
+  .sixteen { grid-template-columns: minmax(0, 1fr); }
+  .names { grid-template-columns: repeat(auto-fill, minmax(var(--column-s), 1fr)); gap: 0 var(--space-3); border: 0; }
+}
+@media (max-width: 42rem) { .names { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pair-of, .sixteen .both { grid-template-columns: minmax(0, 1fr); } }

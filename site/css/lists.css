@@ -33,7 +33,8 @@ a.card:hover { background: var(--ground-raised); border-color: var(--line-accent
 .onward { padding: var(--space-7) var(--edge) var(--space-8); }
 
 .cards.small { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-s)), 1fr)); }
-.cards + .link-row { margin-top: var(--space-5); }
+.cards + :is(.link-row, .status) { margin: var(--space-6) 0 0; }
+.status { max-width: 62ch; color: var(--text-soft); }
 .cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 58rem) { .cards.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 36rem) { .cards.four { grid-template-columns: minmax(0, 1fr); } }

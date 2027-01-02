@@ -1,5 +1,5 @@
 """The landing page. Its text is in index.html, and everything in it that can be counted, built or run is made here."""
-import html, json, math, os, re, subprocess, sys, tempfile
+import art, html, json, math, os, re, subprocess, sys, tempfile
 import examples, seo
 from common import AUTHOR, HERE, REPO, command, fill, read, repository, write
 from gems import stone
@@ -279,7 +279,7 @@ def home(shell, times):
     text = fill(page, site=site, repo=REPO, home=AUTHOR[1], author=AUTHOR[2], version=version.rpartition(".")[0], **around,
         attempts="".join(f'<button type="button" data-attempt="{i}" aria-pressed="{str(i == 0).lower()}">{html.escape(t[0])}</button>' for i, t in enumerate(tries)),
         painted=html.escape(tries[0][1]), first=html.escape(tries[0][1]), verdict=verdict(tries[0][2]), waffle=waffle(), codes=len(CODES), ahead=ahead(), apps=repository("doom-apps"),
-        words=read("site/words.html"), forged=read("site/forged.html"), sigil=sigil(), stopped=stopped(), sampletabs=tabs, samples=panels, round=round_(), benefits=benefits(BENEFITS[:6]), fast=fast(), windows=windows(),
+        words=read("site/words.html"), lens=art.picture("audit"), forged=read("site/forged.html"), sigil=sigil(), stopped=stopped(), sampletabs=tabs, samples=panels, round=round_(), benefits=benefits(BENEFITS[:6]), fast=fast(), windows=windows(),
         guides="".join(f'<li><a href="docs/{n}"><b>{BY_NAME[n].short}</b><span>{BY_NAME[n].line}.</span>{icon("arrow")}</a></li>' for n in FIRST))
     write("index.html", text)
     return ("", "Start page", title, "site", about, re.sub(r'<table>.*?</table>|<textarea.*?</textarea>', " ", text[text.index("<main>"):text.index("</main>")], flags=re.S), None)

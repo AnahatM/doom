@@ -18,6 +18,11 @@ code = lambda text: f"<code>{html.escape(text)}</code>"
 def circle():
     return scene("save>check check>test test>run run>save:over", '<div class="line-of">' + "".join(part(n.lower(), n, "tick") for n in ("Save", "Check", "Test", "Run")) + "</div>", "rounds", below="The last good version stays up")
 
+def audit():
+    """What doom-audit does, from the map of an app to the report."""
+    steps = (("map", "Map", "world", "every entrance"), ("hunt", "Hunt", "ask", "one check after the other"), ("refute", "Refute", "cross", "what makes it wrong?"), ("rate", "Rate", "scales", "three questions"), ("report", "Report", "lines", "and what was not checked"))
+    return scene("map>hunt hunt>refute refute>rate rate>report", '<div class="line-of">' + "".join(part(n, name, sign, about=about) for n, name, sign, about in steps) + "</div>", "rounds")
+
 def repair():
     return scene("old>fix fix>new", body("plate", "old", code("\"... = '\" + name") + "<b>B020</b>", tone="refused", look="strip struck") + body("station", "fix", "", "stamp", "repaired", look="small-one") + body("plate", "new", code('"... = {name}"') + "<b>ok</b>", look="strip"), "repairs")
 

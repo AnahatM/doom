@@ -190,6 +190,7 @@
 .bubble .then { margin: var(--space-5) 0 0; padding-top: var(--space-4); border-top: var(--line-thin) solid var(--line-strong); color: var(--text-soft); }
 
 /* One large number, and what it means */
+.vast h2 + p { margin-top: var(--space-3); }
 .vast { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4) var(--gutter); align-items: center; margin-bottom: var(--space-7); }
 .vast .number { margin: 0; max-width: none; font-weight: var(--weight-black); font-stretch: var(--stretch-wide); font-size: var(--size-number); line-height: 0.85; letter-spacing: var(--tracking-tight); background: var(--stone-words); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .vast h2 { font-size: var(--size-large); }

@@ -1,6 +1,6 @@
 """Every page outside of the documentation. pages.py lists them in ROOMS, and the text of each is in site/rooms. What can be counted,
 run or read from the repository is filled in here, so that no page says something that the repository does not."""
-import html, json, os, posixpath, re, shutil, sys, tempfile
+import checks, html, json, os, posixpath, re, shutil, sys, tempfile
 import art, examples, graph, guides, landing, pictures, press, scenes, search, seo, tools
 from common import CHANNELS, HERE, REPO, ROOT, fill, on_github, read, repository, write
 from features import FEATURES
@@ -303,6 +303,32 @@ def posts(shell, times):
     films = any(p["kind"] == "film" for p in all_)
     return dict(posts=made, channels=places(), title="More of it" if films else "Films", says="New films and posts appear on these channels first." if films else "No film is public yet. They appear on these channels first, and then here.")
 
+def checks_of_apps(shell, times):
+    """doom-audit: how to run it, and its sixteen checks (checks.py)."""
+    audit = repository("doom-audit")
+    said = lambda text: re.sub(r"`` ?(.+?) ?``|`([^`]+)`", lambda m: f"<code>{m[1] or m[2]}</code>", re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", e(re.sub(r"\s+", " ", text))))
+    def blocks(text):
+        for block in re.split(r"\n\n(?=\S)", text):
+            some = re.findall(r"^- (.+?)(?=\n- |\Z)", block, re.S | re.M)
+            yield f'<ul class="dots">{"".join(f"<li>{said(p)}</li>" for p in some)}</ul>' if some else f"<p>{said(block)}</p>"
+    ways = (("skill", "With your agent", "Copy the skills to where your agent looks for them, then ask for the check. It needs no key of its own.", f"git clone --depth 1 {audit}\ncp -r doom-audit/skills/* WHERE-YOUR-AGENT-LOOKS/"),
+            ("alone", "Without a model", "The command checks secrets, settings and libraries, and points at places for the rest. At most three of the sixteen checks count as run, and the report says so.", f"cargo install --locked --git {audit} doom-audit     # builds the command with Rust\ndoom-audit                                           # checks this folder"),
+            ("model", "With your own model", "A model that runs on your computer, or your own key and a budget that holds. We have never tried a paid service with it, so begin with a small budget.", "doom-audit --local NAME                     # a model that Ollama runs here\ndoom-audit --model NAME --estimate          # what a run could cost. It sends nothing\ndoom-audit --model NAME --budget 5"),
+            ("mcp", "With an MCP server", "Any agent that speaks the Model Context Protocol gets the checks, your files with their secrets blanked, and a report that takes no finding without its quote.", "claude mcp add doom-audit -- doom-audit mcp"))
+    tabs = "".join(f'<button type="button" role="tab" id="by-{k}" aria-controls="way-{k}" aria-selected="{str(not i).lower()}"{" tabindex=-1" if i else ""}>{name}</button>' for i, (k, name, *_) in enumerate(ways))
+    panels = "".join(f'<div role="tabpanel" id="way-{k}" aria-labelledby="by-{k}"{" hidden" if i else ""}><p>{says}</p><div class="code"><pre tabindex="0"><code class="sh" id="run-{k}">{e(code)}</code></pre><button type="button" class="button deep small copy" data-copy="run-{k}">Copy</button></div></div>' for i, (k, name, says, code) in enumerate(ways))
+    names = made = ""
+    for i, c in enumerate(checks.known()):
+        sign, name = checks.NAMES[c["id"]]
+        names += f'<button type="button" role="tab" id="to-{c["id"]}" aria-controls="{c["id"]}" aria-selected="{str(not i).lower()}"{" tabindex=-1" if i else ""}>{stone(sign)}{name}</button>'
+        pair = "".join(f'<figure class="code {kind}"><figcaption>{label}</figcaption><pre tabindex="0"><code>{e(c[key])}</code></pre></figure>' for kind, label, key in (("is-refused", "The flaw", "wrong"), ("is-trusted", "Repaired", "right")))
+        made += (f'<article role="tabpanel" id="{c["id"]}" aria-labelledby="to-{c["id"]}"{" hidden data-findable" if i else ""}><h3>{e(c["title"])}</h3><div class="says">{"".join(blocks(c["what"]))}</div><div class="pair-of">{pair}</div>'
+                 f'<div class="both"><div><h4>What makes a finding wrong</h4><ul class="dots">{"".join(f"<li>{said(p)}</li>" for p in c["refute"])}</ul></div><div><h4>In Doom</h4><ul class="dots">{"".join(f"<li>{said(p)}</li>" for p in c["doom"])}</ul></div></div>'
+                 f'<p class="link-row"><a href="{audit}/blob/main/checks/{c["id"]}.md">The whole check</a>{"".join(f"<span>CWE-{n}</span>" for n in c["cwe"])}</p></article>')
+    promises = (("book", "It reads", "It installs, builds and starts nothing of your app. Its reports go into a folder of their own."), ("key", "It blanks secrets", "Keys and passwords are blanked before anything is sent, shown or stored. One in an unknown form can get through."),
+                ("shield", "Nothing comes to us", "No account, no upload, no counting of use. With a model, your code goes to the service that you chose."), ("page", "It says what is missing", "What was not checked is a part of the report of its own."))
+    return dict(audit=audit, waytabs=tabs, ways=panels, names=names, checks=made, steps=scenes.audit(), promises="".join(f'<li class="card glass">{stone(sign)}<b>{name}</b><span>{says}</span></li>' for sign, name, says in promises))
+
 def group_name(group): return "APIs" if group == "apis" else group[:1].upper() + group[1:]
 
 def knowledge(shell, times):
@@ -337,9 +363,9 @@ def site_map(shell, times):
                                    ("install.sh", "install.sh", "The installer for macOS and Linux"), ("install.ps1", "install.ps1", "The installer for Windows"), ("doom-brand.zip", "doom-brand.zip", "Logos, colours and texts")])
     return dict(map=made + block("Elsewhere", [*((a, s, n) for _, s, n, a in CHANNELS), *((to, name, says) for name, _, says, to in on_github())]))
 
-MAKERS = {"features": features, "how-it-works": how, "agents": agents, "security": security, "lexicon": lexicon, "speed": speed, "why-now": why, "new": new, "roadmap": roadmap, "questions": questions, "community": community, "posts": posts, "press": press.page, "knowledge": knowledge, "site-map": site_map}
+MAKERS = {"features": features, "how-it-works": how, "agents": agents, "audit": checks_of_apps, "security": security, "lexicon": lexicon, "speed": speed, "why-now": why, "new": new, "roadmap": roadmap, "questions": questions, "community": community, "posts": posts, "press": press.page, "knowledge": knowledge, "site-map": site_map}
 # Files that a page is made from, beside its own text. They decide which day a search engine is told.
-SOURCES = {"features": ("site/features.py",), "new": ("CHANGELOG.md",), "roadmap": ("ROADMAP.md",), "questions": ("docs/questions.md",), "agents": ("docs/agents.md",), "security": ("docs/security.md",), "posts": ("site/posts.json",), "press": ("site/press.py",), "knowledge": ("site/graph.json",), "lexicon": ("docs/lexicon.md",), "speed": ("docs/measured.json",)}
+SOURCES = {"features": ("site/features.py",), "new": ("CHANGELOG.md",), "roadmap": ("ROADMAP.md",), "questions": ("docs/questions.md",), "agents": ("docs/agents.md",), "audit": ("site/checks.json",), "security": ("docs/security.md",), "posts": ("site/posts.json",), "press": ("site/press.py",), "knowledge": ("site/graph.json",), "lexicon": ("docs/lexicon.md",), "speed": ("docs/measured.json",)}
 
 def onward(room):
     """Where to go on from here."""

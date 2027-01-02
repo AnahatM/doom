@@ -131,6 +131,8 @@ ROOMS = [
          "How Doom works: compiler, judge and machine", "Doom compiles to sealed bytecode, a judge verifies it, and a machine written in Rust runs it and checks every effect. One program, followed from source to output.", ("security", "docs/architecture", "docs/spec")),
     Room("agents", "agent", "For agents", "The agent writes, the compiler corrects, you approve",
          "Doom for coding agents: the compiler corrects the agent", "An agent writes Doom, the compiler refuses what is unsafe and says how to fix it, and you read a short review. Set it up with a skill, an MCP server or a shell.", ("docs/agents", "docs/short", "docs/contracts")),
+    Room("audit", "check", "Check your app", "Sixteen checks for apps in any language",
+         "Check the security of your app: sixteen checks, free and open source", "doom-audit looks for known security flaws in an app in any language, with your coding agent, your own model or none, and says what it did not check. Free and open source.", ("agents", "docs/compare", "security")),
     Room("security", "shield", "Security", "What holds for every program, and what does not",
          "Security of Doom: eight guarantees and their limits", "Eight guarantees that hold for every program Doom accepts, who enforces each one, how they were attacked, and what Doom does not do.", ("docs/security", "docs/errors", "docs/paper")),
     Room("lexicon", "book", "Lexicon", "Judge, verdict, sealed, doomed",
@@ -173,7 +175,7 @@ SAID = {"docs/": ("All docs", "Guides, recipes and reference, with a search"), "
 # The bar: a name, and either one page or columns of them. "channels" stands for the places where Doom can be
 # followed, and "repositories" for what lies at GitHub.
 MENUS = [
-    ("language", "Language", [("Why Doom", ("features", "how-it-works", "security", "why-now")), ("Good to know", ("lexicon", "docs/compare", "speed", "questions"))]),
+    ("language", "Language", [("Why Doom", ("features", "how-it-works", "security", "why-now")), ("Good to know", ("lexicon", "docs/compare", "speed", "questions", "audit"))]),
     ("learn", "Learn", [("First steps", ("docs/getting-started", "docs/beginners-guide", "docs/short")), ("Build something", ("docs/web", "docs/accounts", "docs/api", "docs/cookbook"))]),
     ("docs", "Docs", [("Look it up", ("docs/", "docs/functions", "docs/errors", "docs/spec")), ("Work with it", ("docs/tools", "docs/editors", "docs/packages", "docs/running"))]),
     ("agents", "Agents", "agents"),
@@ -181,7 +183,7 @@ MENUS = [
 ]
 COLUMNS = [
     ("Language", ("features", "how-it-works", "security", "why-now", "lexicon", "docs/compare", "speed")),
-    ("Learn", ("docs/getting-started", "docs/beginners-guide", "docs/short", "docs/web", "docs/cookbook", "agents")),
+    ("Learn", ("docs/getting-started", "docs/beginners-guide", "docs/short", "docs/web", "docs/cookbook", "agents", "audit")),
     ("Docs", ("docs/", "docs/functions", "docs/errors", "docs/spec", "docs/tools", "docs/editors")),
     ("Project", ("new", "roadmap", "questions", "community", "posts", "knowledge", "press", "site-map")),
     ("On GitHub", "repositories"),

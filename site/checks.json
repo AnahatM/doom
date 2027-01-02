@@ -1,0 +1,428 @@
+[
+ {
+  "id": "access",
+  "order": 1,
+  "title": "Somebody reads or changes what belongs to others",
+  "summary": "The program knows who is asking and forgets to ask whether this person may.",
+  "cwe": [
+   639,
+   862,
+   863
+  ],
+  "free": "hints",
+  "what": "The log-in works, and then the program hands out whatever is asked for. Three forms of it:\n\n- **Another record.** `/invoices/17` is mine, so I open `/invoices/16`. The id comes from the request, and nobody asks whose the record is.\n- **Another role.** The button for administrators is hidden, and the address behind it answers everybody who is signed in.\n- **Another customer.** One database holds many companies, and one query forgets the company.\n\nIt is number one in the OWASP Top 10. Patterns hardly find it, because every line that is there looks right. What is wrong is a line that is missing.",
+  "refute": [
+   "The check is somewhere else: a middleware for the whole group of routes, a base class, a global filter of the database library, a default scope, row level security with the user's own connection.",
+   "The record is public on purpose: an article in a shop, a profile.",
+   "The id cannot be guessed **and** is the permission by design, such as a link for sharing. A random id alone is no check: ids show up in links, logs and lists. Then it is `open`, or lower with `rare`."
+  ],
+  "doom": [
+   "**Refused:** a route that does not say who may use it (`public`, `login` or `guard`), and behind a log-in a statement that uses something of the request and not who is signed in (B035). The machine\n  checks it again while the program runs (R037).",
+   "**Refused:** tables whose records have counting numbers (B042). References are random ids.",
+   "**Left to you:** whether the name is compared with the right column, what a role may do, what a route with `shared` shows to everybody who is signed in, and a query that takes nothing from\n  the request, such as `SELECT title FROM books`."
+  ],
+  "language": "go",
+  "wrong": "row := db.QueryRow(\"SELECT body FROM notes WHERE id = ?\", r.PathValue(\"id\"))",
+  "right": "row := db.QueryRow(\"SELECT body FROM notes WHERE id = ? AND owner = ?\", r.PathValue(\"id\"), user.ID)"
+ },
+ {
+  "id": "login",
+  "order": 2,
+  "title": "Somebody signs in as another person",
+  "summary": "Sessions, tokens, resets and guesses: every way to become somebody else without their password.",
+  "cwe": [
+   287,
+   306,
+   307
+  ],
+  "free": "hints",
+  "what": "Somebody becomes another person without knowing their password: with a token that is not checked, with a link for a lost password that can be guessed, by trying passwords without end, or with a\nsession that still works after signing out. An entrance that forgot the log-in altogether belongs here too.",
+  "refute": [
+   "The framework does it by default, such as a new session at sign-in. Read the version that is used, not the one you know.",
+   "The limit stands in front of the program: proxy, gateway, service for sign-in. Look in the settings. If you cannot see it, the state is `open`.",
+   "`decode` without a check is only used to show something in the browser, and the server checks again."
+  ],
+  "doom": [
+   "**Built in:** `login ... accounts` keeps accounts, sessions, second factor and links by e-mail. The program has no table, hash or page for it, and the cookies are the runtime's.",
+   "**Refused:** a route that does not say who may call it, a password check whose answer nobody reads (B041), a password or token in a condition (B036). `secret.equals` compares in the same time.",
+   "**Stopped:** passwords with fewer than 15 characters (R040).",
+   "**Left to you:** what a `guard` of your own accepts, and which routes are `public`. There are no passkeys and no sign-in with other services."
+  ],
+  "language": "php",
+  "wrong": "$_SESSION['user'] = $user['id'];",
+  "right": "session_regenerate_id(true);\n$_SESSION['user'] = $user['id'];"
+ },
+ {
+  "id": "sql",
+  "order": 3,
+  "title": "Text from outside becomes part of a query",
+  "summary": "A query is glued together from texts, so a visitor can rewrite it.",
+  "cwe": [
+   89,
+   943,
+   564
+  ],
+  "free": "hints",
+  "what": "The program writes a query as one text and puts what a visitor typed into the middle. A quotation mark ends the value, and the rest is no longer data but query: it reads other tables, signs in without a\npassword, changes or deletes. Databases that take objects have the same flaw: where a name was expected, `{\"$ne\": null}` arrives and means \"anything\".",
+  "refute": [
+   "The library binds although it looks like joining: templates with a tag, `FromSqlInterpolated`, query builders.",
+   "The value was turned into a number, or compared with a fixed list of names.",
+   "It comes from the program itself: a constant, a setting of the operator."
+  ],
+  "doom": [
+   "**Refused:** a statement that is not one literal text (B020). `\"... WHERE name = '\" + name + \"'\"` does not compile, and `doom check --fix` rewrites it.",
+   "**Repaired:** a value in a hole, such as `{name}`, is always a bound value, also when somebody writes quotation marks around it.",
+   "**Checked:** the machine refuses the same in bytecode that no compiler made.",
+   "**Left to you:** choosing a column to sort by takes an `if` with two statements. There is no way to put its name into the text."
+  ],
+  "language": "csharp",
+  "wrong": "var notes = db.Notes.FromSqlRaw($\"SELECT * FROM Notes WHERE Title = '{title}'\");",
+  "right": "var notes = db.Notes.FromSqlInterpolated($\"SELECT * FROM Notes WHERE Title = {title}\");"
+ },
+ {
+  "id": "commands",
+  "order": 4,
+  "title": "Text from outside is run as a program",
+  "summary": "A shell, an interpreter or a template engine gets a text that somebody else wrote.",
+  "cwe": [
+   78,
+   94,
+   95
+  ],
+  "free": "hints",
+  "what": "A program hands a text to something that **runs** texts: the shell, `eval`, a template engine, an interpreter. If a visitor wrote part of it, the visitor's commands run on the server, with all its keys and files.\nThere is hardly anything worse. A quieter form: no shell, but the value begins with `-` and becomes an option of the program that is called.",
+  "refute": [
+   "A list of arguments without a shell, a fixed program, and `--` in front of the value or a value that cannot begin with `-`.",
+   "The value comes from a fixed list, is a number, or has passed a pattern for the whole text that allows neither spaces nor signs.",
+   "The code runs in a real sandbox: another machine, a container without rights and network, WebAssembly. A library that hides names in the same process is none."
+  ],
+  "doom": [
+   "**Refused:** a shell or an interpreter that gets text from outside (B022), a program that `needs` does not name (B010), and the name of a program from outside. There is no `eval`.",
+   "**Built in:** `exec(\"git\", [\"log\", branch])` is a list of arguments and never a shell.",
+   "**Stopped:** an argument from outside that begins with `-` (R033), and everything above again in bytecode (R031).",
+   "**Left to you:** what the program that you allow does with a harmless argument."
+  ],
+  "language": "csharp",
+  "wrong": "Process.Start(\"cmd.exe\", \"/c dir \" + folder);",
+  "right": "var names = Directory.EnumerateFiles(Path.Combine(Root, KnownFolders[folder]));"
+ },
+ {
+  "id": "pages",
+  "order": 5,
+  "title": "Somebody else's script runs in a page",
+  "summary": "A text from a visitor reaches a page as markup, and the browser runs it for everybody who opens it.",
+  "cwe": [
+   79,
+   80,
+   116
+  ],
+  "free": "hints",
+  "what": "A name, a comment or a search word contains `<script>`, and the page writes it as it is. The browser cannot know that the program did not mean it. The script then does everything that the person in front of the screen could do:\nread, send, buy, change the password. It is worst when the text is stored, because then it waits for everybody, also for the administrator who opens the list.",
+  "refute": [
+   "The framework escapes here, and nobody switched it off.",
+   "The text comes from the program or its editors and is meant to be markup.",
+   "A known library cleans it directly before it is shown, such as DOMPurify, with settings that allow no script."
+  ],
+  "doom": [
+   "**Repaired:** each value in `html(\"...\")` is escaped for the place where it stands: text, attribute or address. Markup in a text is shown as text.",
+   "**Refused:** a page from joined texts (B020), values in places where no escaping is enough, scripts of your own in pages, `onclick` and `style`.",
+   "**Built in:** every page has a strict content policy. Files of visitors are never sent as a page.",
+   "**Left to you:** where a link leads that somebody wrote, and what a text says."
+  ],
+  "language": "php",
+  "wrong": "<h1>Results for <?= $_GET['q'] ?></h1>",
+  "right": "<h1>Results for <?= htmlspecialchars($_GET['q'] ?? '', ENT_QUOTES) ?></h1>"
+ },
+ {
+  "id": "files",
+  "order": 6,
+  "title": "A name from outside leads to another file",
+  "summary": "A visitor reads, writes or uploads a file where they should not.",
+  "cwe": [
+   22,
+   434,
+   73
+  ],
+  "free": "hints",
+  "what": "The program joins a folder with a name from the request. The name is `../../.env`, and the program reads its own keys to a stranger. When it writes, it replaces its own files. Uploads have the same flaw from the other\nside: somebody stores `photo.php` where the server runs it, or `page.html` where it opens with the address of the site.",
+  "refute": [
+   "The framework refuses it: `send_from_directory` in Flask, the static files of Express and Django, `filepath.IsLocal` or `os.Root` in Go.",
+   "The name was taken from a list or a table, or is a number or random id of the program.",
+   "Only the last part is used: `path.basename`, `Path(name).name`. Look at Windows, and at the name `..` itself."
+  ],
+  "doom": [
+   "**Stopped:** a name that leaves the folder which `needs fs.read(\"data/\")` names (R021), also through a link. Files are opened from the folder and not by a path that was checked before.",
+   "**Refused:** reading or writing in a folder that `needs` does not name, and behind a log-in a file name that uses the request and not who is signed in (B035).",
+   "**Built in:** `upload.kind` tells what a file is from its content, and only known kinds are sent back.",
+   "**Left to you:** whose files lie in which folder, if several people share one."
+  ],
+  "language": "go",
+  "wrong": "data, err := os.ReadFile(filepath.Join(\"docs\", r.PathValue(\"name\")))",
+  "right": "root, err := os.OpenRoot(\"docs\") // Go 1.24\n// ...\nfile, err := root.Open(r.PathValue(\"name\"))"
+ },
+ {
+  "id": "requests",
+  "order": 7,
+  "title": "A visitor chooses where the server goes, or where people are sent",
+  "summary": "The server fetches any address that somebody names, or sends people on to a foreign site.",
+  "cwe": [
+   918,
+   601
+  ],
+  "free": "hints",
+  "what": "Two flaws with one cause: an address from outside is believed.\n\n- **The server goes there itself.** A visitor asks for a preview of `http://169.254.169.254/...` or `http://localhost:6379/`, and the server reads its own cloud keys or talks to a database that nobody outside can reach.\n- **People are sent there.** A link begins with your address and ends at a copy of your log-in page.",
+  "refute": [
+   "The server is fixed in the program, and the part from outside is one encoded piece of the path.",
+   "A list of allowed servers is compared with the **parsed** name, and redirects are not followed or are checked again.",
+   "The request leaves from a network without access to anything inside, and what comes back is not shown."
+  ],
+  "doom": [
+   "**Refused:** a server that is not written in the program and named in `needs` (B020, B031). A value fills one piece of the path or the query, encoded.",
+   "**Stopped:** a name that leads to a private or local address, unless `needs` has this very address (R020). The address that was checked is the one that is used, and redirects are not followed.",
+   "**Refused:** `redirect` to another server.",
+   "**Left to you:** a program that has to fetch any address that people name cannot be written in Doom."
+  ],
+  "language": "python",
+  "wrong": "return redirect(request.args.get(\"next\", \"/\"))",
+  "right": "target = request.args.get(\"next\", \"/\")\nif not url_has_allowed_host_and_scheme(target, allowed_hosts={settings.PUBLIC_HOST}):   # Django\n    target = \"/\"\nreturn redirect(target)"
+ },
+ {
+  "id": "forged",
+  "order": 8,
+  "title": "A request is believed although somebody else sent it",
+  "summary": "Another web site uses the cookies of your visitors, or a stranger plays the part of a service you trust.",
+  "cwe": [
+   352,
+   346,
+   345
+  ],
+  "free": "hints",
+  "what": "The browser sends cookies along with every request to your server, also when **another** site caused it. A page somewhere holds a hidden form for `/transfer`, and whoever opens it while signed in with you has sent it. The same trust\nbreaks in other places: a webhook that anybody can call, an answer that any origin may read, a web socket without a look at who opened it.",
+  "refute": [
+   "Who it is stands in an `Authorization` header that a script sets. Other sites cannot do that.",
+   "The framework checks for all routes, and this one is not left out.",
+   "`SameSite=Lax` or `Strict` is set, the change is no GET, and no foreign content lives on a neighbouring subdomain."
+  ],
+  "doom": [
+   "**Built in:** the server refuses a change that another site caused, before any code of the program runs. It looks at `Origin`, `Sec-Fetch-Site` and `Host`. No setting turns that off.",
+   "**Refused:** a GET route that changes something (B012).",
+   "**Left to you:** webhooks. Write a `guard` that compares an `hmac` of `req.body` with the header, using `secret.equals`. Doom cannot know that a public route should have one."
+  ],
+  "language": "php",
+  "wrong": "header(\"Access-Control-Allow-Origin: \" . $_SERVER['HTTP_ORIGIN']);\nheader(\"Access-Control-Allow-Credentials: true\");",
+  "right": "$origin = $_SERVER['HTTP_ORIGIN'] ?? '';\nif (in_array($origin, ['https://app.example.com'], true)) {\n    header(\"Access-Control-Allow-Origin: $origin\");\n    header(\"Access-Control-Allow-Credentials: true\");\n    header(\"Vary: Origin\");\n}"
+ },
+ {
+  "id": "secrets",
+  "order": 9,
+  "title": "A key or password is where others can read it",
+  "summary": "Keys in the source, in the history, in the page, in logs and in answers.",
+  "cwe": [
+   798,
+   540,
+   532
+  ],
+  "free": "full",
+  "what": "A key stands where more people can read it than should: in the source, in an old commit, in the script of a page, in an app that people install, in a log or in an error message. Whoever finds it is, for the other\nservice, you. Programs search public repositories for keys all the time, so a key that was public for a minute counts as stolen.",
+  "refute": [
+   "It is an example: `changeme`, `xxx`, the sample key of a manual, a value for tests that opens nothing.",
+   "It is made to be public: a publishable key, the public key of a hosted database **with** rules in the database, the key for a map that is limited to one address.",
+   "It is a hash or a checksum, the id of a commit, a random name."
+  ],
+  "doom": [
+   "**Refused:** a key, a password or a private key in the source, recognised by its form or by the name it is stored under (B033).",
+   "**Refused:** a secret on its way into a request, a file, a page or a question to a model (B030). Keys for other servers stand in `needs net.key(...)`, and the program never sees them.",
+   "**Repaired:** `print` and `log` of a secret write `[REDACTED]`.",
+   "**Left to you:** a secret under a harmless name gets through, and the history of the repository is not looked at."
+  ],
+  "language": "python",
+  "wrong": "logger.info(\"sign-in failed: %s\", request.form)",
+  "right": "logger.info(\"sign-in failed for account %s\", account_id)"
+ },
+ {
+  "id": "crypto",
+  "order": 10,
+  "title": "Passwords and data are protected with the wrong tool",
+  "summary": "Fast hashes for passwords, random values that can be predicted, old ciphers, certificates nobody looks at.",
+  "cwe": [
+   916,
+   327,
+   328
+  ],
+  "free": "hints",
+  "what": "The program protects something, with a tool that does not do it: a password with a fast hash, a token from a generator whose next number can be calculated, a cipher that lets anybody change the text, an encrypted connection\nto whoever answers. It looks protected, and that is why nobody looks again.",
+  "refute": [
+   "MD5 or SHA-1 for a checksum against accidents, a cache, an ETag, or because another system asks for it, with nothing that depends on it.",
+   "The random value is for colours, games, waiting times or samples.",
+   "The certificate is switched off only in a test that is not shipped, or for an address on the same computer."
+  ],
+  "doom": [
+   "**Built in:** `password.hash` is Argon2id, `random.bytes` and `id.new` take the generator of the system, `hmac` and `secret.equals` are there. There is no other random function.",
+   "**Refused:** `hash` of a password (B034), a password in the source, an `hmac` whose key anybody can know (B032), a comparison that decides and is no `secret.equals` (B036).",
+   "**No switch:** certificates are always checked.",
+   "**Left to you:** Doom has no functions to encrypt data. What is in the database is readable for whoever has the file."
+  ],
+  "language": "php",
+  "wrong": "$hash = md5($salt . $password);",
+  "right": "$hash = password_hash($password, PASSWORD_DEFAULT);"
+ },
+ {
+  "id": "input",
+  "order": 11,
+  "title": "Data from outside is more than the program expects",
+  "summary": "Objects that run code when they are read, fields nobody asked for, documents that open files.",
+  "cwe": [
+   502,
+   915,
+   611
+  ],
+  "free": "hints",
+  "what": "The program takes data and trusts its form. Three kinds:\n\n- **Objects in place of data.** Some formats store whole objects, and reading them runs code: `pickle`, PHP `unserialize`, Java `ObjectInputStream`, YAML with all its features.\n- **Fields that nobody asked for.** The form has `name`, the request also has `role: \"admin\"`, and the program stores everything it gets. Mostly called mass assignment.\n- **Documents that act.** XML can name files and addresses that the reader opens. In JavaScript a key `__proto__` can change all objects at once.",
+  "refute": [
+   "The data is sealed with a key before it is read, and the seal is checked **first**.",
+   "Only the program itself writes the place, and nobody else can: say why.",
+   "A schema or a class for input throws unknown fields away: zod (`z.object` drops them), Pydantic, a DTO, `$fillable`, `permit(:name)`."
+  ],
+  "doom": [
+   "**No such thing:** there is no format that runs code when it is read, and no XML. `json.read[T]` and `json.parse[T]` give a struct with declared types.",
+   "**Refused:** a value of another type. A form field is always a text, and a statement names each column, so there is no way to store \"everything\".",
+   "**Left to you:** a field with the name `role` in a struct that you read from a request is there because you wrote it. What a value means, such as a negative amount, is a matter for a contract or an `if`."
+  ],
+  "language": "php",
+  "wrong": "$user->forceFill($request->all())->save();",
+  "right": "$user->fill($request->validate(['name' => 'required|string|max:80']))->save();"
+ },
+ {
+  "id": "supply",
+  "order": 12,
+  "title": "Foreign code gets in with the libraries or the build",
+  "summary": "Libraries with known flaws, scripts that run at installation, build steps that anybody can steer.",
+  "cwe": [
+   1395,
+   1357,
+   829
+  ],
+  "free": "full",
+  "what": "Much of the code in an app was written by people the author does not know. It comes in through libraries, through scripts that run when they are installed, through steps of the build, through containers, and today also through skills and servers for\nagents. One of them has a known flaw, or one is taken over, and it runs with all rights of yours, on the server, on your computer and where your keys for publishing are.",
+  "refute": [
+   "The library is only used for development or tests, and what it reads is the developer's own.",
+   "The part with the flaw is never called, or the flaw needs a setting that is not there.",
+   "The platform repaired it without a new number, as some Linux systems do."
+  ],
+  "doom": [
+   "**Smaller by design:** a library is text in Doom that `doom add` copies into the project, with its hash. It runs nothing at installation.",
+   "**Refused:** a library that reads a file, asks a server or sees a secret without naming it in `needs`, and without a person allowing it in the `Doomfile` (B010, B011).",
+   "**Shown:** `doom review OLD NEW` lists what a new version may do that the old one could not.",
+   "**Left to you:** the computer, the system, the proxy, and how the program is built and delivered."
+  ],
+  "language": "html",
+  "wrong": "<script src=\"https://cdn.example.com/chart@latest.js\"></script>",
+  "right": "<script src=\"/vendor/chart.js\"></script>"
+ },
+ {
+  "id": "settings",
+  "order": 13,
+  "title": "A setting leaves the door open",
+  "summary": "Debug mode, standard passwords, open storage, missing headers, services that listen for everybody.",
+  "cwe": [
+   16,
+   489,
+   1188
+  ],
+  "free": "full",
+  "what": "The code is fine, and the way it is set up is not. The debug mode shows the source, the database answers to the whole internet, the storage for uploads can be listed, the administrator is called `admin` with the password `admin`. Nobody has to find a flaw.\nPrograms that try such doors run all day.",
+  "refute": [
+   "The value is overwritten in production. Show where.",
+   "The file is for local work only, and its name or the README says so.",
+   "It is open on purpose: a public site, public pictures."
+  ],
+  "doom": [
+   "**Built in:** the server sends its protective headers and cookies by itself, listens on this computer only, and shows visitors a short text and never the source or a value. There is no debug mode.",
+   "**Refused:** a deployment whose program wants more than the `Deployfile` of the operator allows.",
+   "**Left to you:** everything outside of the program: the proxy, HTTPS, the system, the cloud, the container, backups."
+  ],
+  "language": "csharp",
+  "wrong": "app.UseDeveloperExceptionPage();",
+  "right": "if (app.Environment.IsDevelopment()) app.UseDeveloperExceptionPage();\nelse { app.UseExceptionHandler(\"/error\"); app.UseHsts(); }"
+ },
+ {
+  "id": "limits",
+  "order": 14,
+  "title": "The rules of the business can be walked around",
+  "summary": "Twice at the same time, a negative amount, a skipped step, as often as you like.",
+  "cwe": [
+   841,
+   362,
+   367
+  ],
+  "free": "none",
+  "what": "Every single request is allowed, and together they are not. A voucher is used twice, because two requests arrive at the same moment. An order has minus three pieces, and money comes back. Somebody calls the last step without the one before. Or somebody asks a thousand times for\nsomething that costs you money. No list of dangerous words finds this: it takes understanding what the program is for.",
+  "refute": [
+   "The database keeps the rule: a unique index, `CHECK (balance >= 0)`, `UPDATE ... WHERE used = false` with a look at the number of rows.",
+   "A lock, `SELECT ... FOR UPDATE`, a serialisable transaction with a repeat, or one single place that does all changes in turn.",
+   "The amount is calculated again on the server."
+  ],
+  "doom": [
+   "**Built in:** changes run one after the other, each as a whole or not at all, so two requests never read the same old value. Numbers do not wrap, and there are no fractions. Patterns take linear time. Steps, memory and sizes have an end.",
+   "**Checked:** `requires`, `ensures` and `keeps` say what must hold, and the machine stops a program that breaks it. `doom prove` shows where it always holds.",
+   "**The operator's:** `requests_per_minute` limits how often somebody asks.",
+   "**Left to you:** the rules themselves. Doom keeps the ones you write, and cannot know the one you forgot."
+  ],
+  "language": "python",
+  "wrong": "total = sum(item[\"price\"] * item[\"count\"] for item in request.json[\"items\"])",
+  "right": "class Line(BaseModel):\n    product: UUID\n    count: int = Field(ge=1, le=100)\n\nprices = shop.prices([line.product for line in lines])\ntotal = sum(prices[line.product] * line.count for line in lines)"
+ },
+ {
+  "id": "errors",
+  "order": 15,
+  "title": "When something goes wrong, the program does the wrong thing",
+  "summary": "An error opens the door, is swallowed, tells strangers too much, or leaves no trace.",
+  "cwe": [
+   636,
+   755,
+   390
+  ],
+  "free": "hints",
+  "what": "On the good way everything is right. Then the service for permissions does not answer, and the program goes on as if it had said yes. Or the signature does not fit, the error lands in an empty `catch`, and the payment counts. Or the error page shows\nthe statement and the password of the database. And when somebody tries all doors for a week, nothing of it is written anywhere.",
+  "refute": [
+   "A handler further up refuses after all. Look at middleware and at the framework: an error that nobody catches is a 500 and not a yes.",
+   "The value that is returned in case of an error is the safe one (`false`, nobody, empty).",
+   "What was swallowed does not matter: closing a file, a counter, a cache."
+  ],
+  "doom": [
+   "**Refused:** a check whose answer nobody reads (B041), and the use of a value that may be missing. What can fail is an `Option`, and `else` has to leave.",
+   "**Built in:** a request that stops changes nothing in the database. With `--audit` every effect is on record, and line breaks from outside stay on their line.",
+   "**Left to you:** what stands in the `else`. `?? true` compiles. Files, mails and requests to others are not undone. Nobody is told by itself."
+  ],
+  "language": "csharp",
+  "wrong": "var ok = signer.Verify(body, signature);\nShip(order);",
+  "right": "if (!signer.Verify(body, signature)) return Results.Unauthorized();\nShip(order);"
+ },
+ {
+  "id": "agents",
+  "order": 16,
+  "title": "A text gives orders to the model",
+  "summary": "A model reads something foreign, believes it, and has tools, keys or readers that let it do harm.",
+  "cwe": [
+   1427,
+   1426,
+   77
+  ],
+  "free": "hints",
+  "what": "A model cannot reliably tell the text it should work on from the instructions it should follow. Everything it reads can steer it: a mail, a web page, a ticket, a PDF, a name in a database. No wording of a prompt prevents that for sure. So the question\nis never \"can it be talked into something?\" but **\"what can it do then?\"**\n\nIt becomes dangerous when three things come together: the model reads something **foreign**, it can reach something **private**, and there is a way **out**, or a way to **change** something.",
+  "refute": [
+   "The tool can only do what the person in front of it may do anyway, and only for that person. The id comes from the session and not from the model.",
+   "A person confirms, and sees **what** exactly will happen.",
+   "The answer is shown as plain text, or checked against a schema with few values, and every value is harmless."
+  ],
+  "doom": [
+   "**Kept:** the answer of a model is text from outside. It becomes a bound value, an escaped text or one argument, and never code, and it chooses no server and no program.",
+   "**Refused:** a secret in a question (B030), and, with the modules `ai` and `chat`, a text about a person who is signed in without `personal.share` (B045).",
+   "**Built in:** tools for agents say who may call them, and get the name from the guard and not from the model. A query in them needs that name (B035).",
+   "**Left to you:** whether the answer is true, and what your program does with it. `if answer == \"refund\" { pay(...) }` lets a letter ask for money."
+  ],
+  "language": "tsx",
+  "wrong": "<div dangerouslySetInnerHTML={{ __html: marked(answer) }} />",
+  "right": "<Markdown components={{ img: () => null, a: ({ href }) => <code>{href}</code> }}>{answer}</Markdown>"
+ }
+]
