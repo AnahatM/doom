@@ -1,0 +1,31 @@
+/* The foot: all pages by name, and the name itself, on a field of heat that runs on below everything (glyphs.js). */
+.foot { position: relative; isolation: isolate; display: grid; grid-template-columns: var(--column-l) minmax(0, 1fr); gap: var(--space-7) var(--gutter); padding: var(--space-8) var(--edge) var(--space-5); overflow: clip; font-size: var(--size-small); color: var(--text-soft); background: var(--foot-ground); border-top: var(--line-thin) solid var(--line-strong); }
+.foot a { text-decoration-color: transparent; }
+.foot :is(a:hover, [aria-current]) { color: var(--accent); }
+.foot .pitch { margin: 0 0 var(--space-5); font-size: var(--size-text); }
+.foot .pitch b { color: var(--accent); }
+.by { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.35em; margin: 0; font-weight: var(--weight-strong); color: var(--accent); }
+.by a { text-decoration-color: var(--line-accent); }
+.by .hub { display: grid; place-items: center; width: var(--control); height: var(--control); }
+.by .icon { width: var(--icon-s); height: var(--icon-s); }
+.columns { display: grid; grid-template-columns: repeat(6, auto); justify-content: space-between; gap: var(--space-6) var(--space-5); }
+.columns p { margin: 0 0 var(--space-2); font-weight: var(--weight-bold); color: var(--accent); }
+.columns ul { list-style: none; margin: 0; padding: 0; }
+.columns a { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+.columns .gem { width: var(--icon-s); height: var(--icon-s); }
+.small-print { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--gutter); font-size: var(--size-label); }
+.small-print p { margin: 0; max-width: 75ch; }
+.small-print a { color: var(--accent); text-decoration-color: var(--line-accent); }
+.carved { grid-column: 1 / -1; position: relative; line-height: 0; color: var(--name-top); cursor: crosshair; }
+.carved svg { width: 100%; height: auto; overflow: visible; }
+/* The picture is larger than the letters by 26 of 358 parts on each side, for the hollow around them (wordmark.js). */
+.carved canvas { position: absolute; left: -7.263%; top: -26%; width: 114.525%; height: 152%; }
+.carved.lit svg { visibility: hidden; }
+.last { grid-column: 1 / -1; justify-self: center; margin: 0; font-family: var(--font-code); font-size: var(--size-code); font-weight: var(--weight-strong); text-align: center; color: var(--accent); }
+
+@media (max-width: 64rem) { .foot { grid-template-columns: minmax(0, 1fr); gap: var(--space-7); } }
+@media (max-width: 42rem) {
+  .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .columns a { min-height: var(--control); padding: 0; }
+  .small-print { grid-template-columns: minmax(0, 1fr); }
+}

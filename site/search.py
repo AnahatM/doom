@@ -6,7 +6,7 @@ in the same order. The page loads both when somebody opens the search, the small
 import html, json, re
 
 # In the order of the filter in search.js.
-KINDS = ["guide", "function", "code", "recipe", "spec"]
+KINDS = ["guide", "function", "code", "recipe", "spec", "site"]
 
 def plain(markup):
     """The words of a piece of a page, without its markup."""
@@ -19,7 +19,7 @@ def sections(text):
     return [("", "", parts[0]), *zip(parts[1::3], parts[2::3], parts[3::3])]
 
 def index(pages):
-    """pages: [name, title, long title, kind, about, text, ready], where `ready` is a list of [name, id, text, also, title] that a page
+    """pages: [address, title, long title, kind, about, text, ready], where `ready` is a list of [name, id, text, also, title] that a page
     gives instead of its headings."""
     names, texts, listed = [], [], []
     for at, (page, title, long, kind, about, text, ready) in enumerate(pages):

@@ -3,7 +3,9 @@
 // while the page can be seen, and stands still for people who ask for less motion. Without WebGL 2, or where the
 // processor would have to do the work of a graphics card, the page keeps its plain gradients.
 
+import { places } from "./calm.js";
 import { translated } from "./shaders.js";
+import { number } from "./tokens.js";
 
 const HEAD = `#version 300 es
 precision highp float; precision highp sampler2D;
@@ -33,7 +35,7 @@ const PASSES = {
   settle: `out vec4 o; void main() {
     float l = texture(b, uv - vec2(px.x, 0)).x, r = texture(b, uv + vec2(px.x, 0)).x, d = texture(b, uv - vec2(0, px.y)).x, u = texture(b, uv + vec2(0, px.y)).x;
     o = vec4(texture(a, uv).xy - .5 * vec2(r - l, u - d), 0, 1); }`,
-  show: `uniform vec2 size; uniform float time, flare, scroll; uniform vec4 rings[6]; out vec4 o;
+  show: `uniform vec2 size; uniform float time, flare, scroll, day; uniform vec4 rings[6], words[16]; uniform float reach; out vec4 o;
     float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
       return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -74,6 +76,22 @@ const PASSES = {
       float vein = pow(1. - abs(2. * cloud(at * vec2(ratio, 1) * 5. + flow * .0016 + time * .04) - 1.), 9.);
       smoke += vec3(.5, 1., .15) * vein * min(dense * 1.6, 1.) * .5;
       vec3 c = vec3(.016, .078, .043) + light + smoke + vec3(.6, 1., .2) * ringed * .42 * mix(1., .45, smoothstep(.2, .95, scroll)) + vec3(.03, .2, .08) * haze * .22 * calm;
+      // By day the same light is ink on pale paper: what shone is now a stain, lime where it is thin and deep green where it is dense.
+      float lit = dot(light * 1.15 + smoke * .9, vec3(.25, .5, .25)) + ringed * .16 * mix(1., .45, smoothstep(.2, .95, scroll));
+      vec3 paper = vec3(.957, .98, .902) - haze * vec3(.05, .012, .07) * calm;
+      vec3 ink_ = mix(vec3(.80, 1., .36), vec3(.60, .93, .10), smoothstep(.1, .55, lit)); ink_ = mix(ink_, vec3(.10, .50, .16), smoothstep(.62, 1.5, lit));
+      vec3 dayly = mix(paper, ink_, smoothstep(.015, .5, lit) * .92);
+      c = mix(c, dayly, day);
+      // Around words all of it grows calm. The way from calm to bright is long and has no corner, so there is nothing to see of it.
+      float loud = 1.;
+      for (int i = 0; i < 16; i++) {
+        vec2 away = max(abs(uv - words[i].xy) - words[i].zw, 0.) * vec2(ratio, 1);
+        float near_ = clamp(1. - length(away) / reach, 0., 1.);
+        loud *= 1. - near_ * near_ * near_ * (near_ * (near_ * 6. - 15.) + 10.) * step(.0001, words[i].z);
+      }
+      vec3 rest = mix(vec3(.012, .066, .035), vec3(.957, .98, .902), day);
+      // On a narrow screen the beam has no way around the words, so it rests more there.
+      c = mix(rest, c, mix(mix(.22, .5, smoothstep(.7, 1.3, ratio)), 1., loud));
       o = vec4(c + (hash(gl_FragCoord.xy + fract(time)) - .5) / 128., 1); }`,
 };
 
@@ -243,6 +261,13 @@ export async function shine(canvas) {
     next();
   };
 
+  /** Where words stand on the screen, for the shader: their middle and half of their size, from the lower left. */
+  function words() {
+    const found = new Float32Array(64);
+    places(document, 16, number("calm-reach")).forEach(([left, top, wide, high], i) => found.set([(left + wide / 2) / innerWidth, 1 - (top + high / 2) / innerHeight, wide / 2 / innerWidth, high / 2 / innerHeight], i * 4));
+    return found;
+  }
+
   let before = 0;
   let slow = 0;
   function draw(now) {
@@ -273,19 +298,22 @@ export async function shine(canvas) {
       for (const r of rings) r[2] += passed;
       flare *= Math.exp(-passed * 3.2);
     }
-    pass("show", null, ink.now, flow.now, { size: [canvas.width, canvas.height], time, flare: still.matches ? 0 : flare, scroll: scrollY / innerHeight, "rings[0]": rings.flat() });
+    pass("show", null, ink.now, flow.now, { size: [canvas.width, canvas.height], time, flare: still.matches ? 0 : flare, scroll: scrollY / innerHeight, day: document.documentElement.dataset.theme === "light" ? 1 : 0, "rings[0]": rings.flat(), "words[0]": words(), reach: number("calm-reach") / innerHeight });
     if (!still.matches) next();
   }
   measure();
+  document.body.classList.add("drawn");
   next();
   addEventListener("resize", () => { measure(); next(); });
   addEventListener("scroll", next, { passive: true });
   document.addEventListener("visibilitychange", next);
   still.addEventListener("change", next);
+  document.addEventListener("theme", next);
   canvas.addEventListener("webglcontextlost", () => {
     cancelAnimationFrame(frame);
     next = () => {};
     burst = () => {};
     canvas.remove();
+    document.body.classList.remove("drawn");
   });
 }

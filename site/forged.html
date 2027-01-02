@@ -1,0 +1,15 @@
+<div class="rig pane" id="rig">
+    <ol class="tape" aria-label="Bytecode written by hand">
+      <li><code>CONST "q"</code><span>a text from the program</span></li>
+      <li><code>CALLB input</code><span>a text from a stranger</span></li>
+      <li><code>MKLIST 0</code><span>no parameters</span></li>
+      <li class="hit"><code>CALLB db.query</code><span>run the text as SQL</span></li>
+      <li class="never"><code>RET</code><span>never reached</span></li>
+    </ol>
+    <div class="core">
+      <p>Stack</p>
+      <ul class="stack" aria-live="polite"><li><code>[ ]</code><b>trusted</b></li><li class="foreign"><code>"SELECT * FROM users"</code><b>untrusted</b></li></ul>
+      <button type="button" id="replay" class="button deep small">Run it again</button>
+    </div>
+    <div class="stop"><p class="word refused" data-word="Stopped">Stopped</p><p><code>DOOMED[R031]</code> A stranger's text was about to run as code. The machine stopped it before the database saw it.</p></div>
+  </div>

@@ -1,0 +1,218 @@
+/* The shapes that a section outside of the documentation can have, each for one kind of content. README.md says which one is for what,
+   and no page has the same one twice in a row. */
+/* Grounds: light that falls through glass, and a lime one */
+.on-light { background: var(--lit-ground); }
+.section-head > .gem { grid-column: 1 / -1; width: var(--icon-xl); height: var(--icon-xl); }
+
+/* Glass: clear, with a bright edge where the light comes from and a dark one opposite. It leans a little towards the pointer (touch.js). */
+.glass { position: relative; background: var(--glass); box-shadow: var(--shadow-glass); transform: perspective(48rem) rotateX(calc(var(--ty, 0) * var(--lean))) rotateY(calc(var(--tx, 0) * var(--lean) * -1)); transition: transform var(--slow) var(--ease); }
+.glass::before { content: ""; position: absolute; inset: 0; padding: var(--line-thin); pointer-events: none; background: var(--glass-rim); -webkit-mask: var(--mask-rim); -webkit-mask-composite: xor; mask: var(--mask-rim); mask-composite: exclude; }
+.glass.leans { transition-duration: var(--fast); }
+
+/* A mosaic: tiles of different sizes, each with its own picture */
+.mosaic { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--cards); }
+.tile { grid-column: span 4; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; padding: var(--space-4); color: var(--text); }
+.tile.w3 { grid-column: span 3; } .tile.w8 { grid-column: span 8; } .tile.w12 { grid-column: 1 / -1; }
+.tile .shows { flex: 1; display: grid; align-content: center; min-width: 0; padding: var(--space-3) 0; }
+.tile .tells { display: flex; flex-direction: column; gap: var(--space-2); }
+.tile.wide { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: var(--space-6); align-items: center; }
+.tile.w12 { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+.tile.w3 :is(.two-of, .grid-of, .three-of) { gap: var(--space-5); }
+.tile.w3 .end { gap: var(--space-2); padding: var(--space-2) var(--space-3); white-space: nowrap; }
+.tile.w3 .large-one { width: var(--station); height: var(--station); }
+.tile.w3 .columns-of > i { min-width: var(--space-2); }
+.tile h3 { font-size: var(--size-text); }
+.tile h3 a { text-decoration: none; }
+.tile h3 a::after { content: "\2192"; margin-left: 0.4em; color: var(--accent); transition: margin var(--fast); }
+.tile h3 a:hover { color: var(--accent); }
+.tile h3 a:hover::after { margin-left: 0.7em; }
+.tile p { margin: 0; font-size: var(--size-small); line-height: 1.5; color: var(--text-soft); }
+.tile pre { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); font-size: var(--size-code-small); line-height: var(--leading-code); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--code-glass); border-left: var(--line-thick) solid var(--accent); }
+.groups > .tabs { margin-bottom: var(--space-5); }
+/* Whoever comes here by an address sees the selector too. */
+.group { scroll-margin-top: calc(var(--bar-high) + var(--control) + var(--space-7)); }
+.group > .section-head { grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4); align-items: baseline; margin-bottom: var(--space-4); }
+.group > .section-head h2 { grid-column: auto; font-size: var(--size-large); }
+.group > .section-head p { font-size: var(--size-text); }
+/* A section with much in it stands closer, and its heading is smaller. */
+.section.close { padding-block: var(--space-7); }
+.close > .section-head { margin-bottom: var(--space-5); }
+.close > .section-head h2 { font-size: var(--size-large); }
+.close > .section-head p { font-size: var(--size-text); }
+
+/* What the pictures are made of (pictures.py) */
+.pic { display: block; max-width: 100%; height: auto; margin: 0 auto; overflow: visible; fill: none; stroke: none; font-family: var(--font-sans); font-size: 14px; font-weight: var(--weight-strong); --kind: var(--accent); }
+.pic.slim { display: none; }
+.pic text { fill: var(--text); }
+.pic .soft { fill: var(--text-quiet); font-weight: var(--weight-text); }
+.pic .p-code { font-family: var(--font-code); font-size: 12.5px; }
+.pic .p-strong { font-weight: var(--weight-bold); }
+.pic g[class*="is-"] .p-code:not(.soft) { fill: var(--kind); }
+.p-box { fill: var(--veil); stroke: var(--line-strong); stroke-width: 1.2; }
+.p-box.deep { fill: var(--surface-code); }
+.p-box.lit { fill: var(--wash-strong); stroke: var(--line-accent); }
+.p-line { stroke: var(--line-strong); stroke-width: 1.5; }
+.p-way { stroke: var(--line-strong); stroke-width: 1.8; }
+.p-way[class*="is-"] { stroke: var(--kind); }
+.p-heavy { stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.p-chip { fill: color-mix(in srgb, var(--kind) 18%, transparent); stroke: var(--kind); stroke-width: 1.2; }
+.p-bar { stroke: var(--kind); stroke-width: 5; }
+.p-dot { fill: var(--text-soft); } .p-dot.quiet { fill: var(--line-strong); } .p-dot[class*="is-"], g[class*="is-"] > .p-dot { fill: var(--kind); }
+.p-sign { stroke: var(--kind); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.p-fill { fill: color-mix(in srgb, var(--accent) 62%, transparent); transform-box: fill-box; transform-origin: 50% 100%; }
+.p-run { fill: color-mix(in srgb, var(--kind) 70%, transparent); }
+.p-area { fill: color-mix(in srgb, var(--kind) 20%, transparent); }
+.p-band { fill: color-mix(in srgb, var(--sealed) 12%, transparent); }
+
+/* A picture plays once, when it is seen, and again when somebody asks for it with the pointer. */
+.waits :is(.come, .grows, .draws) { opacity: 0.25; }
+.plays .come { animation: come var(--slow) var(--ease) both; }
+.plays .leaves { animation: leave var(--slow) var(--ease) both; }
+.leaves { opacity: 0.35; }
+.plays .grows { animation: rise var(--slow) var(--ease) both; }
+.plays .draws { stroke-dasharray: 1; animation: draw var(--slow) var(--ease) both; }
+.plays .turns-round { transform-origin: 96px 94px; animation: round-once calc(var(--slow) * 3) var(--ease) both; }
+.pic .travels { offset-path: path("M60 70H580V132H60z"); }
+.plays .travels { animation: travel calc(var(--slow) * 6) var(--ease) both; }
+.plays .d1 { animation-delay: calc(var(--beat) * 1); } .plays .d2 { animation-delay: calc(var(--beat) * 2); } .plays .d3 { animation-delay: calc(var(--beat) * 3); } .plays .d4 { animation-delay: calc(var(--beat) * 4); } .plays .d5 { animation-delay: calc(var(--beat) * 5); }
+.plays .d6 { animation-delay: calc(var(--beat) * 6); } .plays .d7 { animation-delay: calc(var(--beat) * 7); } .plays .d8 { animation-delay: calc(var(--beat) * 8); } .plays .d9 { animation-delay: calc(var(--beat) * 9); }
+@keyframes come { from { opacity: 0.25; translate: 0 8px; } to { opacity: 1; } }
+@keyframes leave { from { opacity: 1; } to { opacity: 0.35; } }
+@keyframes rise { from { opacity: 0.25; scale: 1 0.3; } to { opacity: 1; } }
+@keyframes draw { from { opacity: 0.25; stroke-dashoffset: 0; } 1% { opacity: 1; stroke-dashoffset: 1; } to { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes round-once { from { rotate: -330deg; } }
+@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+/* Two windows with the same page: what one pins is on both (mosaic.js) */
+.twins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cards); align-self: center; }
+.twin { display: flex; flex-direction: column; min-width: 0; background: var(--code-glass); border: var(--line-thin) solid var(--line-strong); }
+.twin > b { padding: var(--space-2) var(--space-4); font-size: var(--size-small); border-bottom: var(--line-thin) solid var(--line); color: var(--text-quiet); }
+.twin form { display: flex; gap: var(--space-2); padding: var(--space-4) var(--space-4) 0; }
+.twin input { flex: 1; min-width: 0; min-height: var(--control-small); padding: 0 var(--space-3); font: inherit; color: var(--ink); background: var(--field-ground); border: var(--line-thin) solid var(--line-strong); }
+.twin ul { list-style: none; margin: 0; padding: var(--space-4); display: grid; gap: var(--space-2); align-content: start; }
+.twin li { padding: var(--space-2) var(--space-3); overflow-wrap: anywhere; background: var(--veil); border-left: var(--line-thick) solid var(--accent); }
+.twin .fresh { animation: come var(--slow) var(--ease), fresh calc(var(--slow) * 4) var(--ease); }
+@keyframes fresh { from { background: color-mix(in srgb, var(--sealed) 50%, transparent); } }
+
+/* A promise in two versions, with what `doom prove` says about each */
+.promise { display: grid; gap: var(--space-2); }
+.promise .pane-of { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cards); align-items: center; }
+.promise .pane-of samp { grid-column: 1 / -1; }
+.promise samp { padding: var(--space-3) var(--space-4); font-size: var(--size-code); line-height: var(--leading-code); white-space: pre-wrap; color: var(--text); background: var(--answer-glass); border-left: var(--line-heavy) solid var(--kind); }
+
+/* A wide diagram keeps its room, and its words go below it. */
+@media (max-width: 84rem) {
+  .tile.w8.wide:has(.labelled, .table-of) { display: flex; }
+  .tile.w8.wide:has(.labelled, .table-of) > * { width: 100%; }
+  .mosaic > .tile.w3 { grid-column: span 6; }
+}
+@media (max-width: 58rem) {
+  .mosaic > .tile { grid-column: span 6; }
+  .mosaic > .wide { grid-column: 1 / -1; }
+}
+@media (max-width: 36rem) {
+  .mosaic > .tile { grid-column: 1 / -1; }
+  .pic:has(+ .slim) { display: none; }
+  .pic.slim { display: block; }
+  .tile.wide { display: flex; align-items: stretch; }
+  .tile > pre { font-size: var(--size-code-small); }
+  .twins { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A round trip: the drawing stays in sight, and the steps beside it say what happens */
+.trip-of { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--space-5) var(--gutter); align-items: start; }
+.trip-of .stage { position: sticky; top: calc(var(--bar-high) + var(--space-5)); display: grid; justify-items: center; gap: var(--space-4); }
+.trip { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8) var(--space-7); width: 100%; max-width: 38em; padding: var(--space-7) 0 var(--space-3); justify-items: center; }
+.trip .part > i { width: calc(var(--station) * 1.25); height: calc(var(--station) * 1.25); }
+.trip .part { position: relative; z-index: var(--layer-front); }
+.trip .part:nth-of-type(3) { grid-column: 1 / -1; }
+.trip .part:not(:nth-of-type(3)) > b { order: -1; }
+.left-over { position: absolute; left: 0; top: 0; z-index: var(--layer-over); width: 2em; margin: -0.75em 0 0 -1em; text-align: center; font-weight: var(--weight-black); font-size: var(--size-text); line-height: 1.5; color: var(--ink); }
+.legs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); counter-reset: station; }
+.legs li { counter-increment: station; min-width: 0; }
+.legs button { position: relative; display: grid; gap: var(--space-1); width: 100%; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-7); font: inherit; text-align: left; color: var(--text-soft); background: none; border: 0; border-left: var(--line-heavy) solid var(--line-strong); cursor: pointer; }
+.legs button::before { content: counter(station); position: absolute; left: var(--space-4); top: var(--space-3); font-weight: var(--weight-black); font-stretch: var(--stretch-wide); font-size: var(--size-title); line-height: var(--leading-title); color: var(--text-quiet); }
+.legs b { font-size: var(--size-title); font-weight: var(--weight-bold); font-stretch: var(--stretch-some); line-height: var(--leading-title); color: var(--ink); }
+.legs button:hover { background: var(--wash); }
+.legs [aria-current="step"] { background: var(--wash); border-color: var(--accent); }
+.legs [aria-current="step"]::before { color: var(--accent); }
+.legs pre { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3) var(--space-7); font-size: var(--size-code); line-height: var(--leading-code); white-space: pre-wrap; overflow-wrap: anywhere; border-left: var(--line-heavy) solid var(--line-strong); }
+.legs pre { color: var(--text-soft); }
+.legs pre[class] { border-color: var(--kind); }
+.legs samp { font-family: inherit; }
+
+/* Tools around an agent. Nine places, so that the same ring fits on a phone. */
+.orbit { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6) var(--gutter); align-items: start; }
+.orbit .ring { position: relative; }
+.seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); }
+.seats > button { position: relative; display: grid; justify-items: center; align-content: end; gap: var(--space-1); aspect-ratio: 1.12; min-width: 0; padding: var(--space-3); font: inherit; color: var(--text); border: 0; cursor: pointer; }
+.seats > button:nth-child(5) { grid-column: 3; }
+.seats code { font-weight: var(--weight-bold); font-size: var(--size-small); }
+.seats span { font-size: var(--size-small); color: var(--text-quiet); }
+.seats em { position: absolute; right: var(--space-2); top: var(--space-2); padding: 0 var(--space-2); font-size: var(--size-label); font-weight: var(--weight-strong); color: var(--repaired); background: color-mix(in srgb, var(--repaired) 16%, transparent); }
+.centre { position: absolute; inset: 0; margin: auto; width: 23%; aspect-ratio: 1; }
+.call > p { font-size: var(--size-lead); color: var(--text-soft); }
+.call .code { margin-bottom: var(--space-3); }
+.call .answer { border-left: var(--line-heavy) solid var(--kind); }
+.call .answer pre { max-height: var(--editor-high); }
+
+/* One of some ways, with its words on the left and what to copy on the right */
+.connects [role="tabpanel"] { display: grid; grid-template-columns: var(--column-l) minmax(0, 1fr); gap: var(--space-4) var(--gutter); align-items: start; margin-top: var(--space-5); }
+.connects [role="tabpanel"] p { color: var(--text-soft); }
+
+/* Cards that turn. Without the script both sides stand below each other. */
+.choice-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); align-items: center; margin-bottom: var(--space-5); }
+.deck { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: 1fr; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column-l)), 1fr)); gap: var(--cards); }
+.turns { display: grid; width: 100%; height: 100%; padding: 0; font: inherit; text-align: left; color: inherit; background: none; border: 0; cursor: pointer; }
+.turns > span { display: flex; flex-direction: column; gap: var(--space-3); min-height: var(--card-high); padding: var(--space-4) var(--space-5) var(--space-5); overflow-wrap: anywhere; }
+.turns small { font-size: var(--size-label); font-weight: var(--weight-strong); }
+.turns code { padding: 0; background: none; font-size: var(--size-code); font-weight: var(--weight-strong); }
+.front { color: var(--text); background: var(--glass), var(--ground-lift); box-shadow: inset var(--line-heavy) 0 0 var(--refused), var(--shadow-glass); }
+.front small { color: var(--refused); }
+.front code { text-decoration: line-through; text-decoration-color: var(--refused); text-decoration-thickness: var(--line-thick); }
+.back { color: var(--text); background: var(--glass), var(--ground-lift); box-shadow: inset var(--line-heavy) 0 0 var(--sealed), var(--shadow-glass); }
+.back small { color: var(--sealed); }
+.turning .turns { perspective: 48rem; }
+.turning .turns > span { grid-area: 1 / 1; backface-visibility: hidden; transition: transform var(--slow) var(--ease), visibility var(--slow); }
+.turning .back { transform: rotateY(180deg); visibility: hidden; }
+.turning [aria-pressed="true"] .front { transform: rotateY(-180deg); visibility: hidden; }
+.turning [aria-pressed="true"] .back { transform: none; visibility: visible; }
+.turning .front::after { content: "\21bb"; margin-top: auto; align-self: flex-end; font-size: var(--size-title); line-height: 1; color: var(--text-quiet); }
+.turning .turns:hover .front { transform: rotateY(-8deg); }
+.turning .turns[aria-pressed="true"]:hover .front { transform: rotateY(-180deg); }
+
+/* A question and what a person sees before the answer */
+.talk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--gutter); margin-bottom: var(--space-5); }
+.bubble { padding: var(--space-5); }
+.bubble .who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); max-width: none; color: var(--text-quiet); }
+.bubble .who b { color: var(--ink); font-weight: var(--weight-bold); }
+.bubble .who code { padding: 0; background: none; color: var(--accent); }
+.bubble .then { margin: var(--space-5) 0 0; padding-top: var(--space-4); border-top: var(--line-thin) solid var(--line-strong); color: var(--text-soft); }
+
+/* One large number, and what it means */
+.vast { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-4) var(--gutter); align-items: center; margin-bottom: var(--space-7); }
+.vast .number { margin: 0; max-width: none; font-weight: var(--weight-black); font-stretch: var(--stretch-wide); font-size: var(--size-number); line-height: 0.85; letter-spacing: var(--tracking-tight); background: var(--stone-words); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vast h2 { font-size: var(--size-large); }
+.vast p:last-child { margin: var(--space-3) 0 0; color: var(--text-soft); }
+.card.glass { border: 0; }
+.card code { font-size: var(--size-code); }
+
+@media (max-width: 52rem) {
+  .trip-of, .orbit, .talk, .connects [role="tabpanel"] { grid-template-columns: minmax(0, 1fr); }
+  .trip-of .stage { position: static; }
+  .orbit .ring { max-width: 35.2rem; width: 100%; justify-self: center; }
+}
+@media (max-width: 36rem) {
+  .promise .pane-of { grid-template-columns: minmax(0, 1fr); }
+  .seats { gap: var(--space-2); }
+  .seats span { display: none; }
+  .seats > button { padding: var(--space-1); }
+  .seats code { font-size: var(--size-code); }
+  .seats em { position: static; padding: 0 var(--space-1); background: none; line-height: 1.2; }
+  .vast { grid-template-columns: minmax(0, 1fr); }
+  .trip { gap: var(--space-7) var(--space-5); }
+  .trip .part > i { width: var(--station); height: var(--station); }
+  /* The cards lie in a row that a thumb moves. */
+  .deck { grid: auto / auto-flow 78%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: calc(-1 * var(--edge)); padding: 0 var(--edge) var(--space-5); scroll-padding: var(--edge); }
+  .deck > li { scroll-snap-align: start; }
+}

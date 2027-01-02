@@ -1,0 +1,57 @@
+{{masthead}}
+  <h1>From your source to the machine that checks it</h1>
+  <p>Doom compiles to bytecode, seals it, judges it and runs it on its own machine. Here is one program on its whole way. Every line below is what the commands printed when this page was built.</p>
+</header>
+<div class="passage">
+  <ol class="gates" aria-label="Three gates">{{gates}}</ol>
+  <ol class="journey">{{stages}}</ol>
+</div>
+
+<ul class="laws on-raised">
+  <li>{{gem:key}}<b>Every value labelled</b></li>
+  <li>{{gem:shield}}<b>Every effect checked</b></li>
+  <li>{{gem:medal}}<b>Every program sealed</b></li>
+  <li>{{gem:stop}}<b>No off switch</b></li>
+</ul>
+
+<section class="section on-light" aria-labelledby="forged">
+  <header class="section-head"><h2 id="forged">Forged? Doomed anyway</h2><p>Skip the compiler. Write the bytecode by hand. Seal it yourself. It still ends here.</p></header>
+{{forged}}</section>
+
+<section class="section" aria-labelledby="both">
+  <header class="section-head"><h2 id="both">Compiled, and then interpreted</h2><p>The machine is the reason why the rules hold.</p></header>
+  <div class="talk">
+    <div class="bubble glass"><p class="who">{{gem:stamp}}<b><code>doom build</code></b></p><p>Compiles your source to bytecode, a small language of 25 kinds of instruction. No C compiler is needed, and no native code of a program ever runs.</p></div>
+    <div class="bubble glass"><p class="who">{{gem:chip}}<b><code>doom run</code></b></p><p>Judges that bytecode and runs it on a stack machine written in Rust. It carries the label of each value beside the value, and asks for it before every effect.</p></div>
+  </div>
+  <p class="link-row"><a href="docs/architecture">Architecture</a> <a href="docs/performance">What that costs</a></p>
+</section>
+
+<section class="section on-raised" aria-labelledby="made">
+  <header class="section-head"><h2 id="made">How it was built</h2><p>The text first, then everything twice, and then we tried to break it.</p></header>
+  <ol class="path">{{made}}</ol>
+</section>
+
+<section class="section on-lift" id="lineage" aria-labelledby="lineage-title">
+  <header class="section-head"><h2 id="lineage-title">Lineage</h2><p>The best ideas of seven languages. One machine to enforce them.</p></header>
+  <ul class="lineage">
+    <li><b>Rust</b><span>Familiar syntax. No null, no memory bugs.</span></li>
+    <li><b>Rattle</b><span>Contracts, proved or checked.</span></li>
+    <li><b>Blood</b><span>Tests that find their own values.</span></li>
+    <li><b>Ur/Web</b><span>Safe queries and pages.</span></li>
+    <li><b>Pony</b><span>No power without permission.</span></li>
+    <li><b>Jif</b><span>Data that knows its owner.</span></li>
+    <li><b>Erlang</b><span>One request fails. The server stays up.</span></li>
+    <li><b>Doom</b><span>All of it, enforced by the machine.</span></li>
+  </ul>
+</section>
+
+<section class="topic">
+  <h2>What it is built on</h2>
+  <div>
+    <dl class="pairs">{{parts}}</dl>
+    <p>Every crate of Doom forbids unsafe code. SQLite is written in C and is the one large part that is not Rust.</p>
+  </div>
+</section>
+
+<section class="oath"><p>Every value has a past.<br>The machine remembers.</p></section>

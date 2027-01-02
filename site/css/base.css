@@ -1,0 +1,65 @@
+/* The ground of every page: fonts, the plain elements, focus, and what only screen readers get. */
+@font-face { font-family: Archivo; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url(fonts/martian-mono.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
+/* What stands in until a font arrives has the same width and height, so the text does not jump. */
+@font-face { font-family: "Archivo Stand-in"; src: local("Arial"), local("Liberation Sans"); font-weight: 100 600; size-adjust: 98.6%; ascent-override: 89.2%; descent-override: 21.3%; line-gap-override: 0%; }
+@font-face { font-family: "Archivo Stand-in"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); font-weight: 700 900; font-stretch: 62% 107%; size-adjust: 98%; ascent-override: 89.8%; descent-override: 21.4%; line-gap-override: 0%; }
+@font-face { font-family: "Archivo Stand-in"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); font-weight: 700 900; font-stretch: 108% 118%; size-adjust: 118%; ascent-override: 74.6%; descent-override: 17.8%; line-gap-override: 0%; }
+@font-face { font-family: "Archivo Stand-in"; src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold"); font-weight: 700 900; font-stretch: 119% 125%; size-adjust: 134%; ascent-override: 65.7%; descent-override: 15.7%; line-gap-override: 0%; }
+@font-face { font-family: "Mono Stand-in"; src: local("Consolas"); size-adjust: 127.3%; ascent-override: 78.6%; descent-override: 15.7%; line-gap-override: 0%; }
+
+*, *::before, *::after { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+:is(pre, nav, ul, .contents, .table, textarea):hover { scrollbar-color: var(--line-accent) transparent; }
+html { overflow-x: clip; scroll-behavior: smooth; scroll-padding-top: calc(var(--bar-high) + var(--space-5)); -webkit-text-size-adjust: 100%; }
+body { margin: 0; overflow-x: clip; background: var(--ground); color: var(--text); font: var(--weight-text) var(--size-text)/var(--leading-text) var(--font-sans); }
+h1, h2, h3 { margin: 0; color: var(--ink); text-wrap: balance; }
+h1 { font-size: var(--size-page); font-weight: var(--weight-black); font-stretch: var(--stretch-wide); line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); }
+h2 { font-size: var(--size-section); font-weight: var(--weight-black); font-stretch: var(--stretch-wide); line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); }
+h3 { font-size: var(--size-title); font-weight: var(--weight-bold); font-stretch: var(--stretch-some); line-height: var(--leading-title); letter-spacing: var(--tracking-title); }
+p { margin: 0 0 1em; max-width: var(--measure); text-wrap: pretty; }
+b, strong { font-weight: var(--weight-strong); }
+i, em { font-style: normal; }
+/* Every link has a thin line below it, and it grows strong under the pointer. */
+a { color: inherit; text-decoration: underline; text-decoration-thickness: from-font; text-underline-offset: 0.22em; text-decoration-color: var(--line-accent); }
+a:hover { text-decoration-color: currentColor; }
+img { max-width: 100%; height: auto; }
+code, pre, samp, textarea, kbd { font-family: var(--font-code); font-variant-ligatures: none; }
+samp { font-size: inherit; }
+kbd { padding: 0.3em 0.45em; font-size: var(--size-code-small); font-weight: var(--weight-strong); line-height: 1; color: var(--text-quiet); background: var(--veil); border: var(--line-thin) solid var(--line-strong); }
+:is(p, li, dd, dt, td, h3, summary, :is(p, li, dd, td) > a) > code { padding: 0.1em 0.35em; font-size: 0.84em; background: var(--veil); overflow-wrap: anywhere; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+::selection { background: var(--wash-strong); }
+::placeholder { color: var(--text-quiet); opacity: 1; }
+:focus-visible { outline: var(--line-thick) solid var(--accent-soft); outline-offset: var(--line-heavy); }
+a, button, summary { transition: color var(--fast), background-color var(--fast), border-color var(--fast), text-decoration-color var(--fast); }
+
+[hidden]:not([hidden="until-found"]) { display: none !important; }
+[hidden="until-found"] { padding: 0 !important; margin: 0 !important; }
+.hide { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -100vw; z-index: var(--layer-skip); padding: var(--space-3) var(--space-4); background: var(--ground); }
+.skip:focus { left: var(--space-2); top: var(--space-2); }
+@media (scripting: none) { .scripted { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Lines for controls, and stones for pages (gems.py): two kinds of glass, and how bright each facet is */
+.icon { display: block; flex: none; width: var(--icon-m); height: var(--icon-m); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: miter; stroke-linecap: square; }
+.gem { display: block; flex: none; width: var(--icon-l); height: var(--icon-l); overflow: visible; stroke: var(--glass-edge); stroke-width: 0.45; stroke-linejoin: round; }
+.lit-1 { fill: var(--lit-1); } .lit-2 { fill: var(--lit-2); } .lit-3 { fill: var(--lit-3); } .lit-4 { fill: var(--lit-4); } .lit-face { fill: var(--lit-5); } .lit-low { fill: var(--lit-6); }
+.deep-1 { fill: var(--deep-1); } .deep-2 { fill: var(--deep-2); } .deep-3 { fill: var(--deep-3); } .deep-4 { fill: var(--deep-4); } .deep-face { fill: var(--deep-5); } .deep-low { fill: var(--deep-6); }
+
+/* Colours with a meaning: a part says what it is, and everything in it takes that colour from --kind. */
+.is-untrusted { --kind: var(--untrusted); } .is-secret { --kind: var(--secret); } .is-personal { --kind: var(--personal); } .is-trusted { --kind: var(--trusted); }
+.is-refused { --kind: var(--refused); } .is-repaired { --kind: var(--repaired); } .is-sealed { --kind: var(--sealed); }
+.is-compiler { --kind: var(--by-compiler); } .is-judge { --kind: var(--by-judge); } .is-runtime { --kind: var(--by-runtime); }
+
+/* A link that is all of its line gets `.alone` from the build (common.py). For a thumb it is as large as a button. Inside of a
+   sentence a link stays a word. */
+@media (pointer: coarse) {
+  .alone > a:not(.card), :is(.crumbs, .contents, .here, .by, .logos, .codes, .jumps, .answers, .link-row, .version, .starts, .after, .section-head, .where, .tile h3, .facts, .site-map, .entries, .point) a { display: inline-flex; align-items: center; min-width: var(--control); min-height: var(--control); }
+  :is(.contents, .here) a { display: flex; }
+  .brand, .how-to > a, .plain-button, .opens > summary, details > summary { display: flex; align-items: center; min-height: var(--control); }
+  .codes li a { display: grid; align-content: center; }
+  .set a { align-content: center; min-height: var(--control); }
+}

@@ -10,3 +10,4 @@ obj/
 /site/out/
 /site/compiler/target/
 *.wasm
+/site/out.new/

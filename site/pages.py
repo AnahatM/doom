@@ -1,5 +1,5 @@
-"""Every page of the documentation. A new guide is one more Page here: the menu, the start page, the search, the map of the site
-and llms.txt follow."""
+"""Every page of the site. A new guide is one more Page in GROUPS, and a page of another kind one more in ROOMS: the bar, the foot,
+the menu beside the guides, the search, the maps of the site and llms.txt follow."""
 import os
 from typing import NamedTuple
 from common import ROOT
@@ -102,8 +102,94 @@ ARTICLES = {"beginners-guide": "beginners-guide.pdf", "paper": "doom-paper.pdf"}
 MADE = ("functions", "errors")
 # Where somebody corrects a page that a script writes.
 EDIT = {"errors": "crates/doom-cli/src/explain.rs"}
+# Guides that also are a page outside of the documentation. Search engines are told to take that one.
+HOMES = {"questions": "questions", "roadmap": "roadmap", "lexicon": "lexicon"}
+# Repositories that go with a page, and what the link says. They show once they are public (common.py).
+BESIDE = {"beginners-guide": (("doom-guides", "Seven guides to build along"),), "getting-started": (("doom-guides", "Seven guides to build along"),), "web": (("doom-apps", "Five working apps"),), "cookbook": (("doom-guides", "Seven guides to build along"),),
+          "tools": (("setup-doom", "Check every push with GitHub Actions"),), "packages": (("setup-doom", "Check every push with GitHub Actions"),), "agents": (("doom-knowledge", "All of Doom as notes for agents"), ("setup-doom", "Check every push with GitHub Actions")), "ui": (("doom-apps", "Five working apps"),)}
 # What most people look for in the cookbook, and the guides that the landing page names.
 RECIPES = ("a-page-with-a-form", "accounts-and-private-records", "store-records-and-find-them", "call-an-api-with-a-key", "read-a-json-file", "receive-a-signed-webhook")
 FIRST = ("getting-started", "language", "contracts", "cookbook", "web", "security")
 # The host serves docs/x.html as docs/x and redirects the long form, so links have the short one.
 LINKS = {p.source: p.name for p in LISTED} | {"docs/README.md": "./"}
+
+class Room(NamedTuple):
+    """A page outside of the documentation. rooms.py makes it from site/rooms/<name>.html. `icon` is a stone of gems.py, and the other
+    words mean the same as in Page."""
+    name: str
+    icon: str
+    short: str
+    line: str
+    title: str
+    about: str
+    more: tuple = ()
+
+ROOMS = [
+    Room("features", "star", "Features", "What is in it, with the line of code for each",
+         "Features of Doom, a secure programming language", "Accounts in one line, live pages without a script, queries that cannot be injected, contracts that are proved, tools for AI agents. Every feature of Doom with its line of code.", ("how-it-works", "docs/language", "docs/cookbook")),
+    Room("how-it-works", "chip", "How it works", "From your source to the machine that checks it",
+         "How Doom works: compiler, judge and machine", "Doom compiles to sealed bytecode, a judge verifies it, and a machine written in Rust runs it and checks every effect. One program, followed from source to output.", ("security", "docs/architecture", "docs/spec")),
+    Room("agents", "agent", "For agents", "The agent writes, the compiler corrects, you approve",
+         "Doom for coding agents: the compiler corrects the agent", "An agent writes Doom, the compiler refuses what is unsafe and says how to fix it, and you read a short review. Set it up with a skill, an MCP server or a shell.", ("docs/agents", "docs/short", "docs/contracts")),
+    Room("security", "shield", "Security", "What holds for every program, and what does not",
+         "Security of Doom: eight guarantees and their limits", "Eight guarantees that hold for every program Doom accepts, who enforces each one, how they were attacked, and what Doom does not do.", ("docs/security", "docs/errors", "docs/paper")),
+    Room("lexicon", "book", "Lexicon", "Judge, verdict, sealed, doomed",
+         "Lexicon of Doom: judge, verdict, sealed, doomed", "What people mean when they say that a program was judged, sealed or doomed. Seven words of the Doom programming language, their origin and how to use them.", ("docs/beginners-guide", "features", "docs/errors")),
+    Room("speed", "bolt", "Speed", "Five tasks in seven languages, measured",
+         "Speed of Doom beside C, C++, Rust, C#, Java and Python", "Doom checks the label of every value and is still faster than Python in four of five small tasks. All times, in seven languages, and how long it takes to build and to judge.", ("docs/performance", "docs/compare", "how-it-works")),
+    Room("why-now", "glass", "Why now", "Agents write the code, and repeat old flaws",
+         "Why a secure programming language now", "AI agents write more code than anyone can review, and studies find known flaws in much of it. Why a known flaw should fail the build like a syntax error.", ("docs/paper", "agents", "docs/compare")),
+    Room("new", "medal", "What is new", "The newest version in short",
+         "What is new in Doom", "The newest version of the Doom programming language in short: the language, pages and servers, accounts, agents and tools, with a link to every change.", ("docs/changelog", "roadmap", "docs/getting-started")),
+    Room("roadmap", "road", "Roadmap", "Ideas, and what will never come",
+         "Roadmap of Doom", "What could come next in the Doom programming language, and what is not planned: no switch that turns a check off, and no scripts of a program inside a page.", ("new", "community", "docs/contributing")),
+    Room("questions", "ask", "Questions", "Short answers about SQL injection, Rust, agents, production",
+         "Questions about Doom, a secure programming language", "How does a language stop SQL injection at compile time? Is Doom an information flow control language? Is it good for AI agents? Short, honest answers.", ("security", "docs/paper", "docs/compare")),
+    Room("community", "people", "Community", "Follow it, break it, help with it",
+         "Community of Doom: follow, report, contribute", "Where to follow the Doom programming language, how to report a hole in private, and the four kinds of help that are most welcome.", ("docs/contributing", "posts", "roadmap")),
+    Room("posts", "film", "Posts and films", "What was published about Doom, on every channel",
+         "Posts and films about Doom", "Films and posts about the Doom programming language on YouTube, X and Instagram, newest first.", ("community", "press")),
+    Room("knowledge", "graph", "Knowledge", "All guides and ideas as a map that turns",
+         "Knowledge map of Doom", "How the guides, ideas and rules of the Doom programming language hang together: a map in three dimensions, and the same as a list.", ("docs/", "site-map")),
+    Room("press", "horn", "Press and brand", "Logos, colours, descriptions and pictures to use",
+         "Press and brand kit of Doom", "Logo files, colours, short and long descriptions, pictures, and how to write the name of the Doom programming language. One download has all of it.", ("posts", "community")),
+    Room("site-map", "tiles", "Site map", "Every page on one page",
+         "Site map of doom-lang.com", "Every page of the web site of the Doom programming language: guides, reference, project and channels.", ("docs/", "knowledge")),
+]
+BY_ROOM = {r.name: r for r in ROOMS}
+
+# The stones (gems.py) of the pages that the bar names.
+ICONS = {"docs/": "stack", "docs/getting-started": "down", "docs/beginners-guide": "flag", "docs/short": "page", "docs/web": "web", "docs/accounts": "lock", "docs/api": "link", "docs/cookbook": "flask",
+         "docs/functions": "code", "docs/errors": "stop", "docs/spec": "scales", "docs/tools": "terminal", "docs/editors": "pen", "docs/packages": "cube", "docs/running": "server", "docs/compare": "bars",
+         "docs/performance": "bolt", "docs/contributing": "pen", "docs/language": "code", "docs/database": "server", "docs/contracts": "check", "docs/architecture": "chip", "docs/paper": "page", "docs/changelog": "medal", "docs/security": "shield", "docs/agents": "agent"}
+# What the bar and the foot say instead of the name of a page, where that is clearer.
+SAID = {"docs/": ("All docs", "Guides, recipes and reference, with a search"), "docs/getting-started": ("Install", "One command, then a program of your own"), "docs/beginners-guide": ("Your first five programs", "From splitting a bill to a board on the web"),
+        "docs/short": ("The language on one page", "For people who know another one"), "docs/accounts": ("Accounts", "Second factor and lost passwords in one line"), "docs/api": ("APIs and tools for agents", "JSON of a type, OpenAPI and MCP"),
+        "docs/web": ("Web programs", "Pages, forms and live updates"), "docs/compare": ("Comparison", "Twenty flaws in seven languages"), "docs/performance": ("Performance", "What the checks cost, and the limits"),
+        "docs/cookbook": ("Cookbook", "Short programs to copy"), "docs/functions": ("Built-in functions", "What each one needs and returns"), "docs/errors": ("Error codes", "Each with its reason and its fix"), "docs/spec": ("Specification", "The source of truth"),
+        "docs/tools": ("Commands", "check, build, test, prove, review"), "docs/editors": ("Editors", "VS Code, Neovim, Sublime Text"), "docs/packages": ("Packages", "Dependencies, signing, deployment"), "docs/running": ("Running a server", "Health, logs, proxies"),
+        "docs/contributing": ("Contributing", "How to check a change")}
+
+# The bar: a name, and either one page or columns of them. "channels" stands for the places where Doom can be
+# followed, and "repositories" for what lies at GitHub.
+MENUS = [
+    ("language", "Language", [("Why Doom", ("features", "how-it-works", "security", "why-now")), ("Good to know", ("lexicon", "docs/compare", "speed", "questions"))]),
+    ("learn", "Learn", [("First steps", ("docs/getting-started", "docs/beginners-guide", "docs/short")), ("Build something", ("docs/web", "docs/accounts", "docs/api", "docs/cookbook"))]),
+    ("docs", "Docs", [("Look it up", ("docs/", "docs/functions", "docs/errors", "docs/spec")), ("Work with it", ("docs/tools", "docs/editors", "docs/packages", "docs/running"))]),
+    ("agents", "Agents", "agents"),
+    ("community", "Community", [("Project", ("new", "roadmap", "community", "posts", "knowledge", "press")), ("On GitHub", "repositories"), ("Follow", "channels")]),
+]
+COLUMNS = [
+    ("Language", ("features", "how-it-works", "security", "why-now", "lexicon", "docs/compare", "speed")),
+    ("Learn", ("docs/getting-started", "docs/beginners-guide", "docs/short", "docs/web", "docs/cookbook", "agents")),
+    ("Docs", ("docs/", "docs/functions", "docs/errors", "docs/spec", "docs/tools", "docs/editors")),
+    ("Project", ("new", "roadmap", "questions", "community", "posts", "knowledge", "press", "site-map")),
+    ("On GitHub", "repositories"),
+    ("Follow", "channels"),
+]
+
+def called(place):
+    """The short name and the line of a page, by its address from the root of the site."""
+    if place in SAID: return SAID[place]
+    page = BY_ROOM[place] if place in BY_ROOM else BY_NAME[place.removeprefix("docs/")]
+    return page.short, page.line

@@ -1,0 +1,25 @@
+//! Refused | Two mistakes that pass every test. The build names the line, the reason and the fix, and writes no program.
+module invoices
+needs db, http.serve("8080"), secrets("BANK_KEY")
+
+login "/login" accounts => frame
+route GET "/invoices/{id}" login => invoice
+route GET "/status" public => status
+
+struct Invoice { id: Id, cents: Int }
+
+fn frame(title: Str, form: Html) -> Html { return html("<h1>{title}</h1>{form}") }
+
+fn invoice(req: Request, user: Str) -> Json {
+    let id = id.parse(req.path["id"] ?? "") else { return json("no such invoice") }
+    return json(db.query[Invoice]("SELECT id, cents FROM invoices WHERE id = {id}"))
+}
+
+fn status(req: Request) -> Html {
+    let key = secret("BANK_KEY")
+    return html("<p>Connected with {key}</p>")
+}
+
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS invoices (id TEXT PRIMARY KEY, owner TEXT, cents INT)")
+}

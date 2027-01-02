@@ -2,17 +2,19 @@
 <html lang="en">
 <head>
 {{head}}</head>
-<body class="{{look}}">
+<body class="docs {{look}}">
 <a class="skip" href="#text">Skip to the text</a>
-{{bar}}{{lead}}
+{{bar}}{{lead}}<div class="strip"><button type="button" popovertarget="pages">{{icon}}All pages</button>{{crumbs}}</div>
 <div class="shelf">
-  <nav class="contents" aria-label="Documentation"><details class="fold"><summary>All pages</summary>{{menu}}</details></nav>
-  {{here}}
+  <nav class="contents" id="pages" popover aria-label="Documentation">
+    <label class="find scripted"><span class="hide">Filter the pages</span>{{icon}}<input type="search" id="sift" placeholder="Filter pages" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    {{menu}}
+    <p class="nowhere" hidden>No page has this in its name. <button type="button" class="chip">Search everything</button></p>
+  </nav>
   <main id="text">
 {{title}}
-<div class="prose">
+{{here}}
 {{text}}
-</div>
 {{ending}}
   </main>
 </div>

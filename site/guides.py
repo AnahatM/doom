@@ -46,7 +46,7 @@ def framed(table, count):
     # A head without a word in it is a head of nothing.
     table = table.replace("<th></th>", "<td></td>")
     if columns < 3: return table
-    if columns > 4: table = table.replace("<table>", '<table class="wide">')
+    if columns > 4: table = table.replace("<table>", '<table class="many">')
     return f'<div class="scroll" tabindex="0" role="region" aria-label="Table {next(count)}">{table}</div>'
 
 def anchored(text):
@@ -64,9 +64,10 @@ def anchored(text):
 LONG = 60_000
 
 def in_chapters(text):
-    """Each chapter in a section of its own. docs.css guesses its height from the number of its letters."""
+    """Each chapter in a section of its own. docs.css guesses its height from how long it is, in five steps."""
+    tall = lambda part: 1 + sum(len(re.sub("<[^>]+>", "", part)) > letters for letters in (1200, 2600, 5500, 11000))
     first, *rest = re.split(r"(?=<h2 )", text)
-    return first + "".join(f'<section class="chapter" style="--letters:{len(re.sub("<[^>]+>", "", part))}">{part}</section>' for part in rest)
+    return first + "".join(f'<section class="chapter tall-{tall(part)}">{part}</section>' for part in rest)
 
 def chapters(found):
     """The chapters of a text by their numbers: {"5.6": "56-what-a-function-promises"}."""

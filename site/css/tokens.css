@@ -1,0 +1,293 @@
+/* Every value of the look, and the only file that may hold one. All other style files and the scripts use these names, and
+   site/style_check.py stops the build at a colour, size, time or layer written anywhere else. README.md explains how to choose.
+
+   The colours of the brand (--night, --moss, --hedge, --leaf, --fern, --lime, --glare, --light, --quiet-green) come from
+   docs/assets/draw.py, which also draws the logo and the charts. The build writes them in front of this file. */
+
+:root {
+  /* Which side of `light-dark()` holds is the `color-scheme` of the place. theme.js sets it for the page. A part that is always
+     dark or always light says only that, with `.always-dark` or `.always-light`. */
+  color-scheme: dark;
+
+  /* Colour by role: grounds from deep to raised, words from strong to quiet, and the accent */
+  --ground: light-dark(#f5faea, var(--night));
+  --ground-deep: light-dark(#fbfdf4, #03100a);
+  --ground-lift: light-dark(#edf6d9, #072413);
+  --ground-raised: light-dark(#e5f2cb, #0a3019);
+  --surface: light-dark(#ffffff, #082a14);
+  --surface-code: light-dark(#fbfcf7, #0a1e13);
+  --ink: light-dark(#06210f, #ffffff);
+  --text: light-dark(#0f2b17, var(--light));
+  --text-soft: light-dark(#2f4b35, #cfdfc0);
+  --text-quiet: light-dark(#456148, var(--quiet-green));
+  --accent: light-dark(#265c00, var(--lime));
+  --accent-soft: light-dark(#275900, var(--glare));
+  --link: var(--accent);
+  --accent-fill: light-dark(#6fc400, var(--lime));
+  --on-lime: #0a1f05;
+  --on-lime-soft: #274510;
+  --on-dark: var(--light);
+
+  /* Mixed with transparent for washes, lines and veils */
+  --tint: light-dark(#5cab00, #beff3c);
+  --wash: color-mix(in srgb, var(--tint) 11%, transparent);
+  --wash-strong: color-mix(in srgb, var(--tint) 20%, transparent);
+  --line: color-mix(in srgb, light-dark(#1d4d22, #d6ffaa) 11%, transparent);
+  --line-strong: color-mix(in srgb, light-dark(#1d4d22, #d6ffaa) 20%, transparent);
+  --line-accent: color-mix(in srgb, var(--accent) 55%, transparent);
+  --line-on-lime: rgb(10 31 5 / 0.24);
+  --veil: color-mix(in srgb, light-dark(#2f6a2c, #a8f07a) 8%, transparent);
+  --empty: color-mix(in srgb, light-dark(#2f6a2c, #a8f07a) 13%, transparent);
+  --field-ground: light-dark(#ffffff, #060f0a);
+  --on-lime-stone: brightness(0.5) saturate(1.25); /* a cut stone, dark enough to be seen on lime */
+  --on-lime-wash: rgb(255 255 255 / 0.36);
+  --backdrop: rgb(2 10 5 / 0.72);
+
+  /* Colours with a meaning, the same in every picture, mark and piece of code: what a value is, what happened to it, and who found it */
+  --untrusted: light-dark(#2f6a77, #86b9c2);
+  --secret: light-dark(#64549a, #b5a8d2);
+  --personal: light-dark(#8c4a6c, #cfa3b8);
+  --trusted: light-dark(#1f7a3a, #7fd87f);
+  --refused: light-dark(#9a3d2a, #e6a092);
+  --repaired: light-dark(#75621c, #d3bd80);
+  --sealed: light-dark(#2b7300, #b4ff00);
+  --by-compiler: light-dark(#2f6b5e, #8fc0b2);
+  --by-judge: light-dark(#45629c, #a3b7da);
+  --by-runtime: light-dark(#8a5a2b, #d3aa86);
+
+  /* Words of a program */
+  --code-note: light-dark(#5b6f56, #8fab88);
+  --code-key: var(--accent);
+  --code-type: light-dark(#7a5200, #f3f0a6);
+  --code-call: light-dark(#00664a, #8fe9b4);
+  --code-text: light-dark(#22564d, #b7dfd0);
+  --code-hole: var(--ink);
+  --code-count: light-dark(#8a4300, #f2c879);
+  --code-mark: light-dark(#4c6853, #9fbda3);
+
+  /* The two kinds of glass that the icons are cut from, from the light to the shade */
+  --lit-1: #f8ffd2; --lit-2: #d6ff66; --lit-3: #6cc812; --lit-4: #2c8a24; --lit-5: #bcff14; --lit-6: #98e600;
+  --deep-1: #9be895; --deep-2: #43b04e; --deep-3: #14602f; --deep-4: #073a1d; --deep-5: #238f41; --deep-6: #187634;
+  --glass-edge: light-dark(#0b3a17, transparent);
+  --mark-facet: light-dark(#8ed420, var(--glare));
+  --mark-shade: light-dark(#1f5f0c, var(--fern));
+  --mark-body: light-dark(#3f9400, var(--lime));
+
+  /* Heat, from cold to hot: light that comes out of the dark, or ink that gathers on paper (heat.js) */
+  --heat-0: light-dark(#fbfdf4, #020a05); --heat-1: light-dark(#ecf7d0, #042010); --heat-2: light-dark(#cdf080, #0a5422); --heat-3: light-dark(#9ede1c, #2c9e22);
+  --heat-4: light-dark(#54a006, #b4ff00); --heat-5: light-dark(#18601a, #f0ffaa); --heat-6: light-dark(#052e10, #ffffee);
+  --rune: light-dark(rgb(29 77 34 / 0.32), rgb(214 255 170 / 0.27));
+  --rune-on-lime: rgb(12 46 17 / 0.42);
+  --rune-field: light-dark(rgb(50 120 0 / 0.5), rgb(190 255 60 / 0.55));
+  --name-top: light-dark(#1d7a24, #d9ff66);
+  --name-foot: light-dark(#0a3d16, #4fb811);
+  --name-rune: light-dark(rgb(200 255 120 / 0.5), rgb(10 70 20 / 0.5));
+  --name-hot: light-dark(#b4ff00, #ffffee);
+  --name-rim: light-dark(rgb(226 255 170 / 0.9), rgb(255 255 240 / 0.95));
+  --name-shade: light-dark(rgb(2 30 10 / 0.6), rgb(6 60 20 / 0.75));
+  --name-side: light-dark(#06260e, #0c4a1a);
+  --name-hollow: light-dark(rgb(244 250 230 / 0.94), rgb(1 7 3 / 0.95));
+  --grain: light-dark(#1f6a00, #fbffe0);
+  --grain-glow: light-dark(rgb(70 160 0 / 0.85), rgb(180 255 0 / 0.85));
+  --way: light-dark(rgb(50 120 10 / 0.5), rgb(180 255 90 / 0.4));
+  --way-shut: light-dark(rgb(40 90 40 / 0.22), rgb(60 140 70 / 0.25));
+
+  /* Surfaces with light on them */
+  --pane: linear-gradient(160deg, light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.075)), light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.02)) 45%), light-dark(rgb(250 255 238 / 0.8), rgb(5 24 13 / 0.62));
+  --solid: linear-gradient(160deg, light-dark(#ffffff, #101f17), light-dark(#f4f7ee, #07110b) 60%);
+  --lime-sheet: linear-gradient(120deg, #c9f95a, var(--lime) 55%, #a2e312);
+  --bar-glass: linear-gradient(rgb(214 255 170 / 0.13), rgb(214 255 170 / 0.03) 55%, rgb(214 255 170 / 0.07)), rgb(4 30 15 / var(--bar-tint));
+  --bar-tint: 0.64; /* more over light pages, below */
+  --bar-edge: linear-gradient(90deg, transparent, rgb(190 255 90 / 0.55) 18%, rgb(240 255 200 / 0.75) 50%, rgb(190 255 90 / 0.4) 82%, transparent);
+  --finder-glass: linear-gradient(160deg, light-dark(rgb(255 255 255 / 0.96), rgb(214 255 170 / 0.1)), light-dark(rgb(246 251 236 / 0.92), rgb(214 255 170 / 0.02)) 50%), light-dark(rgb(250 253 244 / 0.7), rgb(4 26 13 / 0.84));
+  --panel-glass: linear-gradient(160deg, rgb(214 255 170 / 0.12), rgb(214 255 170 / 0.03) 50%), rgb(4 26 13 / 0.8);
+  --pill: linear-gradient(rgb(190 255 60 / 0.05), rgb(190 255 60 / 0.17));
+  --cream: #eaf7d3;
+  --tablet: linear-gradient(160deg, #0d2f19, var(--night) 60%);
+  --veil-ground: color-mix(in srgb, var(--ground-raised) 62%, transparent);
+  --bar-ground: light-dark(rgb(249 251 245 / 0.95), rgb(5 13 9 / 0.94));
+  --button-lime: linear-gradient(#d6ff62, var(--lime) 45%, #93dd00);
+  --button-lime-hover: linear-gradient(#f0ffb4, #d0ff4a 55%, #b0f010);
+  --button-cream: linear-gradient(#ffffff, #eaf7d3);
+  --button-cream-hover: linear-gradient(#ffffff, #f8ffea);
+  --button-deep: linear-gradient(#23482b, #14321c);
+  --button-deep-hover: linear-gradient(#33673d, #1e4a29);
+  --bar-fill: linear-gradient(90deg, light-dark(#4f9a00, #5fc81a), light-dark(#86d80c, var(--lime)));
+  --hero-shade: radial-gradient(70% 90% at 22% 45%, color-mix(in srgb, var(--ground) 88%, transparent), color-mix(in srgb, var(--ground) 70%, transparent) 35%, color-mix(in srgb, var(--ground) 34%, transparent) 65%, color-mix(in srgb, var(--ground) 10%, transparent) 85%, transparent);
+  --gate-ground: linear-gradient(135deg, color-mix(in srgb, var(--ground-raised) 90%, var(--tint)), var(--ground-raised) 50%, var(--ground-lift));
+  --vivid-ground: light-dark(#eefbe2, #032817); /* what the left side of the pictures is made of */
+  --docs-glow: radial-gradient(52rem 26rem at 88% -4rem, light-dark(rgb(120 190 40 / 0.2), rgb(60 200 50 / 0.2)), transparent), radial-gradient(40rem 30rem at -6% 60rem, light-dark(rgb(120 190 40 / 0.1), rgb(60 200 50 / 0.09)), transparent);
+  --here-now: linear-gradient(90deg, color-mix(in srgb, var(--tint) 20%, transparent), color-mix(in srgb, var(--tint) 3%, transparent));
+  --foot-ground: radial-gradient(70rem 30rem at 82% 0%, color-mix(in srgb, var(--tint) 13%, transparent), transparent 75%), linear-gradient(var(--ground-deep), var(--ground-raised) 55%, color-mix(in srgb, var(--ground-raised) 72%, var(--tint)) 130%);
+  --head-glow: radial-gradient(48rem 20.8rem at 85% -3.2rem, color-mix(in srgb, var(--tint) 17%, transparent), transparent);
+  --hero-words: linear-gradient(175deg, light-dark(#06210f, #ffffff) 35%, light-dark(#123f16, #eaffb8) 70%, light-dark(#2b6600, #c8f56a));
+  --water: linear-gradient(90deg, light-dark(#0b7a2e, #17a83f), light-dark(#3f8f00, #9be01c) 30%, light-dark(#1f5f14, #dcff8a) 52%, light-dark(#3f8f00, #9be01c) 74%, light-dark(#0b7a2e, #17a83f));
+  --water-on-lime: #2b7a14;
+  --stone-words: linear-gradient(150deg, light-dark(#0a3314, #ffffff), light-dark(#2b6600, #dcff8a) 25%, light-dark(#4f9a00, #a5ea1c) 55%, light-dark(#0b6a34, #1fa845) 90%);
+  --rim-light: radial-gradient(13.6rem circle at var(--mx, 0) var(--my, 0), #f4ffd0, color-mix(in srgb, var(--accent) 75%, transparent) 30%, transparent 72%);
+
+  --lit-ground: radial-gradient(48rem 28rem at 8% -6%, color-mix(in srgb, var(--tint) 20%, transparent), transparent 70%), radial-gradient(42rem 28rem at 94% 106%, color-mix(in srgb, var(--tint) 14%, transparent), transparent 70%), var(--ground);
+  --glass: linear-gradient(150deg, light-dark(rgb(255 255 255 / 0.95), rgb(235 248 228 / 0.1)), light-dark(rgb(255 255 255 / 0.65), rgb(235 248 228 / 0.022)) 42%, light-dark(rgb(255 255 255 / 0.8), rgb(235 248 228 / 0.05))), light-dark(rgb(250 252 245 / 0.7), rgb(6 15 10 / 0.72));
+  /* The track of a choice, and the raised piece in it */
+  --track: light-dark(rgb(255 255 255 / 0.6), rgb(6 20 12 / 0.62));
+  --raised: linear-gradient(170deg, light-dark(#ffffff, rgb(226 250 214 / 0.2)), light-dark(#f3f8ea, rgb(226 250 214 / 0.07)));
+  --shadow-track: inset 0 1px 3px light-dark(rgb(20 60 20 / 0.14), rgb(0 0 0 / 0.5));
+  --shadow-raised: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 0.2)), 0 2px 6px light-dark(rgb(20 60 20 / 0.2), rgb(0 0 0 / 0.5));
+  /* Panes for programs: glass with the light of the page soft behind it. An answer is a little lighter. */
+  --code-glass: linear-gradient(165deg, light-dark(rgb(255 255 255 / 0.92), rgb(21 48 31 / 0.66)), light-dark(rgb(249 252 243 / 0.86), rgb(7 24 14 / 0.74)) 55%);
+  --answer-glass: linear-gradient(165deg, light-dark(rgb(246 250 238 / 0.9), rgb(34 70 46 / 0.56)), light-dark(rgb(241 247 231 / 0.84), rgb(15 40 25 / 0.66)) 60%);
+  --glass-rim: linear-gradient(135deg, light-dark(#ffffff, rgb(244 252 238 / 0.62)), light-dark(rgb(40 70 40 / 0.2), rgb(228 242 220 / 0.13)) 28%, light-dark(rgb(40 70 40 / 0.14), rgb(228 242 220 / 0.07)) 70%, light-dark(rgb(40 70 40 / 0.34), rgb(228 242 220 / 0.3)));
+
+  /* Shadows: always from above, with a lit upper edge on glass */
+  --shadow-pane: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 0.13)), 0 1.28rem 2.4rem -1.12rem light-dark(rgb(20 60 20 / 0.28), rgb(0 0 0 / 0.75));
+  --shadow-glass: 0 1.12rem 2.08rem -1.12rem light-dark(rgb(20 60 20 / 0.34), rgb(0 0 0 / 0.8)), inset 0 1.92rem 2.4rem -2.08rem light-dark(#ffffff, rgb(240 255 200 / 0.3));
+  --shadow-bar: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 0.8rem 1.6rem -0.9rem rgb(0 0 0 / 0.7);
+  --shadow-high: inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 0.16)), 0 1.6rem 3.2rem -0.8rem light-dark(rgb(20 60 20 / 0.35), rgb(0 0 0 / 0.8));
+  --shadow-lime: inset 0 1px 0 rgb(255 255 255 / 0.75), 0 4px 0 #4e8a00, 0 0.72rem 1.12rem -0.32rem rgb(0 0 0 / 0.45);
+  --shadow-deep: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 4px 0 #07170c, 0 0.64rem 1.04rem -0.32rem rgb(0 0 0 / 0.45);
+  --shadow-pressed: inset 0 2px 5px rgb(0 0 0 / 0.35);
+  --shadow-word: drop-shadow(0 1.12rem 1.28rem rgb(0 0 0 / 0.45));
+
+  /* Type: two families, nine sizes */
+  --font-sans: Archivo, "Archivo Stand-in", system-ui, sans-serif;
+  --font-code: "Martian Mono", "Mono Stand-in", ui-monospace, Consolas, monospace;
+  --size-label: 0.8125rem;
+  --size-small: 0.875rem;
+  --size-text: 0.9375rem;
+  --size-lead: clamp(1rem, 0.3vw + 0.85rem, 1.125rem);
+  --size-title: clamp(1rem, 0.4vw + 0.864rem, 1.15rem);
+  --size-large: clamp(1.2rem, 1.1vw + 0.96rem, 1.8rem);
+  --size-section: clamp(1.55rem, 2.9vw + 0.72rem, 2.85rem);
+  --size-page: clamp(1.8rem, 3.6vw + 0.8rem, 3.6rem);
+  --size-hero: clamp(2rem, 6.3vw, 5.6rem);
+  --size-vast: clamp(5.6rem, 20vw, 16.8rem);
+  --size-number: clamp(3.6rem, 15vw, 12rem);
+  --size-code: 0.78125rem;
+  --size-code-small: 0.75rem;
+  --size-dots: clamp(0.24rem, 0.5vw, 0.448rem);
+  --size-water: clamp(0.48rem, 0.82vw, 0.688rem);
+  --weight-text: 420;
+  --weight-strong: 640;
+  --weight-bold: 760;
+  --weight-black: 900;
+  --stretch-wide: 124%;
+  --stretch-some: 112%;
+  --leading-tight: 0.98;
+  --leading-title: 1.2;
+  --leading-text: 1.58;
+  --leading-code: 1.68;
+  --tracking-tight: -0.042em;
+  --tracking-title: -0.018em;
+
+  /* Space: one scale, and how airy each part of it is. To space the whole site out, or draw it together, change these four
+     numbers and nothing else: within a group, inside of a card or pane, between groups and cards, and between sections. */
+  --within: 1.25;
+  --inner: 1.27;
+  --between: 1.42;
+  --apart: 1.5;
+  --space-1: calc(0.2rem * var(--within));
+  --space-2: calc(0.4rem * var(--within));
+  --space-3: calc(0.6rem * var(--within));
+  --space-4: calc(0.8rem * var(--inner));
+  --space-5: calc(1.2rem * var(--inner));
+  --space-6: calc(1.6rem * var(--between));
+  --space-7: calc(2.4rem * var(--between));
+  --space-8: calc(3.6rem * var(--between));
+  --cards: calc(0.75rem * var(--between)); /* from one card or tile to the next */
+  --section: calc(clamp(2.25rem, 4.2vw, 3.75rem) * var(--apart));
+
+  /* The grid: one edge for everything that is read, and the gutter between columns */
+  --edge: max(clamp(1.25rem, 5vw, 5rem), (100vw - var(--width-page)) / 2, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)); /* beside a notch */
+  --gutter: calc(clamp(1.2rem, 3.1vw, 2.6rem) * var(--between));
+  --rail: 13rem;
+  --column-xs: 6.8rem;
+  --column-s: 9.6rem;
+  --column-m: 14rem;
+  --column-l: 18.4rem;
+  --column-xl: 24rem;
+  --measure: 64ch;
+  --measure-short: 46ch;
+  --width-text: 43.2rem;
+  --width-page: 88rem;
+
+  /* Parts that have to fit to each other */
+  --bar-high: 3.4rem;
+  --strip-high: 2.3rem;
+  --control: 2.2rem;
+  --control-small: 1.8rem;
+  --station: 5.25rem;
+  --glass-room: 48px; /* so far a drawing of glass reaches beyond its diagram; ROOM in scene.js */
+  --icon-s: 0.9rem;
+  --icon-m: 1.2rem;
+  --icon-l: 1.7rem;
+  --icon-xl: 2.6rem;
+  --bar-thick: 0.7rem;
+  --editor-high: 19.2rem;
+  --list-high: 20.8rem;
+  --card-high: 9.2rem;
+  --dialog-wide: 40rem;
+  --map-high: min(38.4rem, 82vh);
+  --line-thin: 1px;
+  --line-thick: 2px;
+  --line-heavy: 3px;
+
+  /* How far the calm around words reaches, in pixels for the scripts */
+  --calm-reach: 230;
+
+  /* Edges that fade: at the end of something that goes on, and at both sides */
+  --mask-more: linear-gradient(90deg, #000 calc(100% - var(--space-7)), transparent);
+  --mask-top: linear-gradient(transparent, #000 26%);
+  --mask-soft: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  --mask-sides: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  --mask-rim: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  --pane-marks: linear-gradient(var(--line-accent) 0 0) 0 0 / 13px 1px, linear-gradient(var(--line-accent) 0 0) 0 0 / 1px 13px, linear-gradient(var(--line-accent) 0 0) 100% 0 / 13px 1px, linear-gradient(var(--line-accent) 0 0) 100% 0 / 1px 13px, linear-gradient(var(--line-accent) 0 0) 0 100% / 13px 1px, linear-gradient(var(--line-accent) 0 0) 0 100% / 1px 13px, linear-gradient(var(--line-accent) 0 0) 100% 100% / 13px 1px, linear-gradient(var(--line-accent) 0 0) 100% 100% / 1px 13px;
+
+  /* Glass, time and layers */
+  --blur-soft: blur(10px);
+  --blur: blur(20px) saturate(1.3);
+  /* What lies below the bar is dimmed by it, so that its words can be read over lime and over cream too. */
+  --blur-bar: blur(22px) saturate(1.9) brightness(0.45);
+  --fast: 0.18s;
+  --slow: 0.45s;
+  --glide: 0.24s;
+  --ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+  --spring: cubic-bezier(0.2, 1.4, 0.4, 1);
+  --pace: 5.2s;
+  --beat: 0.22s;
+  --lean: 3deg;
+  --layer-behind: -1;
+  --layer-field: 0;
+  --layer-front: 1;
+  --layer-over: 2;
+  --layer-sticky: 5;
+  --layer-bar: 20;
+  --layer-skip: 30;
+
+  /* The fields behind heads and the foot, in pixels for the scripts */
+  --cell: 32;
+  --glyph-wide: 15;
+  --glyph-high: 23;
+  --glyph-size: 12;
+}
+/* For a thumb every control is as high as a fingertip is wide. */
+@media (pointer: coarse) { :root { --control: 2.75rem; --control-small: var(--control); } }
+/* On a phone the text grows a little, and the room around it does not. */
+@media (max-width: 42rem) { :root { --size-label: 0.875rem; --size-small: 0.9375rem; --size-text: 1rem; --size-lead: 1.0625rem; --size-title: 1.125rem; --size-code: 0.8125rem; --within: 1.15; --inner: 1.15; --between: 1.12; --apart: 1.2; --bar-high: 3.5rem; --icon-m: 1.375rem; --icon-l: 1.875rem; } }
+
+/* The ink belongs to the ground. Whatever stands on lime gets these, so that no part can bring the ink of another ground with it.
+   What is dark or light in itself, such as a pane with a program, begins again with its own. */
+.on-lime { color-scheme: light; --ink: var(--on-lime); --text: var(--on-lime); --text-soft: var(--on-lime-soft); --text-quiet: var(--on-lime-soft); --accent: var(--on-lime); --accent-soft: var(--on-lime); --link: var(--on-lime);
+  --line: var(--line-on-lime); --line-strong: var(--line-on-lime); --line-accent: var(--on-lime-soft); --wash: var(--on-lime-wash);
+  --button-lime: var(--button-cream); --button-lime-hover: var(--button-cream-hover); }
+.on-lime :is(.always-dark, .always-light, .button) { --ink: light-dark(#06210f, #ffffff); --text: light-dark(#0f2b17, var(--light)); --text-soft: light-dark(#2f4b35, #cfdfc0); --text-quiet: light-dark(#456148, var(--quiet-green)); --accent: light-dark(#2b6600, var(--lime)); --accent-soft: light-dark(#275900, var(--glare)); --link: var(--accent);
+  --line: color-mix(in srgb, light-dark(#1d4d22, #d6ffaa) 11%, transparent); --line-strong: color-mix(in srgb, light-dark(#1d4d22, #d6ffaa) 20%, transparent); --line-accent: color-mix(in srgb, var(--accent) 55%, transparent); --wash: color-mix(in srgb, var(--tint) 11%, transparent); }
+
+/* Words on glass by day stand on a pale green, so they are a little darker than on paper. */
+.in-glass { --text-soft: light-dark(#1d3724, #cfdfc0); --text-quiet: light-dark(#27432d, var(--quiet-green)); --refused: light-dark(#7d2a19, #e6a092); --repaired: light-dark(#54450f, #dcc88f);
+  --sealed: light-dark(#1f4c00, #b4ff00); --trusted: light-dark(#155a29, #7fd87f); --untrusted: light-dark(#21505c, #86b9c2); --secret: light-dark(#4c3e7e, #b5a8d2); --accent: light-dark(#1f4c00, var(--lime)); }
+
+.always-dark { color-scheme: dark; color: var(--text); }
+.always-light { color-scheme: light; color: var(--text); }
+[data-theme="light"] { color-scheme: light; --bar-tint: 0.84; }
+/* Without the script the page follows the system. */
+@media (prefers-color-scheme: light) { :root:not([data-theme]) { color-scheme: light; --bar-tint: 0.84; } }

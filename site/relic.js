@@ -4,7 +4,7 @@
 const VERTEX = "#version 300 es\nin vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }";
 const FRAGMENT = `#version 300 es
 precision highp float;
-uniform vec2 size, aim; uniform float time, now, was, blend, dot_; out vec4 o;
+uniform vec2 size, aim; uniform float time, now, was, blend, dot_, day; out vec4 o;
 
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float box(vec3 p, vec3 b) { vec3 q = abs(p) - b; return length(max(q, 0.)) + min(max(q.x, max(q.y, q.z)), 0.); }
@@ -88,6 +88,8 @@ void main() {
   // A floor of thin dots, so that nothing floats in nothing.
   float ground = step(.97, bayer(cell + 1.)) * smoothstep(-.55, -1., uv.y) * step(lit, -.5) * step(max(in_.x, in_.y), .86) * .5;
   vec3 ink = mix(vec3(.35, .72, .16), vec3(.93, 1., .72), smoothstep(.15, .85, lit));
+  // By day the dots are printed on paper: dark where the shape is in shadow.
+  if (day > .5) { ink = mix(vec3(.03, .23, .09), vec3(.25, .55, .05), smoothstep(.1, .9, lit)); }
   float a = max(on, ground); o = vec4(ink * a, a);
 }`;
 
@@ -114,7 +116,7 @@ export function relic(canvas) {
   const corner = gl.getAttribLocation(program, "p");
   gl.enableVertexAttribArray(corner);
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-  const at = Object.fromEntries(["size", "aim", "time", "now", "was", "blend", "dot_"].map((name) => [name, gl.getUniformLocation(program, name)]));
+  const at = Object.fromEntries(["size", "aim", "time", "now", "was", "blend", "dot_", "day"].map((name) => [name, gl.getUniformLocation(program, name)]));
   const goal = { x: 0, y: 0 };
   const aim = { x: 0, y: 0 };
   let [now, was, blend, began, seen, frame, last] = [0, 0, 1, 0, false, 0, 0];
@@ -136,6 +138,7 @@ export function relic(canvas) {
     gl.uniform1f(at.was, was);
     gl.uniform1f(at.blend, blend);
     gl.uniform1f(at.dot_, 3);
+    gl.uniform1f(at.day, document.documentElement.dataset.theme === "light" ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   function next() {
@@ -154,6 +157,7 @@ export function relic(canvas) {
     next();
   }).observe(canvas);
   document.addEventListener("visibilitychange", next);
+  document.addEventListener("theme", () => { last = 0; next(); });
   addEventListener("pointermove", (event) => {
     if (!seen) return;
     const box = canvas.getBoundingClientRect();

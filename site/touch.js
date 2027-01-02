@@ -1,8 +1,8 @@
-// What answers to the pointer: panes fill from where it came in and empty to where it left, their rims catch its light,
-// and the bar has one marker that slides from word to word. Nothing here is needed to use the page.
+// What answers to the pointer: panes fill from where it came in and empty to where it left, and their rims catch its light.
+// Nothing here is needed to use the page.
 
-const FILL = ".band li, .from button, .laws li, .best li, .guides li, .contents a, .button, .press";
-const SHINE = ".pane, .from button, .stack li, #text pre, .bar";
+const FILL = ".band li, .from button, .laws li, .start .ways li, .button";
+const SHINE = ".pane, .glass, .from button, .stack li, .code";
 
 /** The place of the pointer in an element, as CSS lengths. */
 function place(event, box) {
@@ -75,38 +75,21 @@ function rims() {
   addEventListener("scroll", next, { passive: true });
 }
 
-/** The marker of the bar, and the line that shows how far down the page is. */
-function bar() {
-  const nav = document.querySelector(".bar nav");
-  const marker = nav.querySelector("i");
-  const links = [...nav.querySelectorAll("a:not(.button)")];
-  const parts = links.map((link) => link.hash && link.pathname === location.pathname && document.querySelector(link.hash));
-  let over = null;
-  function rest() {
-    const shown = over || nav.querySelector("[aria-current]");
-    marker.style.setProperty("--shown", shown ? 1 : 0);
-    if (!shown) return;
-    marker.style.setProperty("--left", `${shown.offsetLeft}px`);
-    marker.style.setProperty("--wide", `${shown.offsetWidth}px`);
+/** Glass leans a few degrees towards the pointer, and back when it has gone. */
+function leans() {
+  for (const pane of document.querySelectorAll(".glass")) {
+    pane.addEventListener("pointermove", (event) => {
+      const box = pane.getBoundingClientRect();
+      pane.classList.add("leans");
+      pane.style.setProperty("--tx", ((event.clientX - box.left) / box.width - 0.5).toFixed(3));
+      pane.style.setProperty("--ty", ((event.clientY - box.top) / box.height - 0.5).toFixed(3));
+    });
+    pane.addEventListener("pointerleave", () => {
+      pane.classList.remove("leans");
+      pane.style.setProperty("--tx", "0");
+      pane.style.setProperty("--ty", "0");
+    });
   }
-  for (const link of links) {
-    link.addEventListener("pointerenter", () => { over = link; rest(); });
-    link.addEventListener("focus", () => { over = link; rest(); });
-    link.addEventListener("blur", () => { over = null; rest(); });
-  }
-  nav.addEventListener("pointerleave", () => { over = null; rest(); });
-  const read = document.querySelector(".bar .read");
-  function scrolled() {
-    read.style.setProperty("--read", (scrollY / Math.max(1, document.body.scrollHeight - innerHeight)).toFixed(4));
-    if (!parts.some(Boolean)) return;
-    const here = parts.findLastIndex((part) => part && part.getBoundingClientRect().top < innerHeight * 0.45);
-    links.forEach((link, i) => (i === here ? link.setAttribute("aria-current", "true") : link.removeAttribute("aria-current")));
-    rest();
-  }
-  addEventListener("scroll", scrolled, { passive: true });
-  addEventListener("resize", rest);
-  document.fonts?.ready.then(() => { scrolled(); rest(); });
-  scrolled();
 }
 
 /** The column of a language lights up with the row. */
@@ -135,10 +118,10 @@ function squares() {
 }
 
 export function touch() {
-  bar();
   squares();
   if (!matchMedia("(hover: hover)").matches) return;
   fills();
   rims();
   columns();
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) leans();
 }

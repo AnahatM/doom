@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(join(process.cwd(), 'x.js'))('playwright-core');
 const LOOK = `
-  .bar, .get, .actions, .band, .skip { display: none !important; }
+  .bar, .get, .actions, .credit, .spine, .band, .skip { display: none !important; }
   .top { height: 640px; margin: 0; padding: 0; }
   .hero { padding: 124px 0 0 64px !important; gap: 26px !important; }
   .hero h1 { font-size: 85px !important; }

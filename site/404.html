@@ -2,12 +2,16 @@
 <html lang="en">
 <head>
 {{head}}</head>
-<body class="guide">
+<body class="room">
 <a class="skip" href="#text">Skip to the search</a>
-{{bar}}<main id="text" class="lost">
-  <h1>No such page.</h1>
-  <p>The address leads nowhere, or the page has moved. Look for it here, or go to the <a href="{{root}}docs/">start of the documentation</a>, the <a href="{{root}}docs/errors">error codes</a> or the <a href="{{root}}">landing page</a>.</p>
-  <div class="search scripted" data-search><label class="find">{{icon}}<span class="hide">Search the documentation</span><input type="search" placeholder="Search the documentation" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="found"><p class="told">Try one of these:</p><div class="tries">{{tries}}</div></div></div>
+{{bar}}<main id="text">
+{{masthead}}
+  <h1>No such page</h1>
+  <p>The address leads nowhere, or the page has moved. Look for it here, or go to the <a href="{{root}}docs/">documentation</a>, the <a href="{{root}}docs/errors">error codes</a>, the <a href="{{root}}site-map">site map</a> or the <a href="{{root}}">start page</a>.</p>
+</header>
+<section class="section lost" aria-label="Search">
+  <div class="search scripted" data-search><label class="find">{{icon}}<span class="hide">Search the site</span><input type="search" placeholder="Search the site" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="found"><p class="told">Try one of these:</p><div class="tries">{{tries}}</div></div></div>
+</section>
 </main>
 {{footer}}</body>
 </html>

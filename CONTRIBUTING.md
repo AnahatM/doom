@@ -60,8 +60,8 @@ python docs/print/print.py --release --out FOLDER                   # refuses a 
 
 ## The web site
 
-`site/pages.py` lists every page of the documentation. A new guide is one more `Page` there, and the menu, the search and the map
-of the site follow. A new built-in needs a line in `site/functions.json`, and a new error code a place in `SUBJECTS` of
+`site/pages.py` lists every page of the site. A new guide is one more `Page` there, and the menu, the search and the maps
+of the site follow. [site/README.md](site/README.md) has the parts of the look and how to add another page. A new built-in needs a line in `site/functions.json`, and a new error code a place in `SUBJECTS` of
 `site/reference.py`; the build says so if one is missing.
 
 ```

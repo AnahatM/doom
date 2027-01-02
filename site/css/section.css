@@ -1,0 +1,91 @@
+/* How a page is laid out: heads, sections, topics, the great lines, and the fields behind them. All of them begin at --edge. */
+/* What lies behind words may be wider than the page. */
+.section, .masthead { overflow-x: clip; }
+.section { position: relative; padding: var(--section) var(--edge); }
+.on-raised { background: var(--ground-raised); }
+.on-lift { background: var(--ground-lift); }
+.on-deep { background: var(--ground-deep); }
+.on-ground { background: var(--ground); }
+.on-lime { color: var(--on-lime); background: var(--lime); }
+
+/* A heading, one sentence, and one way on */
+.section-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3) var(--gutter); align-items: end; margin-bottom: var(--space-6); }
+.section-head h2 { grid-column: 1 / -1; }
+.section-head p { margin: 0; font-size: var(--size-lead); line-height: 1.5; color: var(--text-soft); }
+.section-head > a { padding: var(--space-2) 0; font-weight: var(--weight-strong); color: var(--link); white-space: nowrap; }
+
+/* A heading that stays at the left while what it is about goes by at the right */
+.railed { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: var(--space-5) var(--gutter); align-items: start; }
+.section.railed > .section-head.section-head { position: sticky; top: calc(var(--bar-high) + var(--space-6)); grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin: 0; }
+.railed > .section-head h2 { font-size: var(--size-large); line-height: 1.02; }
+.railed > .section-head p { font-size: var(--size-text); }
+.railed > .section-head > a { justify-self: start; padding: 0; }
+.railed > :not(.section-head, .runes, .tide) { min-width: 0; }
+@media (max-width: 64rem) { .railed { grid-template-columns: minmax(0, 1fr); } .section.railed > .section-head.section-head { position: static; } }
+
+/* The head of a page, over a field of heat */
+.masthead { position: relative; isolation: isolate; display: grid; align-content: center; justify-items: start; min-height: 22rem; padding: var(--space-8) var(--edge); overflow: clip; }
+.masthead > :not(.runes, .art) { max-width: min(38rem, 50%); margin: 0; }
+.masthead > * + :not(.runes, .art, h1) { margin-top: var(--space-5); }
+.masthead > h1:not(.art) { max-width: min(44rem, 53%); }
+.masthead p { font-size: var(--size-lead); line-height: 1.5; }
+.masthead .command { width: min(100%, 35.2rem); }
+.masthead .under { margin-top: var(--space-3); font-size: var(--size-small); }
+/* The picture is the ground too (art.py). By night and by day it is another one, and only the one that is shown is fetched. */
+.masthead.masthead > .art { position: absolute; inset: 0; z-index: var(--layer-behind); }
+.art :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
+.art video { opacity: 0; transition: opacity var(--slow); }
+.art .plays { opacity: 1; }
+.masthead > .by-day { display: none; }
+[data-theme="light"] .masthead > .by-day { display: block; }
+[data-theme="light"] .masthead > .by-night { display: none; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .masthead > .by-day { display: block; } :root:not([data-theme]) .masthead > .by-night { display: none; } }
+.vivid { background: var(--vivid-ground); }
+.on-lime.masthead { background: var(--lime-sheet); }
+/* The map below is what this page is for, so its head is low. */
+.masthead:has(+ .globe) { min-height: 0; padding-block: var(--space-7); }
+.on-lime :focus-visible { outline-color: var(--on-lime); }
+
+/* A heading on the left, and what it is about on the right */
+.topic { display: grid; grid-template-columns: var(--column-m) minmax(0, 1fr); gap: var(--space-4) var(--gutter); padding: var(--space-8) var(--edge); border-bottom: var(--line-thin) solid var(--line); }
+.topic > h2 { font-size: var(--size-large); }
+.topic > div { min-width: 0; max-width: 49.6rem; }
+.topic > div > :last-child { margin-bottom: 0; }
+.topic > div > h3 { margin: var(--space-6) 0 var(--space-3); }
+.topic > div a:not(.button), .link-row a { color: var(--link); }
+.link-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); max-width: none; font-weight: var(--weight-strong); }
+
+/* The great lines, lit word by word (pieces.js) */
+.oath { position: relative; padding: calc(var(--section) * 1.3) var(--edge); }
+.oath p { margin: 0; max-width: none; font-weight: var(--weight-black); font-stretch: var(--stretch-wide); font-size: var(--size-page); line-height: var(--leading-tight); letter-spacing: var(--tracking-tight); color: var(--ink); text-wrap: balance; }
+.oath i { opacity: var(--lit, 1); transition: opacity var(--slow); }
+
+/* Words on something that moves. Nothing lies between the two: what is drawn grows calm around them by itself (calm.js). */
+.calm:not(.masthead) { position: relative; z-index: var(--layer-front); }
+
+/* Fields that answer the pointer (cells.js, glyphs.js), and the inscription around a section (runes.js) */
+.field { position: absolute; inset: 0; z-index: calc(var(--layer-behind) - 1); width: 100%; height: 100%; pointer-events: none; font-family: var(--font-code); }
+[data-cells] { position: relative; isolation: isolate; }
+.runes { position: absolute; inset: 0; z-index: var(--layer-field); width: 100%; height: 100%; pointer-events: none; color: var(--rune); outline-color: var(--accent); text-decoration-color: var(--rune-field); }
+[data-runes] { position: relative; }
+/* On lime an inscription is dark. */
+.on-lime > .runes { color: var(--rune-on-lime); outline-color: var(--on-lime); text-decoration-color: var(--rune-on-lime); }
+[data-runes] > :not(.runes, .tide) { position: relative; z-index: var(--layer-front); }
+[data-runes].section { padding-block: calc(var(--section) * 1.25); }
+/* Letters as water (ascii.js) */
+.tide { margin: 0; width: 100%; overflow: hidden; font-weight: var(--weight-strong); font-size: var(--size-water); line-height: 1.15; background: var(--water); -webkit-background-clip: text; background-clip: text; color: transparent; opacity: 0.6; user-select: none; cursor: crosshair; mask: var(--mask-sides); }
+.tide.ink { position: absolute; inset: 0; background: none; color: var(--water-on-lime); opacity: 0.5; pointer-events: none; }
+
+@media (max-width: 58rem) { .topic { grid-template-columns: minmax(0, 1fr); } }
+/* A head that is high for its width would draw the glass larger and under the words, so the picture keeps to the width. */
+@media (max-width: 68rem) { .masthead > .art > :is(img, video) { inset: auto 0 0; height: auto; mask: var(--mask-top); } }
+/* Where words and glass have no room beside each other, the glass stands below. */
+@media (max-width: 54rem) {
+  .masthead, .masthead:has(+ .globe) { min-height: 0; padding: calc(var(--space-7) + var(--space-5)) var(--edge) min(86vw, 24rem); }
+  .masthead > :not(.runes, .art), .masthead > h1:not(.art) { max-width: 100%; }
+  .masthead > .art > :is(img, video) { inset: auto 0 0; height: min(92vw, 26rem); object-position: 50% 50%; mask: var(--mask-top); }
+}
+@media (max-width: 42rem) {
+  .section-head { grid-template-columns: minmax(0, 1fr); }
+  .topic { padding-block: var(--space-7); }
+}

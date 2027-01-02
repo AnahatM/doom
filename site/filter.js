@@ -18,7 +18,7 @@ export function start(form) {
 
   function apply() {
     const chosen = names.map((name) => [name, form.elements[name].value.trim()]).filter(([, value]) => value);
-    const typed = form.elements.find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const typed = (form.elements.find?.value ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const choices = chosen.filter(([name]) => name !== "find");
     let shown = 0;
     for (const item of items) {
@@ -27,7 +27,7 @@ export function start(form) {
       if (fits && !("row" in item.dataset)) shown++;
     }
     for (const group of groups) group.hidden = !group.querySelector("[data-item]:not([hidden])");
-    nothing.hidden = shown > 0;
+    if (nothing) nothing.hidden = shown > 0;
     clear.hidden = !chosen.length;
     const word = total === 1 ? form.dataset.one : form.dataset.many;
     count.textContent = chosen.length ? `${shown} of ${total} ${word}` : `${total} ${word}`;
@@ -62,7 +62,7 @@ export function start(form) {
   });
   form.addEventListener("submit", (event) => event.preventDefault());
   form.addEventListener("reset", () => setTimeout(apply));
-  nothing.querySelector("button").addEventListener("click", () => {
+  nothing?.querySelector("button").addEventListener("click", () => {
     form.reset();
     form.elements.find.focus();
   });

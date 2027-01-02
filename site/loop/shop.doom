@@ -1,0 +1,26 @@
+module shop
+needs db, http.serve("8080")
+
+login "/login" accounts => frame
+route GET "/products/{name}" public => product
+route GET "/orders/{item}" login => orders
+
+struct Product { name: Str, cents: Int }
+struct Order { item: Str, state: Str }
+
+fn frame(title: Str, form: Html) -> Html { return html("<h1>{title}</h1>{form}") }
+
+fn product(req: Request) -> Json {
+    let name = req.path["name"] ?? ""
+    return json(db.query[Product]("SELECT name, cents FROM products WHERE name = '" + name + "'"))
+}
+
+fn orders(req: Request, user: Str) -> Json {
+    let item = req.path["item"] ?? ""
+    return json(db.query[Order]("SELECT item, state FROM orders WHERE item = {item}"))
+}
+
+fn main() {
+    db.exec("CREATE TABLE IF NOT EXISTS products (name TEXT, cents INT)")
+    db.exec("CREATE TABLE IF NOT EXISTS orders (owner TEXT, item TEXT, state TEXT)")
+}

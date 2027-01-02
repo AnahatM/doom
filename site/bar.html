@@ -1,6 +1,15 @@
-<header class="bar">
-  <a class="brand" href="{{root}}" aria-label="Doom">{{brand}}</a>
-  <button type="button" class="seek scripted" id="seek" aria-keyshortcuts="/ Control+K" aria-label="Search the documentation">{{search}}<span>Search</span><kbd>/</kbd></button>
-  <nav aria-label="Main"><i aria-hidden="true"></i><a href="{{root}}docs/"{{index}}>Docs</a><a class="aside" href="{{root}}docs/cookbook"{{cookbook}}>Cookbook</a><a class="aside" href="{{root}}docs/functions"{{functions}}>Functions</a><a class="aside" href="{{root}}docs/errors"{{errors}}>Error codes</a><a class="button" href="{{repo}}" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.530 15.590c.4.070.55-.170.55-.380l-.010-1.490c-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.2-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.2-.360-1.020.080-2.120 0 0 .670-.210 2.200.820a7.420 7.420 0 0 1 4 0c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480l-.010 2.200c0 .210.150.460.550.380A8 8 0 0 0 8 0"/></svg><span>GitHub</span></a></nav>
+<header class="bar always-dark" id="bar">
+  <a class="brand" href="{{root}}" aria-label="Doom, the start page">{{brand}}</a>
+  <nav id="menu" popover aria-label="Main"><i aria-hidden="true"></i>
+    <button type="button" class="seek scripted">{{search}}<span>Search the site</span></button>
+    <ul class="heads">{{heads}}</ul>
+    <div class="social">{{social}}</div>
+  </nav>
+  <div class="tools">
+    <button type="button" class="seek scripted" id="seek" aria-keyshortcuts="/ Control+K" aria-label="Search the site">{{search}}<span>Search</span><kbd>/</kbd></button>
+    <button type="button" class="tool scripted" id="turn" aria-label="Change between light and dark">{{sun}}{{moon}}</button>
+    <a class="button hub" href="{{repo}}" aria-label="Doom on GitHub">{{hub}}<span>GitHub</span></a>
+    <button type="button" class="tool more" popovertarget="menu" aria-label="Menu">{{menu}}{{close}}</button>
+  </div>
   <span class="read" aria-hidden="true"></span>
 </header>

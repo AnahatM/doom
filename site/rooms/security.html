@@ -1,0 +1,40 @@
+{{masthead}}
+  <h1>What holds, and what does not</h1>
+  <p>Eight guarantees for every program that Doom accepts, whoever wrote it. And the other half: what is left to you.</p>
+</header>
+
+<section class="section on-light" aria-labelledby="guarantees">
+  <header class="section-head"><h2 id="guarantees">Eight guarantees</h2><p>They hold for every program, also for one that no compiler made.</p></header>
+  <div class="tabs scripted guarding" role="group" aria-label="Who enforces it">{{who}}</div>
+  <ol class="guards">{{guarantees}}</ol>
+</section>
+
+<section class="answers-to on-raised">
+  <h2 class="hide">Three answers to a flaw</h2>
+  <div>{{gem:pen}}<h3>Repair</h3><p>Where there is one right way. Values in SQL are bound, values in HTML are escaped, secrets are redacted.</p></div>
+  <div>{{gem:x}}<h3>Refuse</h3><p>Where only the author knows what was meant. A query on a signed-in page that forgets who is signed in is an error, like a missing bracket.</p></div>
+  <div>{{gem:stop}}<h3>Stop</h3><p>Where it shows only at run time. Nothing more is executed, and a web server goes on with the next request.</p></div>
+</section>
+
+<section class="section on-deep" data-cells aria-labelledby="attacks">
+  <header class="section-head calm"><h2 id="attacks">Twenty attacks. {{stopped}} doomed</h2><p>The same flaws in seven languages, built with default settings and then attacked. Choose one and see what came out.</p><a href="docs/compare">Run it yourself</a></header>
+  {{board}}
+  <details class="opens"><summary>Every attack, every language</summary><div class="scroll" tabindex="0" role="region" aria-labelledby="attacks">{{matrix}}</div></details>
+</section>
+
+<section class="section on-raised" aria-labelledby="left">
+  <header class="section-head"><h2 id="left">What is left to you</h2><p>As important as the rest of this page.</p><a href="docs/security#known-limits">Every known limit</a></header>
+  <ul class="open-ends">{{limits}}</ul>
+</section>
+
+<section class="section" aria-labelledby="tried">
+  <header class="section-head"><h2 id="tried">How it was attacked</h2><p>By us, before anybody else could.</p><a href="docs/paper#9-evaluation">How it was tested</a></header>
+  <ol class="path">{{numbers}}</ol>
+</section>
+
+<section class="section on-light" aria-labelledby="hole">
+  <header class="section-head"><h2 id="hole">Found a hole?</h2><p>A way for an accepted program to break a guarantee is a security bug. So is any input that crashes the judge or the machine. Send the source or the artifact, the command, and the guarantee that you broke.</p></header>
+  <p><a class="button deep" href="{{repo}}/security/advisories/new">Report it in private</a></p>
+</section>
+
+<section class="oath on-deep always-dark"><p>No appeal.<br>No override.<br>No off switch.</p></section>

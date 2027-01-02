@@ -1,27 +1,10 @@
 """The documentation part of the site: a page for each guide, the start page, the search and the files for machines."""
 import html, json, re, subprocess, sys
-from typing import NamedTuple
-import draw, reference, search, seo
-from common import RAW, REPO, command, fill, read, slug, write
+import reference, search, seo
+from common import RAW, REPO, command, fill, read, repository, slug, write
 from guides import LONG, anchored, article, chapters, coded, guide, in_chapters, leads_to, minutes, numbered
 from icons import icon
-from pages import ARTICLES, BY_NAME, EDIT, GROUPS, LISTED, MADE, RECIPES, START_ABOUT
-
-class Shell(NamedTuple):
-    """What every page has around its text. `root` leads from a page to the start of the site."""
-    site: str
-    brand: str
-    footer: str
-
-    def around(self, name, title, about, address, kind, data, root="../"):
-        """Without an address the page is one that nobody should find."""
-        found = f'<link rel="canonical" href="{address}">\n<meta property="og:url" content="{address}">' if address else '<meta name="robots" content="noindex">'
-        own = ("cookbook", "functions", "errors")
-        mark = {to: ' aria-current="page"' if to == name else "" for to in ("index", *own)}
-        # A page without a word of its own in the bar belongs to "Docs".
-        if name and name not in mark: mark["index"] = ' aria-current="true"'
-        return dict(head=fill(read("site/head.html"), title=html.escape(title), about=html.escape(about), found=found, kind=kind, data=data, site=self.site, root=root, lime=draw.LIME),
-                    bar=fill(read("site/bar.html"), root=root, brand=self.brand, repo=REPO, search=icon("search"), **mark), footer=self.footer)
+from pages import ARTICLES, BESIDE, BY_NAME, EDIT, GROUPS, HOMES, LISTED, MADE, RECIPES, START_ABOUT
 
 def tries():
     """What the search offers before anybody has typed. It is in the page already, so that nothing moves when the script comes."""
@@ -29,25 +12,32 @@ def tries():
     return "".join(f'<button type="button" class="chip">{t}</button>' for t in found)
 
 def aside(found):
-    """What is on this page. The parts of a chapter are shown while somebody reads it."""
+    """What is on this page, beside the text. The parts of a chapter are shown while somebody reads it."""
     if len(found) < 3: return ""
     link = lambda t: f'<a href="#{t["id"]}">{t["name"]}</a>'
     below = lambda t: f'<ul>{"".join(f"<li>{link(c)}</li>" for c in t["children"])}</ul>' if t["children"] else ""
     items = "".join(f'<li{" class=part" if t.get("part") else ""}>{link(t)}{below(t)}</li>' for t in found)
     return f'<nav class="here" aria-label="On this page"><details class="fold"><summary>On this page</summary><ul>{items}</ul></details></nav>'
 
-def menu(here):
-    """All pages by groups, with this one marked."""
-    one = lambda p: f'<li><a href="{p.name}"{" aria-current=page" if p.name == here else ""}>{p.short}</a></li>'
-    return "".join(f'<p id="menu-{id}">{name}</p><ul aria-labelledby="menu-{id}">{"".join(one(p) for p in pages if p in LISTED)}</ul>' for id, name, _, pages in GROUPS)
+def menu(here, parts=()):
+    """All pages by groups, with this one marked. A page to look something up in shows its `parts` below its name."""
+    def one(p):
+        own = f'<ul>{"".join(f"""<li><a href="#{id}">{name}</a></li>""" for id, name in parts)}</ul>' if p.name == here and parts else ""
+        return f'<li data-words="{html.escape(p.line)}"><a href="{p.name}"{" aria-current=page" if p.name == here else ""}>{p.short}</a>{own}</li>'
+    start = f'<a class="first" href="./"{" aria-current=page" if here == "index" else ""}>Overview</a>'
+    return start + "".join(f'<details open data-id="{id}"><summary>{name}</summary><ul>{"".join(one(p) for p in pages if p in LISTED)}</ul></details>' for id, name, _, pages in GROUPS)
+
+def correct(page):
+    return f'<a class="edit" href="{REPO}/edit/main/{EDIT.get(page.name, page.source)}">{icon("pen")}Edit on GitHub</a>'
 
 def ending(at):
     """Below the text: what goes with the page, where to correct it, and the pages before and after."""
     page = LISTED[at]
     more = "".join(f'<li><a href="{n}">{BY_NAME[n].short}</a></li>' for n in page.more if n in BY_NAME)
-    way = "".join(f'<a class="{side}" href="{LISTED[to].name}"><span>{says}</span><b>{LISTED[to].short}</b></a>' for side, says, to in (("back", "Before this", at - 1), ("on", "Read on", at + 1)) if 0 <= to < len(LISTED))
-    return (f'<aside class="after" aria-label="About this page"><div><p>Goes with this</p><ul>{more}</ul></div><a class="edit" href="{REPO}/edit/main/{EDIT.get(page.name, page.source)}">{icon("pen")}Edit this page</a></aside>'
-            f'<nav class="way" aria-label="Before and after this page">{way}</nav>')
+    more += "".join(f'<li><a href="{repository(n)}">{says}</a></li>' for n, says in BESIDE.get(page.name, ()) if repository(n))
+    way = "".join(f'<a class="card {side}" href="{LISTED[to].name}"><span>{says}</span><b>{LISTED[to].short}</b></a>' for side, says, to in (("back", "Before this", at - 1), ("on", "Read on", at + 1)) if 0 <= to < len(LISTED))
+    return (f'<aside class="after" aria-label="About this page"><div><p>Goes with this</p><ul>{more}</ul></div>{correct(page)}</aside>'
+            f'<nav class="next" aria-label="Before and after this page">{way}</nav>')
 
 def recipes():
     """[id, title, program, what it shows] of the cookbook."""
@@ -62,13 +52,20 @@ def answers():
     text, _ = guide("docs/questions.md")
     return [(search.plain(heading), search.plain(re.sub(r'<div class="code">.*?</div>', "", words, flags=re.S))) for _, heading, words in search.sections(text) if heading]
 
+def crumbs(*steps):
+    """The way to this page. The last step is the page itself."""
+    *before, last = steps
+    return f'<nav class="crumbs" aria-label="Breadcrumb"><ol>{"".join(f"""<li><a href="{to}">{name}</a></li>""" for name, to in before)}<li aria-current="page">{last}</li></ol></nav>'
+
 def documentation(site, version, shell):
-    """Writes everything below docs/, the index of the search, and what machines read. Returns the minutes that each page takes."""
+    """Writes everything below docs/, and what machines read. Returns the minutes that each page takes, what the search has to know,
+    and the day of the last change of each address."""
     done = subprocess.run([command(), "explain", "--json"], capture_output=True, encoding="utf-8")
     if done.returncode: sys.exit(done.stderr)
     known = recipes()
     sections = chapters(guide("SPEC.md")[1])
-    indexed, days, times = [], [], {}
+    indexed, days, times = [], [(site + "docs/", seo.changed("site/docs.html", "site/pages.py"))], {}
+    around = lambda name, *rest: shell.around(f"docs/{name}", *rest, "docs", "guide", "../")
     for at, page in enumerate(LISTED):
         title, byline, heads, ready = page.short, "", [], None
         if page.name == "functions": body, ready = reference.functions_page(known)
@@ -79,48 +76,45 @@ def documentation(site, version, shell):
             title, body = re.match(r"\s*<h1[^>]*>(.*?)</h1>\s*(.*)", body, re.S).groups()
             body = numbered(body, sections, "" if page.name == "spec" else "spec", "[Ss]ection")
         if page.name not in MADE: body = coded(body, reference.CODES)
+        # A single line is a command to copy, and is seen as a whole.
+        body = re.sub(r'<pre tabindex="0"><code>(?=[^\n]*\n?</code>)', '<pre class="one" tabindex="0"><code>', body)
         # The page has its title already, so every other one is below it.
         body, times[page.name] = anchored(f'<h1 id="">.</h1>{body}').removeprefix('<h1 id="">.</h1>'), minutes(body)
         long = len(body) > LONG and page.name not in MADE
         group = next(g for g in GROUPS if page in g[3])
-        crumbs = f'<nav class="crumbs" aria-label="Breadcrumb"><ol><li><a href="./">Docs</a></li><li><a href="./#{group[0]}">{group[1]}</a></li><li aria-current="page">{page.short}</li></ol></nav>'
-        lead = fill(read("site/lead.html"), crumbs=crumbs, title=title, byline=byline, minutes=times[page.name], pdf=ARTICLES[page.name]) if page.name in ARTICLES else ""
-        # The frieze below a title spells what the page is for.
-        head = "" if lead else f'<header class="title">{crumbs}<h1>{title}</h1><div class="frieze" data-runes="{html.escape(page.line)}" aria-hidden="true"></div></header>'
-        address = f"{site}docs/{page.name}"
+        way = crumbs(("Docs", "./"), (group[1], f"./#{group[0]}"), page.short)
+        lead = fill(read("site/lead.html"), crumbs=way, title=title, byline=byline, minutes=times[page.name], pdf=ARTICLES[page.name]) if page.name in ARTICLES else ""
+        head = "" if lead else f'<header class="title"><h1>{title}</h1><div class="frieze" data-runes="{html.escape(page.line)}" aria-hidden="true"></div></header>'
+        # Some pages have another one outside of the documentation that says the same and is the one to find.
+        address = f"{site}{HOMES.get(page.name, 'docs/' + page.name)}"
         day = seo.changed(page.source, *reference.SOURCES if page.name == "functions" else ())
-        data = seo.article(site, address, page.title, page.about, day, [("Doom", site), ("Documentation", site + "docs/"), (page.short, address)], answers() if page.name == "questions" else ())
-        look = "guide" + (" article" if lead else " whole" if page.name in MADE else "") + (" long" if long else "") + ("" if len(heads) > 2 else " alone")
-        write(f"docs/{page.name}.html", fill(read("site/guide.html"), look=look, lead=lead, menu=menu(page.name), here=aside(heads), title=head, text=in_chapters(body) if long else body, ending=ending(at),
-                                             **shell.around(page.name, page.title, page.about, address, "article", data)))
+        data = seo.article(site, address, page.title, page.about, day, [("Doom", site), ("Documentation", site + "docs/"), (page.short, address)])
+        look = "guide" + (" article" if page.name in ARTICLES else " wide" if page.name in MADE else "") + (" long" if long else "") + ("" if len(heads) > 2 or page.name in MADE else " short")
+        parts = [(id, re.sub("<[^>]+>", "", name)) for id, name in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)] if page.name in MADE else ()
+        write(f"docs/{page.name}.html", fill(read("site/guide.html"), look=look, menu=menu(page.name, parts), icon=icon("menu"), crumbs=way, here=aside(heads), lead=lead, title=f'<div class="over">{"" if lead else way}{correct(page)}</div>{head}', text=f'<div class="prose">\n{in_chapters(body) if long else body}\n</div>', ending=ending(at),
+                                             **around(page.name, page.title, page.about, address, "article", data)))
         kind = {"cookbook": "recipe", "spec": "spec", "functions": "function", "errors": "code"}.get(page.name, "guide")
-        indexed.append((page.name, page.short, page.title, kind, page.about, body, ready))
-        days.append((address, day))
+        indexed.append((f"docs/{page.name}", page.short, page.title, kind, page.about, body, ready))
+        if page.name not in HOMES: days.append((address, day))
     start(site, version, shell, known, times)
-    names, texts = search.index(indexed)
-    write("search/names.json", names)
-    write("search/texts.json", texts)
-    write("sitemap.xml", seo.sitemap([(site, seo.changed("site/index.html")), (site + "docs/", seo.changed("site/docs.html", "site/pages.py")), *days]))
-    write("robots.txt", seo.robots(site))
-    root = seo.path(site)
-    write("404.html", fill(read("site/404.html"), root=root, icon=icon("search"), tries=tries(), **shell.around("", "No such page | Doom", "This page does not exist. Search the documentation of Doom, or go to its start.", None, "website", "", root)))
     models(site, version)
-    return times
+    return times, indexed, days
 
 def start(site, version, shell, known, times):
-    """The first page of the documentation."""
+    """The first page of the documentation: the search, the shortest ways in, and every page."""
     own = {r[0]: r for r in known}
-    line = lambda p: f'<li><a href="{p.name}"><b>{p.short}</b><span>{p.line}</span>{"" if p.name in (*MADE, "spec", "changelog") else f"<i>{times[p.name]} min</i>"}</a></li>'
-    shelves = "".join(f'<section class="set" id="{id}" aria-labelledby="{id}-title"><header><h2 id="{id}-title">{name}</h2><p>{says}</p></header><ul>{"".join(line(p) for p in pages if p in LISTED)}</ul></section>' for id, name, says, pages in GROUPS)
+    line = lambda p, id: f'<li data-item data-part="{id}"><a href="{p.name}"><b>{p.short}</b><span>{p.line}</span>{"" if p.name in (*MADE, "spec", "changelog") else f"<i>{times[p.name]} min</i>"}</a></li>'
+    shelves = "".join(f'<section class="set" id="{id}" data-group aria-labelledby="{id}-title"><header><h2 id="{id}-title">{name}</h2><p>{says}</p></header><ul>{"".join(line(p, id) for p in pages if p in LISTED)}</ul></section>' for id, name, says, pages in GROUPS)
     made = ""
-    for i, (id, title, program, shows) in enumerate(own[r] for r in RECIPES):
+    for id, title, program, shows in (own[r] for r in RECIPES):
         shows = re.sub("`([^`]+)`", r"<code>\1</code>", html.escape(shows, quote=False))
-        made += (f'<details name="recipe"{" open" if i == 0 else ""}><summary><b>{title}</b><span>{shows}</span></summary><div class="code"><pre tabindex="0"><code class="doom">{html.escape(program.rstrip(), quote=False)}</code></pre></div>'
+        made += (f'<details name="recipe"><summary><b>{title}</b><span>{shows}</span></summary><div class="code"><pre tabindex="0"><code class="doom">{html.escape(program.rstrip(), quote=False)}</code></pre></div>'
                  f'<p><a href="cookbook#{id}">{title}: how it works</a></p></details>')
-    agent = BY_NAME.get("agents") or BY_NAME["tools"]
     data = seo.article(site, site + "docs/", "Documentation of Doom", START_ABOUT, None, [("Doom", site), ("Documentation", site + "docs/")])
-    write("docs/index.html", fill(read("site/docs.html"), icon=icon("search"), tries=tries(), arrow=icon("arrow"), version=version, repo=REPO, shelves=shelves, recipes=made, codes=len(reference.CODES), count=len(known), agent=agent.name, agentshort=agent.short,
-                                  guideminutes=times["beginners-guide"], paperminutes=times["paper"], **shell.around("index", "Doom documentation: guides, recipes and reference", START_ABOUT, site + "docs/", "website", data)))
+    text = fill(read("site/docs.html"), icon=icon("search"), tries=tries(), version=version, repo=REPO, shelves=shelves, recipes=made, codes=len(reference.CODES), count=len(known), agent="agents", guides=f'<a href="{repository("doom-guides")}">Seven guides to build along</a>' if repository("doom-guides") else "",
+                chips=reference.chips("part", "Show", [("", "Everything"), *((g[0], g[1]) for g in GROUPS)]))
+    write("docs/index.html", fill(read("site/guide.html"), look="begin", menu=menu("index"), icon=icon("menu"), crumbs=crumbs("Docs"), here="", lead="", title="", text=text, ending="",
+                                  **shell.around("docs/", "Doom documentation: guides, recipes and reference", START_ABOUT, site + "docs/", "website", data, "docs", "guide", "../")))
 
 def models(site, version):
     """llms.txt with a line for each page, and llms-full.txt with all guides in one text."""

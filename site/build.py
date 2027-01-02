@@ -10,158 +10,33 @@ Colours, logo and charts come from docs/assets/draw.py, the guides from docs/, t
 stored results, and what the compiler says about each program from the compiler. Without --wasm the page shows
 those answers and cannot check a changed program. site/publish.py does all of these steps.
 
-This file makes the landing page. docs.py makes the documentation, and pages.py lists what is in it.
+landing.py makes the landing page, docs.py the documentation and rooms.py every other page. pages.py lists them all, and shell.py
+has the bar and the foot around each of them. This file puts them together and looks for links that lead nowhere.
 """
-import argparse, html, json, math, os, posixpath, re, shutil, subprocess, sys, tempfile
+import argparse, ast, hashlib, html, os, posixpath, re, shutil, subprocess, sys
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "docs", "assets")]
-import draw, seo
-from common import CHANNELS, OUT, RAW, REPO, ROOT, command, fill, read, write
-from docs import Shell, documentation
+import art, draw, rooms, search, seo, style_check
+from common import MAKING, OUT, ROOT, fill, read, write
+from docs import documentation, tries
 from icons import icon
-from pages import ARTICLES, BY_NAME, FIRST, LINKS, LISTED
+from landing import home
+from pages import LINKS
+from shell import Shell
 
-# Modules of scripts, for the landing page and for the documentation.
-SCRIPTS = ("page.js", "light.js", "shaders.js", "ascii.js", "blade.js", "flow.js", "touch.js", "colour.js", "relic.js", "runes.js", "copy.js", "guide.js", "search.js", "filter.js", "moved.js")
+# The installers of the repository, at a short address of the site. They are copied and never written again.
+INSTALLERS = ("install.sh", "install.ps1")
 
-FLAWS = dict(sql="SQL built from strings", page="A visitor's script in a page", command="A visitor's text in a shell command", path="../ in a file name",
-             key="A key in the source", literal="A password in the source", log="A key written to the output", host="The visitor chooses the server",
-             fast="A password under a fast hash", ignored="A password check nobody reads", missing="A value that is not there", outside="An index out of bounds",
-             overflow="A number that is too large", freed="Memory used after it was freed", race="Two threads, one counter", library="A helper that reads private files",
-             record="Somebody else's record", endless="A loop without an end", forged="A forged line of output", clear="A password stored as it is")
+# Style files: what every page has, and what one kind of page adds. tokens.css has every value, and the others only use them.
+SHARED = ("tokens", "base", "button", "code", "tabs", "section", "lists", "bar", "foot", "search")
+STYLES = {"style": ("live", "glass", "home"), "docs": ("docs",), "rooms": ("live", "glass", "shapes", "stage", "rooms")}
 
-def compiled(source):
-    """What `doom build --json` says, in the form of the compiler in the page."""
-    with tempfile.TemporaryDirectory() as d:
-        with open(os.path.join(d, "a.doom"), "w", encoding="utf-8", newline="\n") as fh: fh.write(source)
-        done = subprocess.run([command(), "build", "a.doom", "--json"], cwd=d, capture_output=True, encoding="utf-8")
-    answer = json.loads(done.stdout)
-    keep = lambda f: {k: f[k] for k in ("line", "code", "message") if k in f}
-    return {"ok": answer["ok"], "findings": [keep(f) for f in answer["findings"]], "hardened": [keep(h) for h in answer.get("hardened", [])]}
-
-def verdict(answer):
-    """The same markup that page.js makes."""
-    e = html.escape
-    if answer["ok"]:
-        items = "".join(f'<li><a href="#code" data-line="{h["line"]}">Line {h["line"]}</a> {e(h["message"])}</li>' for h in answer["hardened"])
-        return f'<p class="word sealed" data-word="Sealed">Sealed</p><p>{"Repaired for you:" if items else "Nothing to repair."}</p><ul>{items}</ul>'
-    items = "".join(f'<li><a href="#code" data-line="{f["line"]}">Line {f["line"]}</a> <a class="rule" href="docs/errors#{f["code"].lower()}">{f["code"]}</a> {e(f["message"])}</li>' for f in answer["findings"])
-    return f'<p class="word refused" data-word="Refused">Refused</p><p>It never runs.</p><ul>{items}</ul>'
-
-def attempts():
-    found = []
-    for name in sorted(os.listdir(os.path.join(HERE, "attempts"))):
-        title, _, source = read(f"site/attempts/{name}").partition("\n")
-        found.append((title.removeprefix("//! "), source.rstrip("\n")))
-    return found
-
-def stopped():
-    """How many of the twenty flaws Doom stops, in a word."""
-    part = next(p for p in read("docs/compare/results-flaws.txt").split("== ") if p.startswith("Doom"))
-    through = sum(line[10:].startswith("THROUGH") for line in part.splitlines() if not line.startswith(" "))
-    return {0: "Twenty", 1: "Nineteen", 2: "Eighteen"}[through]
-
-def sigil():
-    """The circle around the blade: rings that turn against each other, a star with seven points for the seven kinds of
-    capability, and the words of the language where a spell would have its letters."""
-    point = lambda r, turn: (320 + r * math.cos(math.radians(turn - 90)), 320 + r * math.sin(math.radians(turn - 90)))
-    circle = lambda r, width, extra="": f'<circle cx="320" cy="320" r="{r}" fill="none" stroke-width="{width}"{extra}/>'
-    ticks = lambda r, long, n, width: "".join('<path d="M{:.1f} {:.1f}L{:.1f} {:.1f}" stroke-width="{}"/>'.format(*point(r, i * 360 / n), *point(r + (long if i % 5 else long * 1.9), i * 360 / n), width) for i in range(n))
-    star = "M" + "L".join("{:.1f} {:.1f}".format(*point(232, i * 3 * 360 / 7)) for i in range(7)) + "z"
-    def written(name, r, words, size, gap):
-        x, y = 320, 320 - r
-        return (f'<path id="{name}" d="M{x} {y}a{r} {r} 0 1 1-.1 0" fill="none" stroke="none"/><text font-size="{size}" stroke="none"><textPath href="#{name}" textLength="{2 * math.pi * r - gap:.0f}">{html.escape(words)}</textPath></text>')
-    knots = "".join('<g transform="translate({:.1f} {:.1f})"><circle r="21" stroke-width="2" class="knot"/><text text-anchor="middle" dominant-baseline="central" font-size="17" stroke="none">{}</text></g>'.format(*point(232, i * 360 / 7), l) for i, l in enumerate(("db", "fs", "net", "log", "key", "web", "run")))
-    return (f'<svg class="sigil" viewBox="0 0 640 640" aria-hidden="true"><g class="ring a">{circle(312, 2)}{circle(270, 1)}{written("outer", 283, "judge { label { check { seal { refuse { stop { doom { ", 25, 10)}</g>'
-            f'<g class="ring b">{ticks(248, 9, 90, 1.6)}{circle(246, 1.4)}</g><g class="ring c"><path d="{star}" fill="none" stroke-width="1.6"/>{circle(232, 1)}{knots}</g>'
-            f'<g class="ring d">{circle(150, 1.4)}{circle(118, 1, " stroke-dasharray=" + chr(34) + "3 9" + chr(34))}{written("inner", 129, "untrusted + secret + personal + ", 17, 6)}</g></svg>')
-
-def samples():
-    """Short programs in tabs. Each one has to compile."""
-    tabs, panels = "", ""
-    for i, name in enumerate(sorted(os.listdir(os.path.join(HERE, "samples")))):
-        head, _, source = read(f"site/samples/{name}").partition("\n")
-        title, _, says = head.removeprefix("//! ").partition(" | ")
-        if not (answer := compiled(source.rstrip("\n") + "\n"))["ok"]: sys.exit(f"{name}: {answer['findings']}")
-        tabs += f'<button type="button" role="tab" id="sample-{i}" aria-controls="panel-{i}" aria-selected="{str(i == 0).lower()}"{"" if i == 0 else " tabindex=-1"}>{icon(("lock", "page", "server", "machine", "key", "file", "judge")[i])}{html.escape(title)}</button>'
-        panels += f'<div role="tabpanel" id="panel-{i}" aria-labelledby="sample-{i}"{"" if i == 0 else " hidden"}><p>{html.escape(says)}</p><pre class="sheet pane" tabindex="0"><code class="doom">{html.escape(source.rstrip())}</code></pre></div>'
-    return tabs, panels
-
-def windows():
-    """Three apps, each as it looks on a large and on a small screen. The one in front comes first."""
-    shown = (("ledger", "An invoice in Ledger, with its lines, the tax and the amount to pay"), ("helpdesk", "A ticket in Helpdesk, with a picture that a visitor sent and the answer"), ("watchtower", "Watchtower: six suspects, the attacks of each hour and what they tried"))
-    return "".join(f'<picture data-at="{i}"><source media="(max-width: 52rem)" srcset="apps/{name}-phone.webp" width="480" height="935"><img src="apps/{name}.webp" alt="{says}" width="1280" height="824" loading="lazy" decoding="async"></picture>' for i, (name, says) in enumerate(shown))
-
-def said(*words):
-    """What the compiler prints about the programs in site/explained. The page shows its own words."""
-    done = subprocess.run([command(), *words], cwd=os.path.join(HERE, "explained"), capture_output=True, encoding="utf-8")
-    # 4 says that something became wider, which is what the page shows.
-    if done.returncode not in (0, 4): sys.exit(f"doom {' '.join(words)}: {done.stdout}{done.stderr}")
-    return done.stdout.splitlines()
-
-def proof():
-    """A promise that does not hold, and the value that breaks it."""
-    source = read("site/explained/size.doom").partition("\nfn main")[0].partition("\n\n")[2].rstrip()
-    line, why = said("prove", "size.doom")[:2]
-    state, _, promise = line.split(":", 2)[2].split(None, 2)
-    e = html.escape
-    return (f'<pre tabindex="0"><code class="doom">{e(source)}</code></pre><ul class="finds"><li><b>{e(state)}</b><span><code>{e(promise)}</code></span></li></ul>'
-            f'<p class="because">{re.sub(r"(?<=with )(.+)$", lambda m: f"<code>{e(m[1])}</code>", why.strip())}</p>')
-
-def review():
-    """What a program may do that it could not do yesterday."""
-    rows = [re.match(r"(WIDER|LOOK) +\w+ +(.+?) +\(today\.doom:\d+\)$", line) for line in said("review", "yesterday.doom", "today.doom")]
-    return '<ul class="finds">' + "".join(f'<li class="{m[1].lower()}"><b>{m[1]}</b><span>{html.escape(m[2])}</span></li>' for m in rows if m) + "</ul>"
-
-def fast():
-    """The section about speed, if Doom is clearly ahead of Python in most tasks. It shows all of them, also one that is slower."""
-    # Only with times of this version.
-    measured = json.loads(read("docs/measured.json")).get("tasks", {}).get("version")
-    if f'version = "{measured}"' not in read("Cargo.toml"): return ""
-    lines = read("docs/compare/results-speed.txt").splitlines()
-    names = lines[1].split()[1:]
-    rows = {l.split()[0]: dict(zip(names, map(float, l.split()[1:]))) for l in lines[2:7]}
-    ahead = sum(t["Doom"] < t["Python"] * 0.97 for t in rows.values())
-    if ahead < 4: return ""
-    def beside(r):
-        part = r["Doom"] / r["Python"]
-        return f"<b>{1 / part:.1f}× faster</b>" if part < 0.97 else f'<b class="slower">{part - 1:.0%} slower</b>' if part > 1.03 else '<b class="slower">as fast</b>'
-    says = {"hello": "Start and print", "fib": "7 million calls", "collatz": "Arithmetic in loops", "page": "200 pages of HTML", "data": "20,000 SQL statements"}
-    bars = "".join(f'<li><span>{says[t]}</span><i style="--part:{min(1, r["Doom"] / r["Python"]):.3f}"><u></u></i>{beside(r)}<span>{r["Doom"]:.0f} ms, Python {r["Python"]:.0f} ms</span></li>' for t, r in rows.items())
-    won = "faster than Python" if ahead == len(rows) else "faster than Python in four of five tasks"
-    return f'<section class="row fast" aria-labelledby="fast-title"><header class="rail"><h2 id="fast-title">Swift judgment</h2><p>Every label and every effect checked, and still {won}.</p><a href="docs/performance">All measurements</a></header><div class="stage"><ul class="race">{bars}</ul></div></section>'
-
-def outcomes():
-    """{language: {flaw: what happened}}, with Doom first."""
-    results, language = {}, None
-    for line in read("docs/compare/results-flaws.txt").splitlines():
-        if line.startswith("=="): language = line.split()[1]; results[language] = {}
-        elif line.strip() and not line.startswith(" "): results[language][line.split()[0]] = re.split(r",| \(", line[10:44].strip())[0].lower()
-    return {"Doom": results.pop("Doom"), **results}
-
-def waffle():
-    """Twenty squares for each language, one for each attack. A filled one was stopped."""
-    columns = ""
-    for language, found in outcomes().items():
-        stopped = sum(r != "through" for r in found.values())
-        # The stopped ones come first, so that the squares also read as a bar.
-        order = sorted(FLAWS, key=lambda f: found[f] == "through")
-        squares = "".join(f'<i data-flaw="{f}" data-said="{html.escape(FLAWS[f])}: {found[f]}"{"" if found[f] == "through" else " class=held"}></i>' for f in order)
-        columns += f'<li><div class="squares" aria-hidden="true">{squares}</div><b>{stopped}</b><span>{html.escape(language)}</span></li>'
-    return f'<ul class="waffle" aria-label="Attacks stopped, of twenty">{columns}</ul>'
-
-def matrix():
-    results = outcomes()
-    words = {"not possible": "cannot be written"}
-    head = "".join(f'<th scope="col">{html.escape(l)}</th>' for l in results)
-    rows = ""
-    for flaw, title in FLAWS.items():
-        cells = [results[l][flaw] for l in results]
-        rows += f'<tr><th scope="row">{html.escape(title)}</th>' + "".join(f'<td class="{"through" if c == "through" else "caught"}">{words.get(c, c)}</td>' for c in cells) + "</tr>"
-    total = "".join(f"<td>{sum(r == 'through' for r in results[l].values())}</td>" for l in results)
-    return f'<table><thead><tr><th scope="col">Mistake</th>{head}</tr></thead><tbody>{rows}</tbody><tfoot><tr><th scope="row">Got through</th>{total}</tr></tfoot></table>'
+def tight(css):
+    """The style without its remarks and its line breaks, which only the source needs."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    return re.sub(r"\s*([{}])\s*|;\s+", lambda m: m[1] or ";", css).replace(";}", "}")
 
 def main():
     ap = argparse.ArgumentParser()
@@ -170,51 +45,77 @@ def main():
     a = ap.parse_args()
     guides = {f"docs/{n}" for n in os.listdir(os.path.join(ROOT, "docs")) if n.endswith(".md")}
     if left := guides - LINKS.keys(): sys.exit(f"{', '.join(sorted(left))}: not on the site yet. Add a Page to GROUPS in site/pages.py")
-    shutil.rmtree(OUT, ignore_errors=True)
-    os.makedirs(OUT)
-    shutil.copytree(os.path.join(HERE, "fonts"), os.path.join(OUT, "fonts"))
-    shutil.copytree(os.path.join(ROOT, "docs", "assets"), os.path.join(OUT, "assets"), ignore=shutil.ignore_patterns("*.py", "__pycache__"))
-    shutil.copytree(os.path.join(HERE, "apps"), os.path.join(OUT, "apps"))
-    shutil.copytree(os.path.join(ROOT, "docs", "pdf"), os.path.join(OUT, "pdf"))
-    if a.wasm: shutil.copy(a.wasm, os.path.join(OUT, "doom.wasm"))
-    for plain in ("_headers", *SCRIPTS): shutil.copy(os.path.join(HERE, plain), OUT)
-    colours = ":root{" + "".join(f"--{n.lower()}:{getattr(draw, n)};" for n in ("NIGHT", "MOSS", "HEDGE", "LEAF", "FERN", "LIME", "GLARE", "TEXT", "QUIET")) + "}\n"
+    shutil.rmtree(MAKING, ignore_errors=True)
+    os.makedirs(MAKING)
+    shutil.copytree(os.path.join(HERE, "fonts"), os.path.join(MAKING, "fonts"))
+    shutil.copytree(os.path.join(ROOT, "docs", "assets"), os.path.join(MAKING, "assets"), ignore=shutil.ignore_patterns("*.py", "__pycache__"))
+    shutil.copytree(os.path.join(HERE, "apps"), os.path.join(MAKING, "apps"))
+    art.copy()
+    shutil.copytree(os.path.join(ROOT, "docs", "pdf"), os.path.join(MAKING, "pdf"))
+    if a.wasm: shutil.copy(a.wasm, os.path.join(MAKING, "doom.wasm"))
+    # theme.js runs before the page is painted, frame.js on every page, and then one for each kind of page with what it loads.
+    for plain in ("_headers", *(n for n in sorted(os.listdir(HERE)) if n.endswith(".js"))): shutil.copy(os.path.join(HERE, plain), MAKING)
+    for name in INSTALLERS: shutil.copyfile(os.path.join(ROOT, name), os.path.join(MAKING, name))
+    # The colours of the brand, which draw.py also draws the logo and the charts with.
+    brand = {"night": draw.NIGHT, "moss": draw.MOSS, "hedge": draw.HEDGE, "leaf": draw.LEAF, "fern": draw.FERN, "lime": draw.LIME, "glare": draw.GLARE, "light": draw.TEXT, "quiet-green": draw.QUIET, "white": "#ffffff"}
+    colours = ":root{" + "".join(f"--{name}:{value};" for name, value in brand.items()) + "}\n"
     # One request for each page, and only the rules that it uses.
-    write("style.css", colours + read("site/base.css") + read("site/style.css"))
-    write("docs.css", colours + read("site/base.css") + read("site/docs.css"))
-    brand = f'<svg viewBox="0 0 476 100" width="476" height="100" aria-hidden="true">{draw.mark(0, 0, 100)}{draw.word(118, 100, 70, draw.TEXT)}</svg>'
-    channels = "".join(f'<a href="{address}" rel="me">{icon(sign)}<b>{service}</b> <span>{name}</span></a>' for sign, service, name, address in CHANNELS)
-    footer = fill(read("site/footer.html"), repo=REPO, channels=channels)
-    version = re.search(r'^version = "([^"]+)"', read("Cargo.toml"), re.M)[1]
-    times = documentation(a.address, version, Shell(a.address, brand, footer))
-    home(a.address, version, brand, footer, times)
-    broken = check()
-    print(f"{len(LISTED) + 3} pages in {OUT}" + ("" if a.wasm else ", without the compiler"))
-    if broken: sys.exit("\n".join(broken))
+    for name, own in STYLES.items(): write(f"{name}.css", tight(colours + "".join(read(f"site/css/{part}.css") for part in (*SHARED, *own))))
+    shell = Shell(a.address, re.search(r'^version = "([^"]+)"', read("Cargo.toml"), re.M)[1])
+    times, guides, days = documentation(a.address, shell.version, shell)
+    landing = home(shell, times)
+    others, more = rooms.build(shell, times)
+    names, texts = search.index([*guides, landing, *others])
+    write("search/names.json", names)
+    write("search/texts.json", texts)
+    write("sitemap.xml", seo.sitemap([(a.address, seo.changed("site/index.html", "site/landing.py")), *more, *days]))
+    write("robots.txt", seo.robots(a.address))
+    root = seo.path(a.address)
+    write("404.html", fill(read("site/404.html"), masthead=art.head("404", root), root=root, icon=icon("search"), tries=tries(), **shell.around("", "No such page | Doom", "This page does not exist. Search the site of Doom, or go to its start.", None, "website", "", "rooms", "room", root)))
+    if broken := [*style_check.check(), *check(), *installers(), *hidden_names()]: sys.exit("\n".join(broken))
+    shutil.rmtree(OUT, ignore_errors=True)
+    shutil.move(MAKING, OUT)
+    print(f"{sum(n.endswith('.html') for _, _, names in os.walk(OUT) for n in names)} pages in {OUT}" + ("" if a.wasm else ", without the compiler"))
 
-def home(site, version, brand, footer, times):
-    """The landing page."""
-    tries = [(title, source, compiled(source)) for title, source in attempts()]
-    write("attempts.json", json.dumps([{"source": s, "answer": v} for _, s, v in tries]))
-    tabs, panels = samples()
-    page = re.sub(r"\{\{icon:(\w+)\}\}", lambda m: icon(m[1]), read("site/index.html"))
-    about = html.unescape(re.search(r'<meta name="description" content="([^"]+)"', page)[1])
-    write("index.html", fill(page, site=site, lime=draw.LIME, repo=REPO, footer=footer, brand=brand, data=seo.home(site, REPO, version, about),
-        attempts="".join(f'<button type="button" data-attempt="{i}" aria-pressed="{str(i == 0).lower()}">{html.escape(t[0])}</button>' for i, t in enumerate(tries)),
-        painted=html.escape(tries[0][1]), first=html.escape(tries[0][1]), verdict=verdict(tries[0][2]), matrix=matrix(), waffle=waffle(), **{f"minutes{i}": times[n] for i, n in enumerate(ARTICLES)}, **{f"about{i}": html.escape(BY_NAME[n].line) + "." for i, n in enumerate(ARTICLES)},
-        sigil=sigil(), raw=RAW, stopped=stopped(), sampletabs=tabs, samples=panels, fast=fast(), windows=windows(), proof=proof(), review=review(),
-        guides="".join(f'<li><a href="docs/{n}"><b>{BY_NAME[n].short}</b><span>{BY_NAME[n].line}</span></a></li>' for n in FIRST)))
+def installers():
+    """The installer that the site serves has to be the one that the repository has, byte for byte. Git names a file by its bytes, so
+    the names have to be the same. A copy without history has nothing to compare with."""
+    wrong = []
+    for name in INSTALLERS:
+        served = open(os.path.join(MAKING, name), "rb").read()
+        known = subprocess.run(["git", "-C", ROOT, "rev-parse", f"HEAD:{name}"], capture_output=True, encoding="utf-8")
+        if known.returncode == 0 and known.stdout.strip() != hashlib.sha1(b"blob %d\0" % len(served) + served).hexdigest():
+            wrong.append(f"{name} on the site would differ from the one in the repository. Commit it, or check its line endings")
+    return wrong
+
+def hidden_names():
+    """A module that gives a name twice, such as a function that is called like one it imports: the second hides the first."""
+    wrong = []
+    for n in sorted(os.listdir(HERE)):
+        if not n.endswith(".py"): continue
+        known = {}
+        for node in ast.parse(read(f"site/{n}")).body:
+            named = [a.asname or a.name.split(".")[0] for a in node.names] if isinstance(node, (ast.Import, ast.ImportFrom)) else [node.name] if isinstance(node, (ast.FunctionDef, ast.ClassDef)) else [t.id for t in node.targets if isinstance(t, ast.Name)] if isinstance(node, ast.Assign) else []
+            for name in named:
+                if name in known: wrong.append(f"site/{n}:{node.lineno}: `{name}` hides the one of line {known[name]}")
+                known[name] = node.lineno
+    return wrong
 
 def check():
     """Every link inside the site that leads nowhere or takes a detour, and every page without exactly one title."""
     pages, broken = {}, []
-    for folder, _, names in os.walk(OUT):
+    for folder, _, names in os.walk(MAKING):
         for n in names:
             path = os.path.join(folder, n)
-            pages[os.path.relpath(path, OUT).replace(os.sep, "/")] = open(path, encoding="utf-8").read() if n.endswith(".html") else ""
+            pages[os.path.relpath(path, MAKING).replace(os.sep, "/")] = open(path, encoding="utf-8").read() if n.endswith(".html") else ""
+    broken += style_check.pages(pages)
     ids = {page: set(re.findall(r'\bid="([^"]+)"', text)) for page, text in pages.items()}
     for page, text in pages.items():
         if text and text.count("<h1") != 1: broken.append(f"{page} has {text.count('<h1')} titles and not one")
+        # A name that lost all but its first letter. C is a language and X a channel.
+        words = re.sub(r"<(svg|pre|code)\b.*?</\1>", "", text, flags=re.S)
+        for kind, inside in ((kind, inside) for kind in ("h1", "h2", "h3", "a", "b", "summary") for inside in re.findall(rf"<{kind}\b[^>]*>(.*?)</{kind}>", words, re.S)):
+            if re.fullmatch(r"[A-Za-z]", says := html.unescape(re.sub(r"<[^>]+>", "", inside)).strip()) and says not in "CX": broken.append(f"{page}: a <{kind}> says only `{says}`")
         # An address in a program that a page shows is no link of the page.
         for target in re.findall(r'\b(?:href|src)="([^"]+)"', "".join(re.findall(r"<\w[^<>]*>", text))):
             if re.match(r"[a-z]+:", target): continue

@@ -1,0 +1,13 @@
+module shop
+needs db
+
+struct Product { name: Str, cents: Int }
+
+fn main() {
+    db.exec("CREATE TABLE products (name TEXT, cents INT)")
+    db.exec("INSERT INTO products VALUES ('tea', 450), ('pot', 2900)")
+    let name = input("name")
+    for p in db.query[Product]("SELECT name, cents FROM products WHERE name = {name}") {
+        print("{p.name}: {p.cents} cents")
+    }
+}

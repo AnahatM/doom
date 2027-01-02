@@ -2,11 +2,7 @@
 // and the ornaments only where and when they are used.
 
 import { colour } from "./colour.js";
-import { copies, wire } from "./copy.js";
-import { touch } from "./touch.js";
-import { moved } from "./moved.js";
-
-moved();
+import { copies } from "./frame.js";
 
 const $ = (selector) => document.querySelector(selector);
 const all = (selector) => document.querySelectorAll(selector);
@@ -33,7 +29,7 @@ function dress(pre) {
     code.innerHTML = lines.join("\n");
   }
   if (pre.parentElement.classList.contains("code")) {
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "copy", textContent: "Copy" });
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "button deep small copy", textContent: "Copy" });
     copies(button, () => text);
     pre.after(button);
   }
@@ -106,45 +102,60 @@ function whereabouts() {
   mark();
 }
 
-/** The lists beside the text can be folded. Where there is room they are open, also for a screen reader. */
-function unfold() {
-  for (const [fold, width] of [[$(".contents .fold"), "52.01rem"], [$(".here .fold"), "72.01rem"]]) {
-    if (!fold) continue;
-    const wide = matchMedia(`(min-width: ${width})`);
-    const fit = () => {
-      fold.open = wide.matches;
-      fold.firstElementChild.tabIndex = wide.matches ? -1 : 0;
-    };
-    wide.addEventListener("change", fit);
-    fit();
+/** The list of all pages: what somebody types narrows it, and a group that was closed stays closed. */
+function pages() {
+  const list = $("#pages");
+  const field = $("#sift");
+  const groups = [...list.querySelectorAll("details")];
+  const items = [...list.querySelectorAll("li[data-words]")].map((item) => [item, `${item.textContent} ${item.dataset.words}`.toLowerCase()]);
+  const closed = new Set((sessionStorage.getItem("closed") ?? "").split(" ").filter(Boolean));
+  for (const group of groups) {
+    group.open = !closed.has(group.dataset.id) || Boolean(group.querySelector("[aria-current]"));
+    group.firstElementChild.addEventListener("click", () => {
+      closed[group.open ? "add" : "delete"](group.dataset.id);
+      sessionStorage.setItem("closed", [...closed].join(" "));
+    });
   }
+  field.addEventListener("input", () => {
+    const typed = field.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const [item, words] of items) {
+      item.hidden = !typed.every((word) => words.includes(word));
+      if (!item.hidden) shown++;
+    }
+    for (const group of groups) {
+      group.hidden = !group.querySelector("li:not([hidden])");
+      if (typed.length) group.open = true;
+    }
+    list.querySelector(".nowhere").hidden = shown > 0;
+  });
+  field.addEventListener("keydown", (event) => {
+    const first = list.querySelector("details:not([hidden]) li:not([hidden]) a");
+    if (event.key === "Enter" && field.value && first) first.click();
+  });
+  list.querySelector(".nowhere button").addEventListener("click", async () => (await import("./search.js")).open(field.value));
+  // A link to a place on this page closes the drawer.
+  list.addEventListener("click", (event) => { if (event.target.closest('a[href^="#"]') && list.matches(":popover-open")) list.hidePopover(); });
+  /** The page that is open is in view, without moving the page itself. */
+  const show = () => {
+    const now = list.querySelector("[aria-current]");
+    if (now && (now.offsetTop > list.clientHeight - 80)) list.scrollTop = now.offsetTop - list.clientHeight / 3;
+  };
+  list.addEventListener("toggle", show);
+  show();
 }
 
-/** The search is a module of its own, and is fetched when somebody reaches for it. */
-function seeking() {
-  const load = () => import("./search.js");
-  const field = $("[data-search]");
-  const open = async () => (await load()).open();
-  if (field) {
-    // This page has the search in its text, so there is no dialog.
-    const input = field.querySelector("input");
-    const ready = load().then((search) => search.settle(field));
-    ready.catch(() => {});
-    $("#seek")?.addEventListener("click", () => input.focus());
-  } else {
-    $("#seek").addEventListener("click", open);
-    for (const kind of ["pointerenter", "focus"]) $("#seek").addEventListener(kind, () => load().then((search) => search.fetched()), { once: true });
-    if (new URLSearchParams(location.search).has("q")) open();
-  }
-  addEventListener("keydown", (event) => {
-    const command = (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k";
-    const typing = event.target.closest("input, textarea, select, [contenteditable]");
-    const slash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !typing;
-    if (!command && !slash) return;
-    event.preventDefault();
-    if (field) field.querySelector("input").focus();
-    else open();
-  });
+/** What is on this page is open where there is room beside the text. */
+function unfold() {
+  const fold = $(".here .fold");
+  if (!fold) return;
+  const wide = matchMedia("(min-width: 64.01rem)");
+  const fit = () => {
+    fold.open = wide.matches;
+    fold.firstElementChild.tabIndex = wide.matches ? -1 : 0;
+  };
+  wide.addEventListener("change", fit);
+  fit();
 }
 
 /** On the start page: a code leads to its explanation. */
@@ -162,12 +173,10 @@ function ornaments() {
 }
 
 if ($(".filter")) import("./filter.js").then((filter) => filter.start($(".filter")));
-wire();
 programs();
 anchors();
+pages();
 unfold();
 whereabouts();
-seeking();
-touch();
 if (document.readyState === "complete") ornaments();
 else addEventListener("load", ornaments);

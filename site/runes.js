@@ -12,12 +12,18 @@ const LETTERS = Object.keys(LINES);
 // Lower than this, there is no room for a line at the top and one at the foot.
 const STRIP = 70;
 
+import { sharpness, wipe } from "./canvas.js";
+
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const pointer = { x: -1e4, y: -1e4, moved: 0 };
 const frames = new Set();
+const all = [];
+
+/** The letters that have a rune, for others who write with them. */
+export const ALPHABET = LETTERS;
 
 /** Adds one rune to the path, `size` high, with its middle at x, y. */
-function rune(c, letter, x, y, size) {
+export function rune(c, letter, x, y, size) {
   const unit = size / 6, left = x - 2 * unit, top = y - 3 * unit;
   if (letter === " ") { c.moveTo(x - unit * 0.6, y); c.lineTo(x, y - unit * 0.6); c.lineTo(x + unit * 0.6, y); c.lineTo(x, y + unit * 0.6); c.closePath(); return; }
   for (const l of LINES[letter]) for (let i = 0; i < l.length; i += 2) c[i ? "lineTo" : "moveTo"](left + l[i] * unit, top + l[i + 1] * unit);
@@ -39,12 +45,13 @@ class Frame {
   }
 
   measure() {
-    const w = this.box.clientWidth, h = this.box.clientHeight, sharp = Math.min(devicePixelRatio || 1, 2);
+    const w = this.box.clientWidth, h = this.box.clientHeight, sharp = sharpness();
     this.w = w; this.h = h;
     this.canvas.width = Math.round(w * sharp); this.canvas.height = Math.round(h * sharp);
     this.c.setTransform(sharp, 0, 0, sharp, 0, 0);
     const style = getComputedStyle(this.canvas);
-    this.rest = style.getPropertyValue("--rune").trim(); this.hot = style.getPropertyValue("--lit").trim(); this.under = style.getPropertyValue("--field").trim();
+    // Real properties carry the colours, because only those are resolved for day or night.
+    this.rest = style.color; this.hot = style.outlineColor; this.under = style.textDecorationColor;
     // On narrow screens the text needs the sides.
     // A strip is one line of runes, without a frame.
     const strip = h < STRIP, sides = w > 900 && !strip, inset = 21, step = 27, places = [];
@@ -68,7 +75,7 @@ class Frame {
   draw(now) {
     const { c, w, h } = this;
     if (!w || !h || !this.places) return false;
-    c.clearRect(0, 0, w, h);
+    wipe(c);
     const r = this.canvas.getBoundingClientRect(), px = pointer.x - r.left, py = pointer.y - r.top, near = px > -160 && py > -160 && px < w + 160 && py < h + 160;
     c.lineWidth = 1; c.lineJoin = "miter"; c.lineCap = "butt";
 
@@ -132,11 +139,12 @@ let watching = false;
 
 export function inscribe(boxes = document.querySelectorAll("[data-runes]")) {
   if (!boxes.length) return;
-  for (const box of boxes) new Frame(box);
+  for (const box of boxes) all.push(new Frame(box));
   if (watching) return;
   watching = true;
   addEventListener("pointermove", (e) => { if (e.pointerType === "touch") return; pointer.x = e.clientX; pointer.y = e.clientY; wake(); }, { passive: true });
   document.documentElement.addEventListener("pointerleave", () => { pointer.x = pointer.y = -1e4; });
   document.addEventListener("visibilitychange", wake);
   addEventListener("scroll", wake, { passive: true });
+  document.addEventListener("theme", () => { for (const frame of all) { frame.measure(); frame.draw(performance.now()); } wake(); });
 }

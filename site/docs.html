@@ -1,50 +1,23 @@
-<!doctype html>
-<html lang="en">
-<head>
-{{head}}</head>
-<body class="guide begin">
-<a class="skip" href="#text">Skip to the text</a>
-{{bar}}<main id="text">
-<div class="gate" data-runes="ask and the machine will answer">
+<div class="ask-here">
+<header class="title">
   <h1>Documentation</h1>
-  <p>For Doom {{version}}. <a href="changelog">What is new</a></p>
-  <div class="search scripted" data-search><label class="find">{{icon}}<span class="hide">Search the documentation</span><input type="search" placeholder="Search the documentation" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="found"><p class="told">Try one of these:</p><div class="tries">{{tries}}</div></div></div>
+  <p class="version"><span>Doom {{version}}</span><a href="changelog">What is new</a><a href="../llms-full.txt">All in one text, for agents</a></p>
+</header>
+<div class="search scripted" data-search><label class="find">{{icon}}<span class="hide">Search the documentation</span><input type="search" placeholder="Search guides, functions and error codes" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="found"><p class="told">Try one of these:</p><div class="tries">{{tries}}</div></div></div>
 </div>
 
-<ul class="paths">
-  <li>
-    <h2>I have never seen Doom</h2>
-    <div><p>Write five small programs. The guide takes {{guideminutes}} minutes to read, and you need to know nothing about security.</p>
-    <ol class="steps"><li><a href="beginners-guide">Beginner's guide</a>{{arrow}}</li><li><a href="getting-started">Getting started</a>{{arrow}}</li><li><a href="cookbook">Cookbook</a></li></ol></div>
-  </li>
-  <li>
-    <h2>I know Rust</h2>
-    <div><p>The syntax is familiar. There are no lifetimes, macros or threads, and every module says what it may touch.</p>
-    <ol class="steps"><li><a href="language">The language</a>{{arrow}}</li><li><a href="contracts">Contracts</a>{{arrow}}</li><li><a href="functions">Built-in functions</a></li></ol></div>
-  </li>
-  <li>
-    <h2>An agent writes my code</h2>
-    <div><div class="ask pane"><code id="ask">Set up Doom from {{repo}} and read its skill.</code><button type="button" class="press scripted" data-copy="ask">Copy</button></div>
-    <ol class="steps"><li><a href="{{agent}}">{{agentshort}}</a></li><li><a href="../llms-full.txt">All guides in one text</a></li></ol></div>
-  </li>
-  <li>
-    <h2>I have an error code</h2>
-    <div><form class="jump scripted" id="jump" role="search" aria-label="Error code"><input name="code" placeholder="B035" aria-label="Error code, such as B035" autocomplete="off" spellcheck="false" maxlength="4" required><button class="press">Explain</button></form>
-    <ol class="steps"><li><a href="errors">All {{codes}} codes</a></li></ol></div>
-  </li>
-  <li>
-    <h2>Does it really hold?</h2>
-    <div><p>Read what is guaranteed and what is not, how it was attacked, and repeat the comparison yourself.</p>
-    <ol class="steps"><li><a href="security">Security model</a>{{arrow}}</li><li><a href="paper">The paper, {{paperminutes}} minutes</a>{{arrow}}</li><li><a href="compare">Comparison</a></li></ol></div>
-  </li>
+<ul class="starts">
+  <li><h2>New to Doom</h2><p><a href="getting-started">Install it</a><a href="beginners-guide">Your first five programs</a>{{guides}}</p></li>
+  <li><h2>I know another language</h2><p><a href="short">The language on one page</a><a href="language">In full</a></p></li>
+  <li><h2>An agent writes my code</h2><p><a href="{{agent}}">Set it up</a><button type="button" class="plain-button scripted" data-copy="ask">Copy the line to paste</button><code id="ask" hidden>Set up Doom from {{repo}} and read its skill.</code></p></li>
+  <li><h2>I have an error code</h2><form class="jump scripted" id="jump" role="search" aria-label="Error code"><input name="code" placeholder="B035" aria-label="Error code, such as B035" autocomplete="off" spellcheck="false" maxlength="4" required><button class="button deep small">Explain</button></form><p><a href="errors">All {{codes}} codes</a></p></li>
+  <li><h2>Does it really hold?</h2><p><a href="security">Security model</a><a href="paper">The paper</a><a href="compare">Comparison</a></p></li>
 </ul>
 
-<section class="recipes" data-runes="take what you need" aria-labelledby="recipes-title">
-  <header><h2 id="recipes-title">Copy one of these</h2><p>Whole programs that compile as they are.</p><p><a href="cookbook">All {{count}} recipes</a></p></header>
+<form class="sieve filter scripted" aria-label="Show a part of the documentation" data-one="page" data-many="pages">{{chips}}<p class="state"><output></output><button type="reset" hidden>Show all</button></p></form>
+<div class="sets">{{shelves}}</div>
+
+<section class="programs" aria-labelledby="recipes-title">
+  <header><h2 id="recipes-title">Programs to copy</h2><p>Each one compiles as it is. <a href="cookbook">All {{count}} recipes</a></p></header>
   <div>{{recipes}}</div>
 </section>
-
-<div class="sets">{{shelves}}</div>
-</main>
-{{footer}}</body>
-</html>

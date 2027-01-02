@@ -1,4 +1,4 @@
-// The search of the documentation: over the names of pages, headings, functions, codes and recipes first, and then over the
+// The search of the site: over the names of pages, headings, functions, codes and recipes first, and then over the
 // words below them. The index is made by search.py. Everything happens in the browser.
 
 import { inscribe } from "./runes.js";
@@ -11,6 +11,7 @@ const KINDS = [
   { id: "code", many: "Error codes", worth: 30 },
   { id: "recipe", many: "Recipes", worth: 26 },
   { id: "spec", many: "Specification", worth: 0 },
+  { id: "site", many: "Site", worth: 12 },
 ];
 const TRIES = ["db.query", "B035", "requires", "log in", "api key", "sql injection"];
 const SHORT = 4; // results of a kind while all kinds are shown
@@ -293,7 +294,7 @@ function build(box, leave) {
     if (beside) made.append(element("i", "", beside));
     const line = piece(entry, asked);
     if (line) made.append(element("span", "", ...marked(line, asked)));
-    made.href = new URL(`docs/${page}${entry.id ? `#${entry.id}` : ""}`, ROOT);
+    made.href = new URL(`${page}${entry.id ? `#${entry.id}` : ""}`, ROOT);
     made.addEventListener("click", (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey) return;
       // So that the way back leads to these results.
@@ -314,8 +315,8 @@ function build(box, leave) {
   }
 
   const help = () => {
-    const links = [["docs/", "All pages"], ["docs/functions", "Built-in functions"], ["docs/errors", "Error codes"], ["docs/questions", "Questions"]];
-    return element("ul", "plain", ...links.map(([to, text]) => {
+    const links = [["docs/", "All guides"], ["docs/functions", "Built-in functions"], ["docs/errors", "Error codes"], ["site-map", "Every page"]];
+    return element("ul", "link-row", ...links.map(([to, text]) => {
       const link = element("a", "", text);
       link.href = new URL(to, ROOT);
       return element("li", "", link);
@@ -361,7 +362,7 @@ function build(box, leave) {
       const group = element("div", "", element("span", "kind", KINDS[which].many), ...few.map((entry) => option(hit(entry, asked))));
       group.setAttribute("role", "group");
       group.setAttribute("aria-label", KINDS[which].many);
-      if (entries.length > few.length && kind === null) group.append(option(button("hit more", `All ${entries.length} in ${KINDS[which].many}`, () => { kind = which; show(); input.focus(); })));
+      if (entries.length > few.length && kind === null) group.append(option(button("hit rest", `All ${entries.length} in ${KINDS[which].many}`, () => { kind = which; show(); input.focus(); })));
       list.append(group);
     }
     found.scrollTop = 0;
@@ -454,14 +455,14 @@ export function settle(box) {
 
 let dialog = null;
 
-/** The search as a dialog, over any other page. */
-export function open() {
+/** The search as a dialog, over any other page, with a question in it if somebody asked already. */
+export function open(question = "") {
   if (!dialog) {
     const field = element("div", "search");
-    field.innerHTML = '<label class="find"><span class="hide">Search the documentation</span><input type="search" placeholder="Search the docs" autocomplete="off" autocapitalize="off" spellcheck="false"></label>';
+    field.innerHTML = '<label class="find"><span class="hide">Search the site</span><input type="search" placeholder="Search pages, functions and error codes" autocomplete="off" autocapitalize="off" spellcheck="false"></label>';
     field.firstChild.prepend(document.querySelector("#seek .icon").cloneNode(true));
     const box = element("dialog", "finder", field, button("shut", "Close", () => box.close()));
-    box.setAttribute("aria-label", "Search the documentation");
+    box.setAttribute("aria-label", "Search the site");
     box.dataset.runes = "ask and the machine will answer";
     const search = build(field, (link) => {
       if (link && link.pathname !== location.pathname) return;
@@ -484,6 +485,7 @@ export function open() {
   }
   if (dialog.box.open) return;
   dialog.box.showModal();
+  if (question) dialog.search.input.value = question;
   dialog.search.begin();
   dialog.search.input.focus();
 }

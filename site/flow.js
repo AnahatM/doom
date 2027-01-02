@@ -1,118 +1,78 @@
-// The diagram of where a value may go. Particles run from the chosen source through the machine; what the label
-// forbids is stopped there. The table beside it says the same in words.
+// The way of a value, in glass. Light runs from the chosen value through the three judges, and from there to where it may go. What
+// the label forbids ends at a closed piece of dark glass, and what is changed on its way passes a prism. The words beside it say
+// the same.
+
+import { still } from "./heat.js";
+import { Scene } from "./scene.js";
+
+const REST = 1500; // Milliseconds between two values.
 
 export function flow(figure) {
-  const canvas = figure.querySelector("canvas");
-  const pen = canvas.getContext("2d");
-  const core = figure.querySelector(".gate");
   const sources = [...figure.querySelectorAll("[data-from]")];
   const sinks = [...figure.querySelectorAll("[data-to]")];
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let chosen = sources[0];
-  let paths = [];
-  let grains = [];
-  let sparks = [];
-  let seen = false;
-  let frame = 0;
-  let before = 0;
+  const stations = [...figure.querySelectorAll(".stations [data-part]")].map((station) => station.dataset.part);
+  const scene = new Scene(figure);
+  const ends = sinks.map((sink) => sink.dataset.part);
+  let chosen = sources[0], round = 0;
 
-  const doomed = (sink) => sink.dataset.says?.startsWith("blocked");
-  function choose(source) {
-    chosen = source;
-    const says = JSON.parse(source.dataset.from);
-    for (const other of sources) other.setAttribute("aria-pressed", String(other === source));
-    sinks.forEach((sink, i) => {
-      sink.dataset.says = says[i];
-      sink.querySelector("b").textContent = says[i];
-      sink.classList.toggle("shut", says[i].startsWith("blocked"));
+  if (scene.engine) {
+    stations.forEach((name, i) => { if (i) scene.way(stations[i - 1], name); });
+    for (const source of sources) scene.way(source.dataset.part, "gate", { bend: "soft", tone: source.dataset.tone });
+    for (const end of ends) {
+      const way = scene.way("gate", end, { bend: "soft" });
+      // Both stand on the way itself, so they move with it.
+      for (const [name, kind, part, size] of [["stop", "block", 0.7, [15, 34]], ["prism", "prism", 0.56, [30, 28]]])
+        scene.add(null, { name: `${name}-${end}`, kind, tone: name === "stop" ? "refused" : undefined, shown: 0, dark: name === "stop" ? 1 : 0, place: () => { const at = way.side ? 1 - 15 / way.long : part, [x, y] = scene.on(way, at), k = way.side ? 0.62 : 1; if (name === "stop") way.stops = at; return { x, y, w: size[0] * k, h: size[1] * k }; } });
+    }
+    scene.measure();
+  }
+  const settle = () => {
+    for (const other of sources) other.setAttribute("aria-pressed", String(other === chosen));
+    JSON.parse(chosen.dataset.from).forEach((says, i) => {
+      const sink = sinks[i], shut = says.startsWith("blocked");
+      sink.querySelector("b").textContent = says;
+      sink.classList.toggle("shut", shut);
+      if (!scene.engine) return;
+      const way = scene.ways.get(`gate>${ends[i]}`), body = scene.bodies.get(ends[i]);
+      way.ends = shut ? (way.stops ?? 0.7) : 1;
+      way.tone = chosen.dataset.tone;
+      body.goal.dark = shut ? 1 : 0;
+      body.goal.lit = 0;
+      way.goal = 0.25;
+      scene.bodies.get(`stop-${ends[i]}`).goal.shown = shut ? 1 : 0;
+      scene.bodies.get(`prism-${ends[i]}`).goal.shown = /bound|escaped|REDACTED/.test(says) ? 1 : 0;
     });
-    grains = [];
-    measure();
-  }
-  /** Where things stand, in pixels of the drawing. */
-  function measure() {
-    const box = figure.getBoundingClientRect();
-    const sharp = Math.min(2, devicePixelRatio);
-    canvas.width = box.width * sharp;
-    canvas.height = box.height * sharp;
-    pen.setTransform(sharp, 0, 0, sharp, 0, 0);
-    const spot = (element, side) => {
-      const r = element.getBoundingClientRect();
-      return side === "right" ? [r.right - box.left, r.top + r.height / 2 - box.top] : side === "left" ? [r.left - box.left, r.top + r.height / 2 - box.top] : [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
-    };
-    const flat = innerWidth < 832;
-    const middle = spot(core);
-    const size = core.offsetWidth / 2;
-    const down = (element, end) => {
-      const r = element.getBoundingClientRect();
-      return [r.left + r.width / 2 - box.left, (end ? r.bottom : r.top) - box.top];
-    };
-    const from = flat ? down(chosen, true) : spot(chosen, "right");
-    paths = sinks.map((sink) => ({ from, gate: middle, size, to: flat ? down(sink, false) : spot(sink, "left"), flat, shut: doomed(sink), sink }));
-    next();
-  }
-  function curve([ax, ay], [bx, by], t, flat) {
-    const s = t * t * (3 - 2 * t);
-    return flat ? [ax + (bx - ax) * s, ay + (by - ay) * t] : [ax + (bx - ax) * t, ay + (by - ay) * s];
-  }
-  function line(a, b, flat, colour, width) {
-    pen.beginPath();
-    for (let i = 0; i <= 24; i++) pen[i ? "lineTo" : "moveTo"](...curve(a, b, i / 24, flat));
-    pen.strokeStyle = colour;
-    pen.lineWidth = width;
-    pen.stroke();
-  }
-  function draw(now) {
-    frame = 0;
-    const passed = Math.min(0.05, (now - before) / 1000 || 0.016);
-    before = now;
-    pen.clearRect(0, 0, canvas.width, canvas.height);
-    pen.globalCompositeOperation = "lighter";
-    if (paths[0]) line(paths[0].from, paths[0].gate, paths[0].flat, "rgb(180 255 90 / .4)", 1.2);
-    for (const path of paths) line(path.gate, path.to, path.flat, path.shut ? "rgb(60 140 70 / .25)" : "rgb(180 255 90 / .4)", path.shut ? 1 : 1.2);
-    if (!still.matches && Math.random() < passed * 34 && paths.length) grains.push({ path: paths[Math.floor(Math.random() * paths.length)], t: 0, off: (Math.random() - 0.5) * 6, pace: 0.5 + Math.random() * 0.25 });
-    grains = grains.filter((grain) => {
-      grain.t += passed * grain.pace;
-      const { path } = grain;
-      const second = grain.t > 0.5;
-      const [x, y] = second ? curve(path.gate, path.to, (grain.t - 0.5) * 2, path.flat) : curve(path.from, path.gate, grain.t * 2, path.flat);
-      const away = Math.hypot(x - path.gate[0], y - path.gate[1]);
-      if (path.shut && away < path.size) {
-        // Stopped at the edge of the machine.
-        for (let i = 0; i < 5; i++) sparks.push({ x, y, dx: -Math.random() * 90 - 10, dy: (Math.random() - 0.5) * 150, age: 0 });
-        return false;
+    if (!scene.engine) return;
+    for (const source of sources) { scene.light(source.dataset.part, source === chosen ? 1 : 0.12); scene.ways.get(`${source.dataset.part}>gate`).goal = source === chosen ? 1 : 0.1; }
+    scene.dress();
+  };
+  /** One value on its way, again and again while somebody can see it. */
+  async function run() {
+    const mine = ++round;
+    settle();
+    if (!scene.engine) return;
+    if (still.matches) { for (const end of ends) scene.light(end, 0.6); return; }
+    while (mine === round) {
+      if (scene.seen && !document.hidden) {
+        let at = 0;
+        const along = async () => { for (const name of stations) { if (mine !== round) return; if (at++) await scene.send(`${stations[at - 2]}>${name}`); scene.light(name, 1); setTimeout(() => { if (mine === round) scene.light(name, 0.25); }, 520); } };
+        along();
+        await scene.send(`${chosen.dataset.part}>gate`);
+        if (mine !== round) return;
+        scene.light("gate", 1);
+        await Promise.all(ends.map(async (end, i) => {
+          await scene.send(`gate>${end}`);
+          if (mine !== round) return;
+          const shut = sinks[i].classList.contains("shut");
+          const hit = shut ? `stop-${end}` : end;
+          scene.light(hit, 1);
+          setTimeout(() => { if (mine === round) scene.light(hit, shut ? 0.1 : 0.35); }, 420);
+        }));
+        scene.light("gate", 0.4);
       }
-      const glow = pen.createRadialGradient(x, y + grain.off, 0, x, y + grain.off, 5);
-      glow.addColorStop(0, "#fbffe0");
-      glow.addColorStop(0.3, "rgb(180 255 0 / .85)");
-      glow.addColorStop(1, "rgb(90 230 40 / 0)");
-      pen.fillStyle = glow;
-      pen.fillRect(x - 5, y + grain.off - 5, 10, 10);
-      if (grain.t >= 1) {
-        path.sink.classList.add("fed");
-        setTimeout(() => path.sink.classList.remove("fed"), 180);
-      }
-      return grain.t < 1;
-    });
-    sparks = sparks.filter((spark) => {
-      spark.age += passed;
-      spark.x += spark.dx * passed;
-      spark.y += spark.dy * passed;
-      pen.fillStyle = `rgb(230 255 150 / ${Math.max(0, 1 - spark.age * 1.8)})`;
-      pen.fillRect(spark.x, spark.y, 2.4, 2.4);
-      return spark.age < 0.55;
-    });
-    if (!still.matches) next();
+      await new Promise((done) => setTimeout(done, REST));
+    }
   }
-  function next() {
-    if (!frame && seen && !document.hidden) frame = requestAnimationFrame(draw);
-  }
-  for (const source of sources) for (const kind of ["click", "pointerenter", "focus"]) source.addEventListener(kind, () => source !== chosen && choose(source));
-  new ResizeObserver(measure).observe(figure);
-  new IntersectionObserver(([entry]) => {
-    seen = entry.isIntersecting;
-    next();
-  }).observe(figure);
-  document.addEventListener("visibilitychange", next);
-  choose(chosen);
+  for (const source of sources) for (const kind of ["click", "pointerenter", "focus"]) source.addEventListener(kind, () => { if (source === chosen) return; chosen = source; run(); });
+  run();
 }

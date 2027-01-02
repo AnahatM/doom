@@ -35,7 +35,7 @@ search_field = lambda says: f'<label class="find">{icon("search")}<span class="h
 
 def chips(name, legend, choices):
     """Radio buttons that look like chips: the keyboard and screen readers know them already."""
-    made = "".join(f'<label><input type="radio" name="{name}" value="{e(value)}"{"" if value else " checked"}><span>{e(says)}</span></label>' for value, says in choices)
+    made = "".join(f'<label><input type="radio" name="{name}" value="{e(value)}"{"" if value else " checked"}><span class="chip">{e(says)}</span></label>' for value, says in choices)
     return f'<fieldset><legend>{legend}</legend><div>{made}</div></fieldset>'
 
 def filters(what, one, many, *parts):
@@ -122,7 +122,7 @@ def functions_page(recipes):
     return intro + form + nothing() + "".join(out), index
 
 def nothing():
-    return '<p class="nothing" hidden>Nothing here has all of that. <button type="button" class="press" data-reset>Show all</button></p>'
+    return '<p class="nothing" hidden>Nothing here has all of that. <button type="button" class="button deep small" data-reset>Show all</button></p>'
 
 def programs(example):
     """The wrong and the right program, with the lines marked in which they differ."""

@@ -1,0 +1,37 @@
+/* The search: a field, its results, and the dialog that holds both on most pages. */
+.find { position: relative; display: flex; align-items: center; }
+.find .icon { position: absolute; left: var(--space-4); width: var(--icon-s); height: var(--icon-s); color: var(--accent); pointer-events: none; }
+.find input, .jump input { width: 100%; min-height: max(var(--space-7), var(--control)); padding: 0 var(--space-4) 0 calc(var(--space-4) * 2 + var(--icon-s)); font: var(--weight-text) var(--size-text) var(--font-sans); color: var(--ink); caret-color: var(--accent); background: var(--field-ground); border: var(--line-thin) solid var(--line-strong); border-radius: 0; }
+:is(.find, .jump) input:focus { outline: var(--line-thick) solid var(--accent); outline-offset: calc(-1 * var(--line-thin)); }
+.search { display: flex; flex-direction: column; min-height: 0; text-align: left; }
+.kinds { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0; }
+.found { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.kind { display: block; margin: var(--space-4) 0 var(--space-1); font-size: var(--size-label); font-weight: var(--weight-strong); color: var(--text-quiet); }
+.hit { display: block; padding: var(--space-2) var(--space-3); text-decoration: none; border: var(--line-thin) solid transparent; }
+.hit b { color: var(--ink); }
+.hit.exact-name b { font-family: var(--font-code); font-size: 0.93em; }
+.hit i { margin-left: var(--space-3); font-size: var(--size-label); color: var(--text-quiet); }
+.hit span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--size-small); color: var(--text-soft); }
+.hit mark { color: var(--accent); background: none; font-weight: var(--weight-bold); }
+.hit:hover { background: var(--veil); }
+.hit[aria-selected="true"] { background: var(--wash); border-color: var(--line-accent); }
+.hit.rest { width: 100%; font: var(--weight-strong) var(--size-small) var(--font-sans); text-align: left; color: var(--accent); background: none; cursor: pointer; }
+.told { margin: var(--space-2) 0; max-width: none; color: var(--text-quiet); }
+.told b { color: var(--ink); }
+.tries { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
+.keys { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; padding-top: var(--space-3); max-width: none; border-top: var(--line-thin) solid var(--line); font-size: var(--size-label); color: var(--text-quiet); }
+.keys kbd { margin-right: var(--space-2); }
+@media (hover: none) { .keys { display: none; } }
+.finder { position: fixed; inset: 0; width: min(100% - var(--space-6), var(--dialog-wide)); max-height: min(36.8rem, 100dvh - var(--space-8)); margin: 9vh auto auto; padding: var(--space-7) var(--space-6); overflow: hidden; color: var(--text); background: var(--finder-glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: var(--line-thin) solid var(--line-strong); box-shadow: var(--shadow-high); }
+.finder[open] { display: flex; flex-direction: column; }
+.finder::backdrop { background: var(--backdrop); backdrop-filter: var(--blur-soft); }
+.finder .shut { display: none; position: absolute; top: 0; right: 0; z-index: var(--layer-over); }
+html:has(.finder[open]) { overflow: hidden; scrollbar-gutter: stable; }
+@media (max-width: 42rem) {
+  .finder { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--space-4) var(--space-4) 0; border: 0; }
+  .finder > .runes { display: none; }
+  .finder .search { flex: 1; }
+  .finder .find { padding-right: var(--space-8); }
+  .finder .shut { display: block; top: var(--space-4); right: var(--space-4); min-height: var(--space-7); font: var(--weight-strong) var(--size-text) var(--font-sans); color: var(--accent); background: none; border: 0; }
+  .hit span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}

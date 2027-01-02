@@ -1,0 +1,32 @@
+{{masthead}}
+  <h1>Break it, and tell us how</h1>
+  <p>Doom is open source and young. The best thing that can happen to it is somebody who gets a flaw past it.</p>
+</header>
+<ul class="places on-raised">{{channels}}</ul>
+
+<section class="section on-light" aria-labelledby="helps">
+  <header class="section-head"><h2 id="helps">What helps most</h2><p>Four things, and none of them needs a large change.</p></header>
+  <ul class="cards four">
+    <li class="card glass is-refused">{{gem:bolt}}<h3>An attack that works</h3><p>A way around a guarantee. Please <a href="{{repo}}/security/advisories/new">report it in private</a>.</p></li>
+    <li class="card glass is-repaired">{{gem:x}}<h3>A harmless program that is refused</h3><p>Doom should refuse flaws and nothing else. <a href="{{repo}}/issues">Open an issue</a> with the program.</p></li>
+    <li class="card glass">{{gem:ask}}<h3>A message that did not help</h3><p>If an error did not tell you what to write, the error is wrong. <a href="{{repo}}/issues">Say which one</a>.</p></li>
+    <li class="card glass">{{gem:fork}}<h3>A change to the code</h3><p>The rules and the commands are in <a href="docs/contributing">Contributing</a>. A new check comes with a test that fails without it.</p></li>
+  </ul>
+</section>
+
+<section class="section" aria-labelledby="repositories">
+  <header class="section-head"><h2 id="repositories">On GitHub</h2><p>The language, and what belongs to it.</p></header>
+  <ul class="cards small">{{repositories}}</ul>
+  <p class="link-row"><a href="{{repo}}/tree/main/examples">Examples in the repository</a> <a href="./#build">Three apps in pictures</a></p>
+</section>
+
+<section class="section on-deep" data-cells aria-labelledby="badge-title">
+  <header class="section-head calm"><h2 id="badge-title">Wear the verdict</h2><p>Your program was judged, and it passed. Let them know.</p></header>
+  <div class="badges"><img src="assets/judged.svg" alt="Judged by Doom" width="252" height="42"><img src="assets/sealed.svg" alt="Sealed with Doom" width="252" height="42"></div>
+  <div class="command pane"><code id="badge">[![Judged by Doom]({{site}}assets/judged.svg)]({{site}})</code><button type="button" class="button deep small" data-copy="badge">Copy</button></div>
+</section>
+
+<section class="topic">
+  <h2>How we talk</h2>
+  <div><p>Be kind and be precise. The <a href="{{repo}}/blob/main/CODE_OF_CONDUCT.md">code of conduct</a> says the rest.</p></div>
+</section>

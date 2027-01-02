@@ -1,0 +1,24 @@
+/* One choice out of a few: a track of glass, and in it a raised piece that slides to what was chosen (tabs.js). For tabs, for what
+   filters a list, and for the programs to try. A long row moves sideways in its track and fades out where it goes on. */
+.tabs { position: relative; isolation: isolate; display: flex; width: fit-content; max-width: 100%; padding: var(--space-1); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; background: var(--track); box-shadow: inset 0 0 0 var(--line-thin) var(--line-strong), var(--shadow-track); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.tabs button { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: var(--control-small); min-height: var(--control-small); padding: 0 var(--space-4); border: 0; font: var(--weight-strong) var(--size-small)/1 var(--font-sans); white-space: nowrap; scroll-snap-align: center; cursor: pointer; color: var(--text-soft); background: none; transition: color var(--fast), background-color var(--fast); }
+.tabs button:hover { color: var(--ink); background: var(--wash); }
+.tabs button:focus-visible { outline-offset: calc(-1 * var(--line-thick)); }
+.tabs :is([aria-selected="true"], [aria-pressed="true"]) { color: var(--ink); }
+.tabs :is([aria-selected="true"], [aria-pressed="true"]):hover { background: none; }
+/* Lines between those that are not chosen */
+.tabs button + button::before { content: ""; position: absolute; left: 0; top: 28%; bottom: 28%; width: var(--line-thin); background: var(--line-strong); transition: opacity var(--fast); }
+.tabs :is([aria-selected="true"], [aria-pressed="true"])::before, .tabs :is([aria-selected="true"], [aria-pressed="true"]) + button::before { opacity: 0; }
+.tabs .gem { width: var(--icon-s); height: var(--icon-s); }
+/* The raised piece. Before the script has measured it, the chosen one has it as its own ground. */
+.glider, .tabs:not(.glides) :is([aria-selected="true"], [aria-pressed="true"]) { background: var(--raised); box-shadow: inset 0 0 0 var(--line-thin) var(--line-accent), var(--shadow-raised); }
+.glider { position: absolute; left: 0; top: var(--space-1); bottom: var(--space-1); z-index: var(--layer-behind); width: var(--wide, 0); transform: translateX(var(--left, 0)); transition: transform var(--glide) var(--ease), width var(--glide) var(--ease); pointer-events: none; }
+
+/* Where the command below is the main thing, the choice is only words with a line below the chosen one. */
+.tabs.plain { width: auto; padding: 0; gap: 0 var(--space-5); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tabs.plain button { min-height: var(--control); padding: 0; }
+.tabs.plain button:hover { background: none; }
+.tabs.plain button::before { content: none; }
+.tabs.plain .glider, .tabs.plain:not(.glides) :is([aria-selected="true"], [aria-pressed="true"]) { top: auto; bottom: 0; height: var(--line-thick); background: var(--accent); box-shadow: none; }
+.tabs.plain:not(.glides) [aria-selected="true"] { height: auto; background: linear-gradient(var(--accent) 0 0) 0 100% / 100% var(--line-thick) no-repeat; }
+.tabs.plain .gem { width: var(--icon-m); height: var(--icon-m); }

@@ -19,4 +19,6 @@ fn list(req: Request, user: Str) -> Json {
 
 fn main() {
     db.exec("CREATE TABLE tasks (id TEXT PRIMARY KEY, owner TEXT, text TEXT, done INT)")
+    let id = id.new()
+    db.exec("INSERT INTO tasks VALUES ({id}, 'ann', 'Water the plants', 0)")
 }

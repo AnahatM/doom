@@ -1,0 +1,5 @@
+[
+  {"kind": "release", "date": "2027-01-01", "title": "Doom 0.2.0", "about": "Accounts in one line, live pages, tools for AI agents, and twenty of twenty known flaws stopped.", "picture": "assets/social-preview.jpg", "links": {"GitHub": "https://github.com/doom-lang/doom/releases/tag/v0.2.0", "What is new": "new"}},
+  {"kind": "paper", "date": "2027-01-01", "title": "A programming language that treats known security flaws like syntax errors", "about": "Why a known flaw should fail the build, how Doom does it, and how it was attacked.", "picture": "assets/paper-gates.png", "links": {"Read": "docs/paper", "PDF": "pdf/doom-paper.pdf"}},
+  {"kind": "release", "date": "2026-12-30", "title": "Doom 0.1.0", "about": "The first public version: the language, the compiler, the judge and the machine.", "picture": "assets/blade.svg", "links": {"GitHub": "https://github.com/doom-lang/doom/releases/tag/v0.1.0"}}
+]

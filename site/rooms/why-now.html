@@ -1,0 +1,59 @@
+{{masthead}}
+  <h1>Agents write the code now. They learned it from us.</h1>
+  <p>Published code holds decades of unsafe examples beside the safe ones. An agent repeats both, and writes faster than anyone can review.</p>
+</header>
+
+<section class="section on-light" aria-labelledby="gap">
+  <header class="section-head"><h2 id="gap">Syntax was learned. Security was not</h2><p>A vendor of security scanners gave the same 80 tasks to more than 150 models. This is the share of their answers.</p><a href="docs/paper#ref-44">Source</a></header>
+  <figure class="framed glass" role="img" aria-label="Correct syntax: about 50 percent with the first models, over 95 percent now. No known flaw: between 45 and 55 percent all along.">{{gap}}</figure>
+  <p class="aside">A compiler refuses a syntax error every time, so models learned to avoid them. Nothing refuses an unsafe query, so nothing taught them to stop.</p>
+</section>
+
+<section class="section on-raised" aria-labelledby="found">
+  <header class="section-head"><h2 id="found">What others counted</h2></header>
+  <ul class="tallies">
+    <li>{{forty}}<b>40%</b><p>of 1,689 programs that an early code assistant completed were vulnerable. <a class="source-note" href="docs/paper#ref-1">Source</a></p></li>
+    <li>{{half}}<b>Half</b><p>of the programs that worked correctly could be exploited, in a benchmark of 392 backend tasks. <a class="source-note" href="docs/paper#ref-2">Source</a></p></li>
+    <li>{{most}}<b>76 of 80</b><p>answers of popular chatbots had the same old flaw in a file server. Asked for a secure version, 42 still had it. <a class="source-note" href="docs/paper#ref-45">Source</a></p></li>
+  </ul>
+</section>
+
+<section class="section on-deep" data-cells aria-labelledby="around">
+  <header class="section-head calm"><h2 id="around">Everything else can be left out</h2><p>A prompt, a framework, a scanner, a reviewer: each stands beside the language, and an agent can skip each of them. It cannot skip the language. Without it there is no program.</p></header>
+  <figure class="framed glass" data-plays>{{walls}}</figure>
+</section>
+
+<section class="oath"><p>A missing bracket stops the build.<br>So does a page that opens anybody’s order.</p></section>
+
+<section class="topic">
+  <h2>So Doom is a language</h2>
+  <div>
+    <p>Doom puts the known flaws on the side of the syntax errors. The author states what a module may touch and who may use a page. The compiler works out where data comes from and where secrets go. A judge checks the compiled program, and the machine checks it again while it runs.</p>
+    <p>In the United States, CISA and the FBI asked software makers in 2024 to eliminate SQL injection as a class. In Doom it is gone as a class: the statement is always text from your source, and every value travels apart from it. <a class="source-note" href="docs/paper#ref-37">Source</a></p>
+    <p>An experiment with agents that write whole applications in Doom is the next step. <a href="docs/paper#8-a-foundation-for-programs-that-ai-agents-write">The argument in full</a></p>
+  </div>
+</section>
+
+<section class="section on-raised" aria-labelledby="read-title">
+  <header class="section-head"><h2 id="read-title">The scrolls</h2><p>One teaches you to write Doom. The other tells you why it exists.</p></header>
+  <ul class="scrolls">
+    <li class="card">
+      <pre aria-hidden="true"><code class="doom">fn share(total: Int, people: Int) -> Int
+    requires total >= 0
+    requires people > 0
+    ensures result <= total
+{
+    return total / people
+}</code></pre>
+      <h3><a href="docs/beginners-guide">Your first five programs</a></h3>
+      <p>{{about0}}</p>
+      <p class="where"><span>{{minutes0}} minutes</span><a href="pdf/beginners-guide.pdf" aria-label="Your first five programs as a PDF">PDF</a></p>
+    </li>
+    <li class="card">
+      <img src="assets/paper-flaws.png" alt="" width="1344" height="678" loading="lazy">
+      <h3><a href="docs/paper">Flaws are syntax errors</a></h3>
+      <p>{{about1}}</p>
+      <p class="where"><span>{{minutes1}} minutes</span><a href="pdf/doom-paper.pdf" aria-label="Flaws are syntax errors as a PDF">PDF</a></p>
+    </li>
+  </ul>
+</section>

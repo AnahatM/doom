@@ -2,9 +2,10 @@
 import json, re, subprocess
 from urllib.parse import urljoin, urlsplit
 from xml.sax.saxutils import escape
+import common
 from common import CHANNELS, ROOT
 
-AUTHOR = {"@type": "Person", "name": "Anahat Mudgal", "url": "https://github.com/AnahatM"}
+AUTHOR = {"@type": "Person", "name": common.AUTHOR[0], "url": common.AUTHOR[1], "sameAs": [common.AUTHOR[2]]}
 
 def changed(*sources):
     """The day of the last change, or nothing where git does not know it: a copy without history, or work that is not saved yet."""
@@ -28,12 +29,20 @@ def home(site, repo, version, about):
         {"@type": "SoftwareSourceCode", "name": "Doom", "description": about, "url": site, "codeRepository": repo, "version": version, "image": site + "assets/social-preview.jpg",
          "programmingLanguage": "Rust", "license": "https://www.apache.org/licenses/LICENSE-2.0", "author": AUTHOR, "about": {"@type": "ComputerLanguage", "name": "Doom", "url": site}}]})
 
-def article(site, address, title, about, day, steps, questions=()):
+def room(site, address, page, *extra):
+    """A page outside of the documentation."""
+    made = {"@type": "WebPage", "name": page.title, "description": page.about, "url": address, "inLanguage": "en", "author": AUTHOR, "isPartOf": {"@type": "WebSite", "@id": site + "#site", "name": "Doom", "url": site}}
+    return script({"@context": "https://schema.org", "@graph": [made, trail(("Doom", site), (page.short, address)), *extra]})
+
+def asked(address, questions):
+    """Questions with their answers, for the one page that is made of them."""
+    return {"@type": "FAQPage", "url": address, "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in questions]}
+
+def article(site, address, title, about, day, steps):
     made = {"@type": "TechArticle", "headline": title, "description": about, "url": address, "mainEntityOfPage": address, "image": site + "assets/social-preview.jpg", "inLanguage": "en",
             "author": AUTHOR, "isPartOf": {"@type": "WebSite", "@id": site + "#site", "name": "Doom", "url": site}}
     if day: made["dateModified"] = day
     graph = [made, trail(*steps)]
-    if questions: graph.append({"@type": "FAQPage", "url": address, "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in questions]})
     return script({"@context": "https://schema.org", "@graph": graph})
 
 def sitemap(pages):

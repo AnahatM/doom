@@ -1,110 +1,13 @@
 // The live compiler of the landing page, and what moves on it. The page also reads well without this file.
 
-import { wire } from "./copy.js";
-import { colour, doom as coloured } from "./colour.js";
-import { touch } from "./touch.js";
-import { moved } from "./moved.js";
-
-moved();
+import { doom as coloured } from "./colour.js";
+import { near } from "./frame.js";
+import { element, pieces } from "./pieces.js";
+import { time } from "./tokens.js";
 
 const $ = (selector) => document.querySelector(selector);
 
-/** Does something once, when an element comes into view, or so much earlier. */
-function near(element, then, before = "400px") {
-  if (!element) return;
-  new IntersectionObserver(([entry], watcher) => {
-    if (!entry.isIntersecting) return;
-    watcher.disconnect();
-    then(element);
-  }, { rootMargin: before }).observe(element);
-}
-
-wire();
-
-// Tabs, with the arrow keys as people expect them.
-for (const list of document.querySelectorAll("[role=tablist]")) {
-  const tabs = [...list.querySelectorAll("[role=tab]")];
-  const choose = (tab) => {
-    for (const other of tabs) {
-      other.setAttribute("aria-selected", String(other === tab));
-      other.tabIndex = other === tab ? 0 : -1;
-      document.getElementById(other.getAttribute("aria-controls")).hidden = other !== tab;
-    }
-    list.dispatchEvent(new CustomEvent("chosen", { detail: tab }));
-  };
-  list.addEventListener("click", (event) => {
-    const tab = event.target.closest("[role=tab]");
-    if (tab) choose(tab);
-  });
-  list.addEventListener("keydown", (event) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const next = tabs[(tabs.indexOf(document.activeElement) + step + tabs.length) % tabs.length];
-    choose(next);
-    next.focus();
-  });
-}
-
-/** Three windows, one behind the other. A button or a window brings itself to the front. */
-function deck(stage) {
-  const windows = [...stage.querySelectorAll("picture")];
-  const buttons = [...document.querySelectorAll("[data-window]")];
-  const front = (chosen) => {
-    windows.forEach((w, i) => (w.dataset.at = (i - chosen + windows.length) % windows.length));
-    buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === chosen)));
-  };
-  buttons.forEach((button, i) => button.addEventListener("click", () => {
-    front(i);
-    // On a telephone the buttons are below the windows.
-    stage.scrollIntoView({ block: "nearest" });
-  }));
-  windows.forEach((window, i) => window.addEventListener("click", () => front(i)));
-}
-
-/** Plays the hand-written bytecode, one instruction at a time. The page shows its last step without this. */
-function machine(rig) {
-  const steps = [...rig.querySelectorAll(".tape li")];
-  const stack = rig.querySelector(".stack");
-  const end = stack.innerHTML;
-  const values = [['"q"', "trusted"], ['"SELECT * FROM users"', "untrusted"], ["[ ]", "trusted"]];
-  // What is on the stack after each instruction, newest first.
-  const after = [[0], [1], [2, 1]];
-  let timer;
-  function play() {
-    clearTimeout(timer);
-    let at = 0;
-    rig.classList.add("running");
-    rig.classList.remove("doomed");
-    stack.replaceChildren();
-    const tick = () => {
-      steps.forEach((step, i) => step.classList.toggle("now", i === at));
-      if (at < after.length) {
-        stack.replaceChildren(
-          ...after[at].map((v) => {
-            const item = element("li", values[v][1] === "untrusted" ? "foreign" : "");
-            item.append(element("code", "", values[v][0]), element("b", "", values[v][1]));
-            return item;
-          }),
-        );
-        at++;
-        timer = setTimeout(tick, 900);
-      } else {
-        stack.innerHTML = end;
-        rig.classList.remove("running");
-        rig.classList.add("doomed");
-      }
-    };
-    timer = setTimeout(tick, 250);
-  }
-  rig.querySelector("#replay").addEventListener("click", play);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  new IntersectionObserver(([entry], watcher) => {
-    if (!entry.isIntersecting) return;
-    watcher.disconnect();
-    play();
-  }, { threshold: 0.5 }).observe(rig);
-}
+pieces();
 
 /** Loads the compiler and returns a function from source to answer. */
 async function compiler() {
@@ -123,13 +26,6 @@ async function compiler() {
       throw problem;
     }
   };
-}
-
-function element(name, className, text) {
-  const made = document.createElement(name);
-  if (className) made.className = className;
-  if (text) made.textContent = text;
-  return made;
 }
 
 async function tryIt() {
@@ -238,11 +134,6 @@ async function tryIt() {
   }
 }
 
-// Each gets its colours shortly before it is seen, also in a tab that is closed at first.
-for (const block of document.querySelectorAll("code.doom, #install, #shell, #power")) near(block, colour, "900px");
-
-if ($("#rig")) machine($("#rig"));
-deck($(".deck"));
 
 // The light and the stone are drawn by the graphics card, and what they need is loaded when the page can already be read.
 let strike = () => {};
@@ -253,41 +144,10 @@ addEventListener("load", () => idle(async () => {
   flash = light.flash;
   light.shine($("#light"));
   strike = await blade.raise($(".spell"));
+  // The glass further down needs longer than anybody needs to get there, unless it begins now.
+  idle(async () => (await import("./glass.js")).glass());
 }), { once: true });
 
-// The first word is shown in letters, the others in dots.
-let show;
-$("#words").addEventListener("chosen", async ({ detail }) => {
-  const scene = Number(document.getElementById(detail.getAttribute("aria-controls")).dataset.scene);
-  $("#carved").hidden = scene >= 0;
-  $("#relic").hidden = scene < 0;
-  if (scene < 0) return;
-  show ??= import("./relic.js").then(({ relic }) => relic($("#relic")));
-  (await show)(scene);
-});
-
-// The great lines are lit word by word as they come up the page.
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  const lines = [...document.querySelectorAll(".oath p")].map((line) => {
-    line.innerHTML = line.innerHTML.replace(/[^\s<>]+(?![^<]*>)/g, "<i>$&</i>");
-    return [line, [...line.querySelectorAll("i")]];
-  });
-  const light = () => {
-    for (const [line, words] of lines) {
-      const box = line.getBoundingClientRect();
-      if (box.top > innerHeight || box.bottom < 0) continue;
-      const come = (innerHeight * 0.88 - box.top) / (innerHeight * 0.42);
-      words.forEach((word, i) => word.style.setProperty("--lit", Math.min(1, Math.max(0.12, come * (words.length + 2) - i)).toFixed(2)));
-    }
-  };
-  addEventListener("scroll", light, { passive: true });
-  light();
-}
-near($("#flow"), async (figure) => (await import("./flow.js")).flow(figure));
-near($("#carved"), async (sheet) => (await import("./ascii.js")).carve(sheet));
-for (const field of document.querySelectorAll(".tide")) near(field, async (sheet) => (await import("./ascii.js")).tide(sheet));
-for (const box of document.querySelectorAll("[data-runes]")) near(box, async () => (await import("./runes.js")).inscribe([box]));
-touch();
 
 // The spell turns a little towards the pointer.
 const spell = $(".spell");
@@ -298,6 +158,41 @@ if (spell && matchMedia("(hover: hover) and (prefers-reduced-motion: no-preferen
     spell.style.setProperty("--y", (event.clientY / innerHeight - 0.5).toFixed(3));
   }, { passive: true });
 }
+
+/** The round of an agent goes on by itself while somebody looks at it, until they take a step themselves. */
+function round(list) {
+  const PACE = time("pace");
+  const steps = [...list.querySelectorAll("[role=tab]")];
+  // Below each other the screens have different heights, and the page would jump.
+  if (matchMedia("(prefers-reduced-motion: reduce), (max-width: 42rem)").matches) return;
+  let timer;
+  let own = false;
+  const stop = () => {
+    clearTimeout(timer);
+    list.classList.remove("runs");
+  };
+  const wait = () => {
+    stop();
+    list.classList.add("runs");
+    timer = setTimeout(() => {
+      const at = steps.findIndex((step) => step.getAttribute("aria-selected") === "true");
+      own = true;
+      steps[(at + 1) % steps.length].click();
+      own = false;
+      wait();
+    }, PACE);
+  };
+  const watcher = new IntersectionObserver(([entry]) => (entry.isIntersecting ? wait() : stop()), { threshold: 0.6 });
+  watcher.observe(list);
+  const leave = () => {
+    if (own) return;
+    watcher.disconnect();
+    stop();
+  };
+  list.addEventListener("chosen", leave);
+  for (const kind of ["pointerdown", "keydown"]) list.parentElement.addEventListener(kind, leave);
+}
+round($(".steps"));
 
 // The compiler is half a megabyte, so it comes only when its place does.
 near($("#try"), tryIt, "0px");

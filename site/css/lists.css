@@ -1,0 +1,104 @@
+/* Lists, cards, figures and charts. Each stands here once, and every page uses the same. */
+
+/* Names with their meaning, in rows */
+.pairs { margin: 0 0 var(--space-5); }
+.pairs > div { display: grid; grid-template-columns: var(--column-m) minmax(0, 1fr); gap: var(--space-1) var(--space-5); padding: var(--space-3) 0; border-top: var(--line-thin) solid var(--line); }
+.pairs > div:last-child { border-bottom: var(--line-thin) solid var(--line); }
+.pairs dt { font-weight: var(--weight-strong); color: var(--ink); }
+.pairs dd { margin: 0; color: var(--text-soft); }
+.rows { list-style: none; margin: 0 0 var(--space-5); padding: 0; }
+.rows > li { max-width: 74ch; padding: var(--space-4) 0; border-top: var(--line-thin) solid var(--line); color: var(--text-soft); }
+.rows > li > b { display: block; color: var(--ink); }
+.rows.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--gutter); }
+/* A sequence, with its numbers */
+.rows.counted { counter-reset: row; }
+.rows.counted > li { position: relative; padding-left: var(--space-7); counter-increment: row; }
+.rows.counted > li::before { content: counter(row); position: absolute; left: 0; font-weight: var(--weight-black); font-stretch: var(--stretch-wide); font-size: var(--size-title); line-height: 1.25; color: var(--accent); }
+/* Lines that lead somewhere */
+.ways { list-style: none; margin: 0; padding: 0; }
+.ways li { border-top: var(--line-thin) solid var(--line-strong); }
+.ways a { display: grid; grid-template-columns: var(--column-s) minmax(0, 1fr) auto; gap: var(--space-1) var(--space-4); align-items: center; padding: var(--space-4) var(--space-3); text-decoration: none; }
+.ways b { font-weight: var(--weight-bold); font-stretch: var(--stretch-some); }
+.ways .icon { width: var(--icon-s); height: var(--icon-s); }
+
+/* A card is for something that can be opened or taken */
+.cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-m)), 1fr)); gap: var(--cards); }
+.card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); height: 100%; padding: var(--space-5); background: var(--ground-lift); border: var(--line-thin) solid var(--line-strong); text-decoration: none; }
+a.card:hover { background: var(--ground-raised); border-color: var(--line-accent); }
+.card :is(b, h3) { font-size: var(--size-title); font-weight: var(--weight-bold); font-stretch: var(--stretch-some); line-height: var(--leading-title); color: var(--ink); }
+.card :is(span, p) { margin: 0; color: var(--text-soft); }
+.card > .icon { position: absolute; right: var(--space-5); top: var(--space-5); width: var(--icon-s); height: var(--icon-s); color: var(--accent); }
+.card > .gem { margin-bottom: var(--space-2); }
+.card > .button { margin-top: auto; }
+.onward { padding: var(--space-7) var(--edge) var(--space-8); }
+
+.cards.small { grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--column-s)), 1fr)); }
+.cards + .link-row { margin-top: var(--space-5); }
+.cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 58rem) { .cards.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 36rem) { .cards.four { grid-template-columns: minmax(0, 1fr); } }
+
+/* What you get: the word of Doom, and what it means for somebody who uses it */
+.ledger { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6) var(--gutter); }
+.ledger.long { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--column-m)), 1fr)); gap: var(--cards); }
+.ledger li { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: var(--line-thin) solid var(--line-strong); }
+.ledger.long li { padding: var(--space-5); background: var(--glass); box-shadow: var(--shadow-glass); border-top: 0; }
+.ledger h3 { font-size: var(--size-title); line-height: 1.3; }
+.ledger p { margin: 0; color: var(--text-soft); }
+.ledger .term { margin-top: auto; font-size: var(--size-small); color: var(--text-quiet); }
+.ledger .term b { color: var(--text); font-weight: var(--weight-bold); }
+
+/* Large numbers, with what they count */
+.numbers { list-style: none; margin: 0 0 var(--space-5); padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5) var(--gutter); }
+.numbers b { display: block; font-weight: var(--weight-black); font-stretch: var(--stretch-wide); font-size: var(--size-section); line-height: 1; letter-spacing: var(--tracking-tight); color: var(--ink); white-space: nowrap; }
+.numbers b span { margin-left: 0.18em; font-size: max(0.45em, var(--size-label)); letter-spacing: var(--tracking-title); color: var(--accent); }
+.numbers p { margin: var(--space-2) 0 0; color: var(--text-soft); }
+
+/* Bars: the time of a task, or a share. The bar is a picture with its length in it, so that no style stands in the page. */
+.race { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.race li { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 4.6em; gap: var(--space-3); align-items: center; font-size: var(--size-small); color: var(--text-quiet); }
+.race b { font-weight: inherit; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.race .own { color: var(--ink); font-weight: var(--weight-bold); }
+.length { display: block; width: 100%; height: var(--bar-thick); background: var(--veil); }
+.length rect { fill: var(--line-strong); transform-origin: 0 50%; }
+.own .length rect, .length.lit rect { fill: var(--accent-fill); }
+.races { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-7) var(--gutter); }
+.races :is(h2, h3) { font-size: var(--size-title); font-weight: var(--weight-bold); font-stretch: var(--stretch-some); letter-spacing: var(--tracking-title); line-height: var(--leading-title); }
+.races h2 + p { margin: var(--space-2) 0 var(--space-4); font-weight: var(--weight-strong); color: var(--accent); }
+.races h2 + .behind { color: var(--text-quiet); }
+.races .how { align-self: end; margin: 0; font-size: var(--size-small); color: var(--text-quiet); }
+@supports (animation-timeline: view()) {
+  .length rect { animation: grow linear both; animation-timeline: view(); animation-range: entry 0% cover 20%; }
+  @keyframes grow { from { transform: scaleX(0); } }
+}
+
+/* Twenty attacks for each language: a filled square was stopped */
+.waffle { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-4); }
+.waffle b { display: block; margin-top: var(--space-3); font-weight: var(--weight-black); font-stretch: var(--stretch-wide); font-size: var(--size-large); line-height: 1; color: var(--ink); }
+.waffle span { font-size: var(--size-small); color: var(--text-soft); }
+.squares { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--line-heavy); transform: scaleY(-1); }
+.squares i { aspect-ratio: 1; border: var(--line-thin) solid var(--line-strong); transition: background-color var(--fast), scale var(--fast); }
+.squares .held { background: color-mix(in srgb, var(--accent-fill) 45%, transparent); border-color: transparent; }
+.waffle li:first-child .held { background: var(--accent-fill); }
+.waffle li:first-child :is(b, span) { color: var(--accent); }
+.squares .same { background: var(--ink); scale: 1.15; }
+.said { min-height: 1.6em; margin: var(--space-4) 0 0; color: var(--text-soft); }
+
+/* Tables */
+.table { width: 100%; min-width: 27.2rem; border-collapse: collapse; line-height: 1.5; }
+.table :is(th, td) { padding: var(--space-3) var(--space-5) var(--space-3) 0; text-align: left; vertical-align: top; border-bottom: var(--line-thin) solid var(--line); }
+.table thead th { font-weight: var(--weight-strong); color: var(--ink); border-color: var(--line-accent); }
+
+/* Something that opens */
+.opens > summary { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-5); padding: var(--space-4) 0; border-bottom: var(--line-thin) solid var(--line-strong); font-weight: var(--weight-strong); color: var(--ink); }
+.opens > summary::after { content: "+"; font-weight: var(--weight-black); font-size: var(--size-title); line-height: 1; color: var(--accent); }
+.opens[open] > summary::after { content: "\2212"; }
+.opens > summary:hover { color: var(--accent); }
+
+@media (max-width: 58rem) { .races, .ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 42rem) {
+  .pairs > div, .rows.two, .numbers, .races, .ledger, .ledger.long { grid-template-columns: minmax(0, 1fr); }
+  .waffle { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-5) var(--space-4); }
+  .ways a { grid-template-columns: minmax(0, 1fr) auto; }
+  .ways span { grid-column: 1; grid-row: 2; }
+}

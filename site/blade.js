@@ -1,6 +1,7 @@
 // The blade of the logo as a cut stone in three dimensions. It follows the pointer and can be spun by hand. Until it
 // runs, and where WebGL 2 is missing, the flat picture stays.
 
+import { sharpness } from "./canvas.js";
 import { translated } from "./shaders.js";
 
 const VERTEX = `#version 300 es
@@ -146,7 +147,7 @@ export async function raise(holder) {
     if (!frame && seen && !document.hidden) frame = requestAnimationFrame(draw);
   }
   new ResizeObserver(() => {
-    const sharp = Math.min(2, devicePixelRatio);
+    const sharp = sharpness();
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * sharp));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * sharp));
     next();

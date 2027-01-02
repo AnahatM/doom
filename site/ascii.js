@@ -1,6 +1,9 @@
 // Pictures made of letters: the blade of the logo as a solid body that turns slowly, and water that lies between the
 // sections. The pointer sends ripples through both.
 
+import { calm } from "./calm.js";
+import { number } from "./tokens.js";
+
 const SHADES = " .,:;-~+=ox*#%@";
 const [WIDE, HIGH] = [92, 46];
 // The outline of the logo in a square of 100, see docs/assets/draw.py.
@@ -126,6 +129,7 @@ export function tide(sheet) {
   const rows = Number(sheet.dataset.rows || 7);
   const drops = [];
   let columns = 0;
+  let loud = new Float32Array(0);
   let seen = false;
   let frame = 0;
   let last = 0;
@@ -134,6 +138,13 @@ export function tide(sheet) {
     probe.textContent = "0".repeat(50);
     sheet.replaceChildren(probe);
     columns = Math.min(320, Math.ceil(sheet.clientWidth / (probe.getBoundingClientRect().width / 50)));
+    // Where words stand in the same part, the water is flat, and it rises slowly with the distance.
+    const home = sheet.getBoundingClientRect();
+    const words = [...sheet.parentElement.querySelectorAll(".calm > *")].map((part) => part.getBoundingClientRect()).filter((r) => r.width).map((r) => [r.left - home.left, r.top - home.top, r.width, r.height]);
+    const [wide, high] = [sheet.clientWidth / columns, sheet.parentElement.clientHeight / rows];
+    // Ink on a bright ground disturbs a dark text less than light does behind a pale one.
+    const quiet = sheet.classList.contains("ink") ? 0.55 : 0.9;
+    loud = Float32Array.from({ length: rows * columns }, (_, i) => (words.length ? 1 - quiet * calm((i % columns) * wide, Math.floor(i / columns) * high, words, number("calm-reach") * quiet) : 1));
     // Without this the measuring text could stay for a while.
     last = 0;
     draw(performance.now());
@@ -156,7 +167,7 @@ export function tide(sheet) {
           const age = time - drop.born;
           high += Math.sin((far - age * 30) * 0.55) * Math.exp(-(((far - age * 30) / 9) ** 2)) * Math.exp(-age * 1.1) * 4.5 * drop.much;
         }
-        const lit = Math.max(0, high / 2.6) * deep;
+        const lit = Math.max(0, high / 2.6) * deep * (loud[row * columns + column] ?? 1);
         text += SHADES[Math.min(SHADES.length - 1, Math.floor(lit * SHADES.length))];
       }
       text += "\n";
