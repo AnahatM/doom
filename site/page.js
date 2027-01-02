@@ -145,7 +145,7 @@ addEventListener("load", () => idle(async () => {
   light.shine($("#light"));
   strike = await blade.raise($(".spell"));
   // The glass further down needs longer than anybody needs to get there, unless it begins now.
-  idle(async () => (await import("./glass.js")).glass());
+  idle(async () => { const [{ glass }] = await Promise.all([import("./glass.js"), import("./flow.js")]); glass(); });
 }), { once: true });
 
 

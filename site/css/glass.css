@@ -1,6 +1,6 @@
 /* Diagrams of glass (scene.js, glass.js). Where WebGL draws the bodies, the elements are only their words. Where it does not, they
    are panes themselves. */
-[data-scene], .in-glass { position: relative; isolation: isolate; }
+[data-scene], .has-glass { position: relative; isolation: isolate; }
 .glass-of { position: absolute; left: calc(-1 * var(--glass-room)); top: calc(-1 * var(--glass-room)); z-index: var(--layer-behind); max-width: none; pointer-events: none; }
 [data-glass] { position: relative; }
 [data-glass] { background: var(--glass); box-shadow: inset 0 0 0 var(--line-thin) var(--line-strong), var(--shadow-glass); }

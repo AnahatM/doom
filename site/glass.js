@@ -5,6 +5,8 @@
 // There is one WebGL context for the whole page. A scene is drawn into it and then copied to the canvas of its diagram (scene.js).
 // Units are pixels of the page, x to the right, y down, z towards the reader.
 
+import { plates } from "./plates.js";
+
 const PLANES = 20;
 const STROKES = 12;
 const FAR = 6000; // How far away the eye is. Nearer, and the long edges of a plate would run together and break into steps.
@@ -111,7 +113,7 @@ void main() { if (v.y > ends) discard; float s = v.x, h = sqrt(max(0., 1. - s * 
   o = vec4(min(c, 1.) * body, clamp(.45 * (1.3 - h) + top * .4 + core * (lit * .4 + run), 0., 1.) * body); }`;
 
 /** The outline of each kind of body, for half its width and height, going around it. */
-const OUTLINES = {
+export const OUTLINES = {
   block: (w, h) => cut(w, h, Math.min(w, h, 50) * 0.16),
   plate: (w, h) => cut(w, h, Math.min(w, h, 50) * 0.12),
   station: (w, h) => cut(w, h, Math.min(w, h) * 0.58),
@@ -141,13 +143,16 @@ function faces(kind, w, h) {
 }
 
 let one = null;
-/** The renderer, or null where there is no WebGL 2. Its shaders are made ready beside everything else, and `ready()` says when they
+/** The renderer. Without a graphics card it is a plain one (plates.js). Its shaders are made ready beside everything else, and `ready()` says when they
     are. Whoever calls this early, when the page rests, has the glass at once later. */
 export function glass() {
-  if (one !== null) return one || null;
+  if (one) return one;
   const canvas = document.createElement("canvas");
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
-  if (!gl) { one = false; return null; }
+  // Without a graphics card each picture would hold up the page for a second or more. The panes of the style sheet stand in there.
+  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+  // Some browsers say nothing about it, but the renderer has the name of a program and not of a card.
+  const made = gl && String(gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+  if (!gl || /swiftshader|llvmpipe|softpipe|basic render|software/i.test(made)) return (one = plates());
   const build = (vertex, fragment) => {
     const program = gl.createProgram();
     for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
@@ -272,6 +277,7 @@ export function glass() {
     }
     return canvas;
   }
-  canvas.addEventListener("webglcontextlost", () => { one = false; document.dispatchEvent(new Event("glass-gone")); });
+  // A card that gives up is followed by the plain one.
+  canvas.addEventListener("webglcontextlost", () => { one = plates(); document.dispatchEvent(new Event("glass-gone")); });
   return (one = { draw, ready });
 }

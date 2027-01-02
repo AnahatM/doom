@@ -17,8 +17,6 @@ function glides(list) {
   };
   new MutationObserver(() => rest(true)).observe(list, { subtree: true, attributeFilter: ["aria-selected", "aria-pressed"] });
   new ResizeObserver(() => rest(false)).observe(list);
-  document.fonts?.ready.then(() => rest(false));
-  rest(false);
   if (list.getAttribute("role") === "tablist") return;
   // Buttons that filter or choose something answer to the arrow keys too.
   list.addEventListener("keydown", (event) => {

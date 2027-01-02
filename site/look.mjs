@@ -239,7 +239,7 @@ async function visit({ theme, width, page_ }) {
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !(page_ === '404' && /404/.test(m.text())) && !/GPU stall|GL Driver Message|software WebGL/.test(m.text())) note(page_, `error: ${m.text().slice(0, 200)}`, where); });
   page.on('requestfailed', (r) => { if (!/ERR_ABORTED/.test(r.failure()?.errorText)) note(page_, `not loaded: ${r.url()}`, where); });
   await page.goto(address + page_);
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(600);
   for (const fault of await page.evaluate(measure, touch)) note(page_, fault, where);
   if (inkWidths.includes(width)) {
     const desk = await context.newPage();

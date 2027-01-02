@@ -14,7 +14,8 @@
 | `rooms/`, `rooms.py`, `features.py`, `pictures.py`, `tools.py`, `press.py`, `graph.py` | All other pages |
 | `shell.py`, `bar.html`, `footer.html`, `head.html` | What is around every page |
 | `art.py`, `art.js`, `art/` | The picture at the top of each page outside of the documentation |
-| `scenes.py`, `scene.js`, `glass.js` | The diagrams of glass: as HTML, what moves them, and the renderer |
+| `scenes.py`, `scene.js`, `glass.js`, `plates.js` | The diagrams of glass: as HTML, what moves them, the renderer, and a plain one for computers without a graphics card |
+| `checks.py`, `checks.json` | The sixteen checks of doom-audit, taken from its repository |
 | `graph.js`, `stars.js` | The map of the knowledge: where everything stands, and what draws it |
 | `css/` | The look. `tokens.css` has every value |
 | `gems.py`, `icons.py` | The stones for pages, and the lines for controls |
@@ -69,7 +70,7 @@ No page has the same shape of section twice in a row. What a section holds decid
 It is HTML: an element with `data-glass="station"` (or `block`, `plate`, `sheet`, `hex`, `prism`) gets a body of glass as large as itself, and its
 words stay words. `data-sign` is what burns inside of it, `data-tone` a colour with a meaning, `data-ways="save>check check>test"` the
 fibres between the parts. An element with `data-scene` around all of it plays once when it is seen. What does more than that makes its
-own `Scene`, as in `flow.js`, `loop.js` and `stage.js`. Without WebGL the parts are panes, so write it so that it can be read like that.
+own `Scene`, as in `flow.js`, `loop.js` and `stage.js`. Until the script has come the parts are panes, so write it so that it can be read like that.
 
 ## The picture at the top of a page
 

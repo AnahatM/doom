@@ -95,9 +95,9 @@ function panels() {
   wide.addEventListener("change", () => { open(null); if (menu.matches(":popover-open")) menu.hidePopover(); });
   // A link to a place on this page closes the menu of the phone.
   menu.addEventListener("click", (event) => { if (event.target.closest("a") && menu.matches(":popover-open")) menu.hidePopover(); });
-  addEventListener("resize", rest);
-  document.fonts?.ready.then(rest);
-  rest();
+  // It tells the first size too, once the page is laid out. Asking for one here would hold up everything else.
+  const sizes = new ResizeObserver(rest);
+  for (const word of words) sizes.observe(word);
 }
 
 /** What is wider than its place says so: it fades out at the side where it goes on, until somebody has scrolled there. */

@@ -322,9 +322,9 @@ def checks_of_apps(shell, times):
         sign, name = checks.NAMES[c["id"]]
         names += f'<button type="button" role="tab" id="to-{c["id"]}" aria-controls="{c["id"]}" aria-selected="{str(not i).lower()}"{" tabindex=-1" if i else ""}>{stone(sign)}{name}</button>'
         pair = "".join(f'<figure class="code {kind}"><figcaption>{label}</figcaption><pre tabindex="0"><code>{e(c[key])}</code></pre></figure>' for kind, label, key in (("is-refused", "The flaw", "wrong"), ("is-trusted", "Repaired", "right")))
-        made += (f'<article role="tabpanel" id="{c["id"]}" aria-labelledby="to-{c["id"]}"{" hidden data-findable" if i else ""}><h3>{e(c["title"])}</h3><div class="says">{"".join(blocks(c["what"]))}</div><div class="pair-of">{pair}</div>'
+        made += (f'<div role="tabpanel" id="{c["id"]}" aria-labelledby="to-{c["id"]}"{" hidden data-findable" if i else ""}><h3>{e(c["title"])}</h3><div class="says">{"".join(blocks(c["what"]))}</div><div class="pair-of">{pair}</div>'
                  f'<div class="both"><div><h4>What makes a finding wrong</h4><ul class="dots">{"".join(f"<li>{said(p)}</li>" for p in c["refute"])}</ul></div><div><h4>In Doom</h4><ul class="dots">{"".join(f"<li>{said(p)}</li>" for p in c["doom"])}</ul></div></div>'
-                 f'<p class="link-row"><a href="{audit}/blob/main/checks/{c["id"]}.md">The whole check</a>{"".join(f"<span>CWE-{n}</span>" for n in c["cwe"])}</p></article>')
+                 f'<p class="link-row"><a href="{audit}/blob/main/checks/{c["id"]}.md">The whole check</a>{"".join(f"<span>CWE-{n}</span>" for n in c["cwe"])}</p></div>')
     promises = (("book", "It reads", "It installs, builds and starts nothing of your app. Its reports go into a folder of their own."), ("key", "It blanks secrets", "Keys and passwords are blanked before anything is sent, shown or stored. One in an unknown form can get through."),
                 ("shield", "Nothing comes to us", "No account, no upload, no counting of use. With a model, your code goes to the service that you chose."), ("page", "It says what is missing", "What was not checked is a part of the report of its own."))
     return dict(audit=audit, waytabs=tabs, ways=panels, names=names, checks=made, steps=scenes.audit(), promises="".join(f'<li class="card glass">{stone(sign)}<b>{name}</b><span>{says}</span></li>' for sign, name, says in promises))

@@ -42,12 +42,23 @@ const SIGNS = {
 const all = new Set();
 let frame = 0, before = 0;
 const wake = () => (frame ||= requestAnimationFrame(tick));
+let rests = false;
+const idle = window.requestIdleCallback ?? ((then) => setTimeout(then, 300));
+const rest = () => idle(() => { rests = true; wake(); });
+if (document.readyState === "complete") rest();
+else addEventListener("load", rest, { once: true });
 function tick(now) {
   frame = 0;
   const passed = Math.min(0.05, (now - before) / 1000 || 0.016);
   before = now;
   let more = false;
-  for (const scene of all) if ((scene.seen || scene.soon) && !document.hidden && scene.step(passed, now)) more = true;
+  // Those that can be seen, and of the others one in each frame, when the page has come to rest.
+  let ahead = false;
+  for (const scene of all) {
+    if (document.hidden || !(scene.seen || (scene.soon && rests))) continue;
+    if (!scene.seen) { if (ahead) { more = true; continue; } ahead = true; }
+    if (scene.step(passed, now)) more = true;
+  }
   if (more) wake();
 }
 
@@ -64,6 +75,7 @@ export class Scene {
     this.canvas.setAttribute("aria-hidden", "true");
     this.pen = this.canvas.getContext("2d");
     this.room = ROOM;
+    box.classList.add("has-glass");
     box.prepend(this.canvas);
     Object.assign(this, { bodies: new Map(), ways: new Map(), pulses: [], aim: [0, 0], goal: [0, 0], gleam: null, dirty: true, size: [0, 0] });
     for (const element of box.querySelectorAll("[data-glass]")) this.add(element);
@@ -77,7 +89,7 @@ export class Scene {
     // The first picture is made before anybody comes here. Until it stands, the panes of the style sheet do.
     new IntersectionObserver(([entry], watcher) => { if (!entry.isIntersecting) return; watcher.disconnect(); this.soon = true; wake(); }, { rootMargin: "1400px" }).observe(box);
     document.addEventListener("theme", () => { this.dress(); wake(); });
-    document.addEventListener("glass-gone", () => { this.canvas.remove(); box.classList.remove("in-glass"); all.delete(this); });
+    document.addEventListener("glass-gone", () => { this.engine = glass(); this.dirty = true; wake(); });
     if (!still.matches && matchMedia("(hover: hover)").matches) {
       box.addEventListener("pointermove", (event) => {
         const at = box.getBoundingClientRect();
@@ -119,10 +131,12 @@ export class Scene {
       if (body.element) {
         const r = body.element.getBoundingClientRect();
         Object.assign(body, { w: r.width, h: r.height, x: r.left + r.width / 2 - at.left + ROOM, y: r.top + r.height / 2 - at.top + ROOM, gone: !r.width });
-      } else Object.assign(body, body.place(this));
+      }
       if (body.sign) this.sign(body, body.sign);
     }
     for (const way of this.ways.values()) this.lay(way);
+    // What stands on a fibre can only find its place once the fibre has its own.
+    for (const body of this.bodies.values()) if (!body.element) Object.assign(body, body.place(this));
     this.dress();
   }
   sign(body, name) {
@@ -320,14 +334,13 @@ function rounded(points, most) {
   return made;
 }
 
-/** Every diagram that plays by itself when it is seen. */
+/** What makes each diagram that plays by itself when it is seen: one function for each. */
 export function scenes() {
-  for (const box of document.querySelectorAll("[data-scene]")) {
+  return [...document.querySelectorAll("[data-scene]")].map((box) => () => {
     const scene = new Scene(box);
-    if (!scene.engine) continue;
     new IntersectionObserver(([entry], watcher) => { if (!entry.isIntersecting) return; watcher.disconnect(); scene.play(); }, { threshold: 0.4 }).observe(box);
     const tile = box.closest(".tile") ?? box;
     tile.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") { scene.gleam ??= -0.2; wake(); } });
     for (const again of box.parentElement.querySelectorAll("[data-again]")) again.addEventListener("click", () => scene.play());
-  }
+  });
 }
