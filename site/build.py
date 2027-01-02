@@ -23,7 +23,7 @@ from common import MAKING, OUT, ROOT, fill, read, write
 from docs import documentation, tries
 from icons import icon
 from landing import home
-from pages import LINKS, ROOMS
+from pages import LINKS
 from shell import Shell
 
 # The installers of the repository, at a short address of the site. They are copied and never written again.
@@ -54,12 +54,8 @@ def main():
     shutil.copytree(os.path.join(ROOT, "docs", "pdf"), os.path.join(MAKING, "pdf"))
     if a.wasm: shutil.copy(a.wasm, os.path.join(MAKING, "doom.wasm"))
     # theme.js runs before the page is painted, frame.js on every page, and then one for each kind of page with what it loads.
-    for plain in (n for n in sorted(os.listdir(HERE)) if n.endswith(".js")): shutil.copy(os.path.join(HERE, plain), MAKING)
+    for plain in ("_headers", *(n for n in sorted(os.listdir(HERE)) if n.endswith(".js"))): shutil.copy(os.path.join(HERE, plain), MAKING)
     for name in INSTALLERS: shutil.copyfile(os.path.join(ROOT, name), os.path.join(MAKING, name))
-    # The host would put a script of its own into every page, which the policy in _headers refuses with an error in the console of every
-    # visitor. It leaves alone what says `no-transform`. Only pages say so: a header that two rules give would be joined into one.
-    pages_only = "".join(f"/{place}\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n" for place in ("", "docs/*", *(r.name for r in ROOMS)))
-    write("_headers", read("site/_headers").rstrip("\n") + "\n" + pages_only)
     # The colours of the brand, which draw.py also draws the logo and the charts with.
     brand = {"night": draw.NIGHT, "moss": draw.MOSS, "hedge": draw.HEDGE, "leaf": draw.LEAF, "fern": draw.FERN, "lime": draw.LIME, "glare": draw.GLARE, "light": draw.TEXT, "quiet-green": draw.QUIET, "white": "#ffffff"}
     colours = ":root{" + "".join(f"--{name}:{value};" for name, value in brand.items()) + "}\n"
